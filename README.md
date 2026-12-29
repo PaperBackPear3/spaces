@@ -30,7 +30,8 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
 | Profilo, copia di sicurezza, uso senza rete                          | Notifiche                                            |
 | Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
-| Condivisione con Google Drive, **provata solo con un Drive finto**   | La prova con account veri, vedi [qui](docs/google-drive.md) |
+| PDF, Word, Excel, foto dell'iPhone, zip, audio e video si aprono senza uscire | PowerPoint                                 |
+| Condivisione con Google Drive                                        | I file oltre 10 MB, provati solo con un Drive finto  |
 |                                                                      | Chat                                                 |
 
 ## Ogni azione costa il minimo di tocchi

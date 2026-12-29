@@ -6,6 +6,50 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.6.0', date: '2026-12-29',
+    notes: {
+      it: [
+        'PDF, Word, Excel, Markdown, zip, audio e video si aprono dentro l\'app, e sulla mappa se ne vede la copertina. Niente parte da solo',
+        'Le foto dell\'iPhone diventano foto normali',
+        'Un file oltre 10 MB va da solo su Google Drive: qui resta la copertina, e si apre nella pagina di Drive',
+        'Un invito a una copia di uno spazio che hai già viene rifiutato, e non cambia niente',
+      ],
+      en: [
+        'PDF, Word, Excel, Markdown, zip, sounds and videos open inside the app, and the map shows their cover. Nothing plays by itself',
+        'iPhone photos become normal photos',
+        'A file over 10 MB goes to Google Drive by itself: its cover stays here, and it opens in Drive\'s own page',
+        'An invite to a copy of a space you already have is refused, and nothing changes',
+      ],
+    },
+  },
+  {
+    version: '0.5.0', date: '2026-12-29',
+    notes: {
+      it: [
+        'La mappa ha un aspetto tutto tuo: dalla matita scegli Pastello, Mattonelle, Ritagli o Quaderno, cambiane i pezzi, disegna la tua forma o prendi i colori da una foto. A caso ne inventa uno. Vale ovunque o per uno spazio solo',
+        'Le mattonelle riempiono lo schermo e si incastrano, senza buchi',
+        'Fino a cinque spazi fissati in basso, a un tocco da dove sei. Insieme ne mette quattro sullo schermo',
+        'Puoi scegliere più cose insieme, e spostarle, metterle in un nuovo spazio o eliminarle in un colpo solo',
+        'Mentre trascini, fermati sul bordo dello schermo: esci dallo spazio e la vista ti segue. Quando qualcosa non si può fare, l\'app dice perché',
+        'Il nome di uno spazio si cambia toccando il titolo, da dentro',
+        'Google Drive resta collegato se riapri l\'app entro un\'ora, e riceve meno richieste: chi è con te vede le modifiche in circa 20 secondi',
+        'Quello che hai cancellato da più di 30 giorni non occupa più posto',
+        'Il codice è libero, con licenza AGPL 3.0: il link è nelle impostazioni',
+      ],
+      en: [
+        'The map has a look of your own: from the pencil pick Pastel, Tiles, Cutouts or Notebook, change its parts, draw your own shape or take the colours from a photo. The dice make one up. Everywhere, or for one space only',
+        'Tiles fill the screen and fit together, with no holes',
+        'Up to five spaces pinned at the bottom, one tap from where you are. Together puts four on the screen',
+        'You can choose several things at once, and move them, put them in a new space or delete them in one go',
+        'While dragging, rest on the edge of the screen: you leave the space and the view follows you. When something cannot be done, the app says why',
+        'A space is renamed by tapping its title, from inside',
+        'Google Drive stays connected if you open the app again within an hour, and gets fewer requests: whoever is with you sees changes in about 20 seconds',
+        'What you deleted more than 30 days ago takes no more room',
+        'The code is free, under the AGPL 3.0 licence: the link is in the settings',
+      ],
+    },
+  },
+  {
     version: '0.4.2', date: '2026-12-29',
     notes: {
       it: [
