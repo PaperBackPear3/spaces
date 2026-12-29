@@ -31,3 +31,12 @@ test('color: it is the only thing to choose', async ({ hands, page }) => {
   const names = await page.locator('#look button').evaluateAll((b) => b.map((k) => k.getAttribute('aria-label') ?? k.textContent))
   expect(names.filter((n) => !/^Colore \d+$/.test(n))).toEqual(['Per tutti', 'Solo per me', 'Elimina spazio'])
 })
+
+test('color: a change from elsewhere does not replace the buttons under the finger', async ({ hands, page }) => {
+  await hands.enter('Vacanza'); await hands.tap(hands.button('Colore'))
+  await page.evaluate(() => { window.__first = document.querySelector('#colors button') })
+  await page.locator('#file').setInputFiles({ name: 'mare.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  await expect.poll(async () => (await hands.thing('mare.png'))?.in).toBe('Vacanza')
+  await page.waitForTimeout(100)
+  expect(await page.evaluate(() => window.__first === document.querySelector('#colors button'))).toBe(true)
+})

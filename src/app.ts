@@ -445,8 +445,13 @@ addEventListener('pointercancel', () => { sliding = false })
 let onlyMe = false
 const text = (label: string, act: () => void, pressed?: boolean, cls = ''): HTMLButtonElement => button(label, () => { act(); redraw(); if (!$('look').hidden) paintLook() }, 'text ' + cls, pressed)
 const mine = (s: Space, color: string | null): void => change(MAP, `mine_${s.id}`, { type: 'mine', color })
+let painted = ''
 function paintLook(): void {
   const s = current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
+  // buttons replaced under a finger lose the tap: they change only when what they show does
+  const now = JSON.stringify([s.id, colorOf(s), s.mine, s.people > 1, onlyMe, !!strokes, penColor, sheet()])
+  if (now === painted && options.childElementCount + colors.childElementCount) return
+  painted = now
   const pick = (act: () => void) => () => { act(); paintLook(); redraw() }
   options.hidden = !strokes && !s.parent
   if (strokes) {
