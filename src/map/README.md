@@ -7,6 +7,7 @@ The infinite map.
 - `painter.ts`: draws, and says what is under the finger.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
 - `throw.ts`: whether what was in the hand has been put down or thrown away.
+- `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
 - `transplant.ts`: copies a space with everything inside to another document, when it is dragged in or out of another one.
 - `images.ts`: pictures as big as they are seen, within a memory budget; and making them lighter before they travel.
 

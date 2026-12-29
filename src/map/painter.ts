@@ -32,7 +32,9 @@ export class Painter {
   /** Something could not be drawn. The canvas may have been left in disorder: better to start it again. */
   onBroken: (o: Obj, e: unknown) => void = () => {}
   /** What is in the hand, or being written, is neither drawn nor found in its place. */
-  hidden: string | null = null
+  hidden: ReadonlySet<string> = new Set()
+  /** Chosen together: all with their outline. */
+  many: ReadonlySet<string> = new Set()
   #chosen: { readonly id: string; readonly from: number } | null = null
   /** What is being made bigger or turned, before it is saved. */
   shape: Shape | null = null
@@ -45,7 +47,7 @@ export class Painter {
   get popping(): boolean { return !!this.#chosen && performance.now() - this.#chosen.from < POP }
   /** From 0 to 1, going a bit further before coming back. */
   #pop(id: string): number {
-    if (this.#chosen?.id !== id) return 0
+    if (this.#chosen?.id !== id) return this.many.has(id) ? 1 : 0
     const t = Math.min(1, (performance.now() - this.#chosen.from) / POP) - 1
     return 1 + 2.7 * t ** 3 + 1.7 * t ** 2
   }
@@ -64,7 +66,7 @@ export class Painter {
   inside(s: Space, x: number, y: number): boolean { return !s.parent || Math.hypot(x - s.X, y - s.Y) < s.R * this.env.theme.edge(s.seed, Math.atan2(y - s.Y, x - s.X)) }
   /** The deepest open space at that point. */
   spaceAt(s: Space, x: number, y: number): Space {
-    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (k.id !== this.hidden && this.openness(k) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y) }
+    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (!this.hidden.has(k.id) && this.openness(k) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y) }
     return s
   }
   choicesOf(o: Obj): Choice[] { return this.#safe(o, (k) => k.choices?.(o, this.env) ?? []) }
@@ -74,12 +76,12 @@ export class Painter {
   hit(s: Space, x: number, y: number): Hit | null {
     for (let i = s.things.length - 1; i >= 0; i--) {
       // the point is turned back as much as the thing is turned
-      if (s.things[i]!.o.id === this.hidden) continue
+      if (this.hidden.has(s.things[i]!.o.id)) continue
       const t = s.things[i]!, w = t.w * s.R, h = this.ratio(t.o), a = -turned(t.o), dx = (x - (s.X + t.x * s.R)) / w, dy = (y - (s.Y + t.y * s.R)) / w
       const u = dx * Math.cos(a) - dy * Math.sin(a) + 0.5, v = dx * Math.sin(a) + dy * Math.cos(a) + h / 2
       if (u >= 0 && u <= 1 && v >= 0 && v <= h) return { s, t, u, v }
     }
-    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (k.id !== this.hidden && this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
+    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (!this.hidden.has(k.id) && this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
     return null
   }
 
@@ -117,10 +119,10 @@ export class Painter {
   #inside(s: Space, A: number): void {
     // from the one that hides the others onwards
     const from = Math.max(0, s.spaces.findLastIndex((k) => this.#covers(k)))
-    for (let i = from; i < s.spaces.length; i++) if (s.spaces[i]!.id !== this.hidden) this.#space(s.spaces[i]!, A)
+    for (let i = from; i < s.spaces.length; i++) if (!this.hidden.has(s.spaces[i]!.id)) this.#space(s.spaces[i]!, A)
     const { cam } = this, f = s.R * cam.k
     for (const t of s.things) {
-      if (t.o.id === this.hidden) continue
+      if (this.hidden.has(t.o.id)) continue
       const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
       if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
       const o = now?.rot === undefined ? t.o : { ...t.o, rot: now.rot }

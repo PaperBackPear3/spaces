@@ -315,3 +315,9 @@ test('open link: invited later, one can change things', async ({ person, drive }
   await bea.page.goto('about:blank'); await bea.page.goto('/' + new URL(/https?:\S+/.exec(drive.mails[0].text)[0]).hash); await bea.settle(); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
   await wrote(bea, 'basilico'); await expect(async () => { await sync(anna); expect((await anna.thing('basilico'))?.in).toBe('Orto') }).toPass({ timeout: 6000 }); expect((await bea.state()).spaces.length).toBe(1)
 })
+
+test('many: not where one can only look', async ({ person }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
+  await bea.hold(await bea.thing('pomodori')); await expect(page.locator('#pickMore')).toBeHidden(); await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+a'); expect((await bea.state()).picked).toEqual([]); await page.keyboard.press('Delete'); expect(await bea.thing('pomodori')).toBeDefined()
+})

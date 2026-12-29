@@ -81,6 +81,16 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 /* while they are still under the finger that called them they do not feel it */
 @keyframes out { from { translate: var(--from); scale: .3; opacity: 0; pointer-events: none } }
 #shape { width: 46px; height: 46px; padding: 0; background: var(--hot); touch-action: none; cursor: nwse-resize }
+/* several together: how many they are and what can be done, near the thumb */
+#pickMore, #many { position: fixed; left: 50%; bottom: calc(20px + var(--b)); transform: translateX(-50%); white-space: nowrap }
+#many { display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none }
+#many button { pointer-events: auto }
+#many button:disabled { opacity: .45 }
+#manyStop { display: flex; align-items: center; gap: 8px; font-size: 15px; padding: 0 10px 0 16px }
+#manyStop svg { width: 20px; height: 20px }
+#manyActions { display: flex; gap: 6px }
+.picking #dock, .picking #around, .picking #shape { visibility: hidden }
+.picking #toast { bottom: auto; top: calc(76px + var(--t)) }
 #undo { position: fixed; left: 14px; bottom: calc(14px + var(--b)); width: 64px; height: 64px; padding: 26px 0 0; font-size: 12px }
 #undo svg { position: absolute; inset: 0; width: 64px; height: 64px }
 #undo circle { stroke: var(--hot); stroke-width: 4; stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: center }
@@ -130,6 +140,8 @@ body:has(#look:not([hidden])) #undo { bottom: calc(150px + var(--b)) }
 #nav { position: fixed; top: 14px; left: 14px; display: flex; gap: 6px; flex-wrap: wrap }
 #nav:not(:focus-within) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
+/* on a phone there is one place near the thumb */
+@media (max-width: 599px) { body:has(#pickMore:not([hidden])) #dock { visibility: hidden } }
 @media (min-width: 600px) {
   .dock { left: auto; right: 22px; bottom: calc(22px + var(--b)); transform: none }
   #look { left: auto; right: 18px; transform: none }

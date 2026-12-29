@@ -47,6 +47,9 @@ export class Hands {
     await this.#up(); await this.settle()
   }
 
+  /** The map follows the finger, which stops before letting go. */
+  async pan(a, b) { this.count++; await this.#down(a.x, a.y); for (let i = 1; i <= 8; i++) await this.#move(a.x + ((b.x - a.x) * i) / 8, a.y + ((b.y - a.y) * i) / 8); await this.page.waitForTimeout(100); await this.#up(); await this.settle() }
+
   /** Picks it up and lets go while still moving fast in that direction. */
   async fling(from, { x: dx, y: dy }) {
     this.count++

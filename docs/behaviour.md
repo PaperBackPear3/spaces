@@ -13,6 +13,7 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 | **Tieni premuto**, o tasto destro | Le azioni attorno: quattro, cinque per uno spazio che si può condividere. La prima è la principale, l'ultima la toglie |
 | **Trascina** (con il dito dopo aver tenuto premuto, con il mouse subito) | La sposta |
 | **Lasciala sopra** qualcosa | Ci entra. Fermandosi sopra senza lasciare, si apre |
+| **Fermati sul bordo** mentre trascini | La vista si allarga allo spazio che contiene, e restando lì sale ancora. Vicino a qualcosa, prima scorre |
 | **Lancia** fuori dallo schermo | La toglie |
 | **Maniglia**, o due dita su quella scelta | La ingrandisce. Foto e disegni ruotano anche |
 | **Trascina il vuoto**, pizzica, rotella | Muove la mappa, avvicina e allontana |
@@ -49,6 +50,27 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 - ✓ Maniglia e due dita [same: everything can be made bigger, only pictures turn] [shape: two fingers on a picture just touched]
 - ✓ Annulla [same: undo brings back every kind of change]
 - **0.5** Attorno a uno spazio **Fissa** prende il posto di Rinomina: il nome si cambia toccando il titolo, da dentro.
+
+## Più cose insieme
+
+Da una cosa scelta, **Scegli altre** in basso. Da lì in poi:
+
+| Gesto | Cosa fa |
+|---|---|
+| Un tocco su una cosa o su uno spazio chiuso | La sceglie, o la toglie dalla scelta |
+| Trascina una di loro | Si muovono tutte, disposte come erano. Lanciarle le elimina |
+| Tieni premuto il vuoto e trascina | Un riquadro: sceglie quello che c'è dentro |
+| **Sposta** | Le prende in mano: un tocco dove si vogliono |
+| **Spazio** | Le mette in uno spazio nuovo, lì dove erano |
+| **Elimina** | Le toglie |
+| Un tocco sul vuoto, Esc, o la X | Lascia perdere la scelta |
+
+Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo Annulla riporta tutto. Con il mouse bastano Maiusc e clic, o Maiusc e trascina per il riquadro; Ctrl o Cmd + A sceglie tutto quello che c'è nello spazio.
+
+- ✓ [many: chosen one by one, with a finger too] [many: from different spaces] [many: with a mouse, shift adds and draws a frame]
+- ✓ [many: dragged together, they keep their places] [many: picked up and put down with a tap] [many: into a new space] [many: deleted together, and undone together]
+- ✓ [many: let go of the choice] [many: a shared space stays, the rest goes]
+- ✓ La vista segue chi trascina [drag out: resting on the edge goes up, as many levels as one likes] [drag out: a space too]
 
 ## Un punto vuoto
 
@@ -116,7 +138,8 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 | Esc | Un passo indietro |
 
 - ✓ [keyboard: typing starts a note where the mouse is] [keyboard: paste goes where the mouse is] [keyboard: shortcuts do not write]
-- **0.5** Con una cosa scelta: Invio fa la sua prima azione, Canc la toglie. Oggi non fanno niente.
+- **0.5** Con una cosa scelta, Invio fa la sua prima azione. Oggi non fa niente.
+- ✓ Canc toglie quello che è scelto [keyboard: delete takes away what is chosen]
 - **0.5** Il tasto indietro del telefono fa come Esc. Oggi esce dall'app.
 
 ## Il passaggio da uno spazio all'altro (0.5)
@@ -177,7 +200,7 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 ## Mattonelle e aspetti (0.5)
 
 - Una mattonella è uno spazio: stessi gesti e stesse azioni.
-- In uno spazio condiviso le mattonelle stanno nello stesso posto per tutti: chi ne sposta una la sposta per tutti.
+- In uno spazio condiviso le mattonelle stanno nello stesso ordine per tutti: chi ne sposta una la sposta per tutti. La disposizione cambia con la forma dello schermo.
 - L'aspetto che un'altra persona ha dato a uno spazio condiviso si vede già dalla mia mappa.
 - Trascinata **al centro** di un'altra ci entra, come ovunque. **Sul bordo** tra due, prende quel posto.
 - Trascinando il vuoto ci si ferma sempre su una mattonella intera.
@@ -190,19 +213,3 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 - **Uno spazio non va nel dump:** il dump tiene cose singole. *Oggi, lasciato su quel bottone, finisce sulla mappa lì sotto.*
 - **Uno spazio condiviso non entra in un altro:** cambierebbe chi lo vede [move space: a shared one stays where the others see it].
 - **Nel dump non c'è la maniglia:** la misura si sceglie sulla mappa.
-
-## Dove il prototipo della 0.5 non rispetta ancora le regole
-
-Letto nel codice del prototipo il 29 dicembre. Una riga si toglie quando è a posto.
-
-1. **Tondi:** tenerli premuti li ingrandisce invece di mostrare le azioni, trascinarli sceglie un altro tondo invece di spostarli. Non si riordinano e non si lanciano.
-2. **Riquadri:** il primo tocco li sceglie soltanto e va perso. Crescono sotto il dito. Il titolo non risponde.
-3. **Riquadri:** allontanando, tutti tornano alla stessa mappa.
-4. **Mattonelle:** trascinarne una sopra un'altra le scambia, mentre negli altri aspetti ci entra.
-5. **Punto vuoto:** tenere premuto crea sempre uno spazio.
-6. **Due dita** su una cosa scelta muovono la mappa invece di ingrandirla. Le foto non ruotano.
-7. **Colora** su una nota passa al colore dopo, invece di farlo scegliere.
-8. **Titolo:** toccarlo non cambia il nome.
-9. **+:** non si può tenere premuto e scivolare.
-10. **Tastiera:** risponde solo Esc.
-11. **Aspetti:** toccare di nuovo quello scelto apre la modifica, anche dopo minuti.

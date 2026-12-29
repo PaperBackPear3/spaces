@@ -73,6 +73,14 @@ export interface Words {
   readonly howToMove: string
   movedInto(space: string): string
   readonly deleted: string
+  /* several things together */
+  readonly pickMore: string
+  readonly chosenTogether: string
+  readonly leaveThem: string
+  readonly howToChoose: string
+  chosen(n: number): string
+  deletedMany(n: number): string
+  readonly move: string
   readonly draw: string
   readonly write: string
   readonly fileTooBig: string
