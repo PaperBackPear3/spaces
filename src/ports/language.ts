@@ -289,6 +289,8 @@ export interface Words {
   readonly onlyOwnerInvites: string
   readonly noSharingPage: string
   readonly badInvite: string
+  readonly otherCopy: string
+  readonly twoCopies: string
   readonly filesMissing: string
   readonly mapIsYours: string
   readonly filesNotChosen: string

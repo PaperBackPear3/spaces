@@ -73,3 +73,9 @@ test('looked for only on this device, it is asked for elsewhere as soon as it ma
   const slow: (() => void)[] = [], j = new Images((_d, _r, far) => new Promise((ok) => slow.push(() => ok(far ? new Blob(['x']) : null))), () => {})
   j.frame(); j.get('d', 'r', 100, false); j.get('d', 'r', 100); slow.shift()!(); await settle(); slow.shift()!(); await settle(); assert.ok(j.get('d', 'r', 100))
 })
+
+test('the same reference in two documents is two pictures: a card of one never shows, or spoils, that of the other', async () => {
+  const asks: string[] = [], i = new Images(async (d, r) => { asks.push(`${d} ${r}`); return d === 'mine' ? new Blob(['x']) : null }, () => {})
+  i.frame(); i.get('theirs', 'r', 100); i.get('mine', 'r', 100); await settle()
+  assert.deepEqual(asks, ['theirs r', 'mine r']); assert.ok(i.get('mine', 'r', 100)); assert.equal(i.get('theirs', 'r', 100), undefined)
+})

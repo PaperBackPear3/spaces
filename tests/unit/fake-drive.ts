@@ -60,7 +60,7 @@ export class FakeDrive {
   #show(f: FakeFile, user: string): object {
     const people = new Map([[f.owner, 'owner'], ...f.parents.flatMap((p) => [...this.files.get(p)?.shared ?? []]), ...f.shared])
     return {
-      id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user,
+      id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user, owners: [{ permissionId: `p-${f.owner}` }],
       ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}`, size: String(f.content.length) }),
       webViewLink: `https://drive.google.com/fake/${f.id}`,
       ...(f.owner === user && { parents: f.parents }),

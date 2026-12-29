@@ -1,16 +1,18 @@
 import { words } from '../../core/words.ts'
 
-export interface Detail { readonly status?: number; readonly reason?: string; readonly cause?: unknown }
+export interface Detail { readonly status?: number; readonly reason?: string; readonly final?: boolean; readonly cause?: unknown }
 
 /** `message` is for people; `status` and `reason` are for this folder; `cause` is the original, cleaned. */
 export class DriveError extends Error {
   readonly status: number
   readonly reason: string
+  readonly final: boolean
   constructor(message: string, d: Detail = {}) {
     super(message, d.cause === undefined ? undefined : { cause: clean(d.cause) })
     this.name = 'DriveError'
     this.status = d.status ?? 0
     this.reason = d.reason ?? ''
+    this.final = d.final ?? false
   }
 }
 

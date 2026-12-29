@@ -253,6 +253,8 @@ export default {
     onlyOwnerInvites: 'Può invitare solo chi ha creato lo spazio',
     noSharingPage: 'Google Drive non dà la pagina per condividere: riprova',
     badInvite: 'Questo invito non è valido',
+    otherCopy: 'Hai già questo spazio, e questo invito porta a un altro file. Non è cambiato niente',
+    twoCopies: 'Due persone dicono che questo spazio è loro. Finché non si sa di chi è, resta com’è su questo dispositivo',
     filesMissing: 'Per entrare scegli tutti e due i file. Se non li vedi ancora, aspetta un minuto e riprova',
     mapIsYours: 'La mappa è solo tua: si condividono gli spazi',
     filesNotChosen: 'Non hai scelto i file. Se la finestra era vuota, aspetta un minuto e tocca di nuovo per entrare',

@@ -3,7 +3,7 @@ const WIDTHS = [256, 640, Infinity]
 /** Prepared together: more than this and the first one to be seen waits for the others. */
 const TOGETHER = 3
 
-interface Picture { readonly doc: string; bitmap?: ImageBitmap; width: number; wanted: number; asked: number; busy: boolean; failed: boolean; /** Whether it may be asked for elsewhere, or only looked for on this device. */ far: boolean }
+interface Picture { readonly doc: string; readonly ref: string; bitmap?: ImageBitmap; width: number; wanted: number; asked: number; busy: boolean; failed: boolean; /** Whether it may be asked for elsewhere, or only looked for on this device. */ far: boolean }
 
 /**
  * Pictures ready to be drawn, only the ones on screen and only as big as they are seen: a full one takes eight megabytes.
@@ -23,8 +23,10 @@ export class Images {
 
   /** The picture, if there is one, even smaller than `px`: the right one replaces it when it is ready. With 0, only what is there already. Without `far` nothing is asked of anybody, and not having found it here does not count when it may be asked for. */
   get(doc: string, ref: string, px = Infinity, far = true): ImageBitmap | undefined {
-    let p = this.#all.get(ref)
-    if (!p) this.#all.set(ref, (p = { doc, width: 0, wanted: 0, asked: 0, busy: false, failed: false, far }))
+    // the same reference in two documents may be two pictures: what a card of somebody else says must not change those of another space
+    const key = `${doc}/${ref}`
+    let p = this.#all.get(key)
+    if (!p) this.#all.set(key, (p = { doc, ref, width: 0, wanted: 0, asked: 0, busy: false, failed: false, far }))
     if (far && !p.far) { p.far = true; p.failed = false }
     p.asked = this.#frame
     // a little stretching cannot be seen
@@ -38,17 +40,17 @@ export class Images {
   get size(): number { let n = 0; for (const { bitmap: b } of this.#all.values()) if (b) n += b.width * b.height * 4; return n }
 
   #next(): void {
-    for (const [ref, p] of this.#all) {
+    for (const p of this.#all.values()) {
       if (this.#busy >= TOGETHER) return
-      if (!p.busy && !p.failed && p.wanted > p.width && p.asked >= this.#frame - 1) void this.#prepare(ref, p)
+      if (!p.busy && !p.failed && p.wanted > p.width && p.asked >= this.#frame - 1) void this.#prepare(p)
     }
   }
 
-  async #prepare(ref: string, p: Picture): Promise<void> {
+  async #prepare(p: Picture): Promise<void> {
     const width = p.wanted, { far } = p
     p.busy = true; this.#busy++
     try {
-      const blob = await this.fetchBlob(p.doc, ref, far)
+      const blob = await this.fetchBlob(p.doc, p.ref, far)
       if (!blob) throw new Error('not here')
       const bitmap = await (width === Infinity ? createImageBitmap(blob) : createImageBitmap(blob, { resizeWidth: width, resizeQuality: 'medium' }).catch(() => createImageBitmap(blob)))
       p.bitmap?.close()
@@ -63,11 +65,11 @@ export class Images {
   #tidy(): void {
     let size = this.size
     if (size <= this.budget) return
-    for (const [ref, p] of [...this.#all].sort(([, a], [, b]) => a.asked - b.asked)) {
+    for (const [key, p] of [...this.#all].sort(([, a], [, b]) => a.asked - b.asked)) {
       if (size <= this.budget || p.asked >= this.#frame - 1) return
       if (!p.bitmap || p.busy) continue
       size -= p.bitmap.width * p.bitmap.height * 4
-      p.bitmap.close(); this.#all.delete(ref)
+      p.bitmap.close(); this.#all.delete(key)
     }
   }
 }

@@ -2,6 +2,9 @@ import { validate, type Doc } from './document.ts'
 import type { Store } from './store.ts'
 import { words } from './words.ts'
 
+/** How the notes of `src/map/ties.ts` begin. */
+export const TIE = 'at_'
+
 interface Backup { app: 'spaces'; format: 1; docs: Doc[]; files: { doc: string; ref: string; type: string; data: string }[] }
 
 const toBase64 = async (b: Blob): Promise<string> => { const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s) }
@@ -21,6 +24,8 @@ export async function importAll(store: Store, file: Blob): Promise<void> {
   try { b = JSON.parse(await file.text()) as Backup } catch { throw new Error(words.notACopy) }
   if (b?.app !== 'spaces' || b.format !== 1 || !Array.isArray(b.docs) || !Array.isArray(b.files)) throw new Error(words.notACopy)
   const docs = b.docs.map(validate)
+  // which far file is which space is learnt from the storage: a copy may come from somebody else, and could say that theirs is mine
+  for (const d of docs) for (const [id, o] of Object.entries(d.objects)) if (id.startsWith(TIE) || o['type']?.[0] === 'at') delete d.objects[id]
   for (const f of b.files) await store.near.putFile(f.doc, f.ref, fromBase64(f.data, f.type))
   for (const d of docs) store.absorb(d)
   await store.flush()

@@ -20,6 +20,8 @@ export class Store {
   #loading = new Map<string, Promise<Doc | undefined>>()
   #revs = new Map<string, number>()
   #people = new Map<string, readonly Person[]>()
+  /** My map: before the others also when aligning, because it says what the others are. */
+  #first: string | undefined
   #dirty = new Set<string>()
   #known = new Map<string, Version>()
   #timer: ReturnType<typeof setTimeout> | undefined
@@ -86,6 +88,7 @@ export class Store {
 
   /** Learns which documents there are, and reads only `first`. */
   async open(first?: string): Promise<void> {
+    this.#first = first
     await this.near.signIn()
     if (this.near.ids) for (const id of await this.near.ids()) this.#away.add(id)
     else for (const e of await this.near.list()) { this.#away.add(e.id); if (e.people) this.#people.set(e.id, e.people) }
@@ -237,19 +240,21 @@ export class Store {
     this.#queue = this.#queue.catch(() => {}).then(() => this.#job(true, async () => {
       const entries = new Map((await far.list()).map((e) => [e.id, e]))
       for (const e of entries.values()) { if (e.people) this.#people.set(e.id, e.people); if (e.open !== undefined) this.setOpen(e.id, e.open) }
-      let failed = 0, problem: unknown
-      for (const id of new Set([...entries.keys(), ...this.ids()])) try {
+      let failed = 0, problem: unknown, lost = false
+      const all = new Set([...entries.keys(), ...this.ids()]), first = this.#first
+      for (const id of first !== undefined && all.has(first) ? new Set([first, ...all]) : all) try {
         const e = entries.get(id)
-        if (this.sealed(id)) continue
+        if (this.sealed(id) || (lost && e?.unsure)) continue
         if (this.trashed.has(id)) { if (e && (e.people?.length ?? 1) < 2) await far.remove(id); continue }
         if (e && this.has(id) && this.#same(id) === e.version) continue
         await this.#align(far, id)
         failed = 0
       } catch (e) {
-        this.#know(id, null); this.onError(e); problem = e
+        this.#know(id, null); this.onError(e); problem = e; lost ||= id === first
         // one is that document's problem, three in a row are the network's
         if (++failed > 2 || !far.signedIn()) break
       }
+      if (!lost && failed < 3) far.ties?.keep()
       this.onChange()
       return problem
     }))

@@ -17,6 +17,7 @@ Where data lives. Each provider implements `ports/storage.ts`.
 | `pace` | how often it likes to be saved to and looked at | a calm pace, the same for all |
 | `version` | the version of one document, for little | every look asks for the whole list, and every save reads first |
 | `large` | it keeps files too big for a device, and has a page to see them | those are refused, and the app says the limit |
+| `ties` | a document is found by what is written on a file, which others may change | the storage itself knows which file is which |
 | `sharing`, `board` | that people can be let in, and see who is there | the buttons are not shown |
 | `account`, `sizes`, `used` | whose it is, how much room is taken | the settings do not say it |
 

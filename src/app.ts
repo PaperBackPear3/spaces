@@ -22,6 +22,7 @@ import { Tiles, byOrder, orders, type Border, type Setting } from './map/tiles.t
 import { summary } from './map/glimpse.ts'
 import { DUMP, MAP, all, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
+import { ties } from './map/ties.ts'
 import { transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
@@ -1614,13 +1615,14 @@ async function looked(link: string): Promise<void> {
 }
 function invited(invite: string): void {
   if (!far?.sharing) return cannot(words.cannotOpenInvite)
-  ready(); say(words.invited, words.enter, () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e) => { farFailed(e); setTimeout(() => invited(invite), 4000) }) }, { stay: true })
+  ready(); say(words.invited, words.enter, () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e: Error & { final?: boolean }) => { if (e.final) { cannot(e.message, true); showFar() } else { farFailed(e); setTimeout(() => invited(invite), 4000) } }) }, { stay: true })
 }
 async function startFar(): Promise<void> {
   const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite'), link = hash.get('look')
-  if (demo) far = await storages.get('pretend')
+  const known = ties(store, (id) => watch.link(id))
+  if (demo) { far = await storages.get('pretend'); far.ties?.use(known) }
   if (!demo && storages.has(using.far)) {
-    far = await storages.get(using.far)
+    far = await storages.get(using.far); far.ties?.use(known)
     const back = await far.finishRedirect?.()
     if (back) return 'id' in back ? join(back.id) : invited(back.invite)
     // the sign-in of a little while ago may still be good: then there is nothing to ask

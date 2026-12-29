@@ -4,7 +4,26 @@ import type { Board } from './live.ts'
 /** Changes every time the document changes. The app only compares it, never reads meaning into it. */
 export type Version = string
 export interface Person { readonly id: string; readonly name: string; readonly me?: boolean }
-export interface Entry { readonly id: string; readonly version: Version; readonly people?: readonly Person[]; /** Whoever has the link can look at it. */ readonly open?: boolean }
+export interface Entry { readonly id: string; readonly version: Version; readonly people?: readonly Person[]; /** Whoever has the link can look at it. */ readonly open?: boolean; /** Which of its files it is has not been written down yet (`Ties`): my map has to be read before it. */ readonly unsure?: boolean }
+
+/** This file is this document. `by` is who owns the file. */
+export interface Tie { readonly doc: string; readonly kind: string; readonly by: string }
+/**
+ * What this person has made, or accepted from others, file by file. For storages where a document is found by what is written on a file:
+ * there, whoever may write in one can make it pass for another. This is kept on the person's own map, the only document nobody else can write.
+ */
+export interface Ties {
+  /** Grows when they change. */
+  rev(): number
+  get(file: string): Tie | undefined
+  of(doc: string): readonly Tie[]
+  /** The first one stays: what a file is never changes. */
+  set(file: string, tie: Tie): void
+  /** The document one of my big files is with. */
+  big(way: string): string | undefined
+  /** The link through which a document is only looked at. */
+  link(doc: string): string | undefined
+}
 
 /**
  * How often a storage likes to be bothered, in milliseconds. Each one knows its own limits: nobody else has to.
@@ -71,6 +90,8 @@ export interface StorageProvider {
   board?(id: string): Board
   /** Present only when the storage can share. */
   readonly sharing?: Sharing
+  /** `use` is called before anything is asked, `keep` when my map and this storage say the same: what is still to be written down is. */
+  readonly ties?: { use(ties: Ties): void; keep(): void }
 }
 
 /**
@@ -107,5 +128,6 @@ export interface Sharing {
    */
   add(id: string, name: string, email: string, text: (link: string) => string): Promise<{ link: string; mailed: boolean }>
   /** Called from a tap. Whoever received a link comes in: afterwards `read(id)` works. */
+  /** An error with `final` means that trying again changes nothing: the invite is not offered again. */
   accept(invite: string): Promise<{ id: string }>
 }

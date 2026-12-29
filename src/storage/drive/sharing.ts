@@ -46,6 +46,8 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
       folder = await http.create({ name, mimeType: FOLDER_TYPE, appProperties: { doc: id, kind: 'folder' } })
       documents.put({ doc: id, kind: 'folder' }, folder)
     }
+    // from here on others may write in them, labels included
+    documents.keep(id)
     for (const [f, label] of [[g.doc, `${name}.json`], [g.pack, `${words.mapPictures(name)}.pack`]] as const) {
       const told = f !== g.doc || f.appProperties?.['folder'] === folder.id, appProperties = { folder: folder.id }
       if (f.parents?.includes(folder.id)) { if (!told) await http.change(f.id, { appProperties }); continue }
@@ -66,9 +68,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
     const { id } = await documents.content(d)
     // a map received from somebody would mix with one's own
     if (id === PERSONAL || (await documents.readIndex(k)).doc !== id) throw new DriveError(words.badInvite)
-    await documents.mine()
-    documents.remember(d, { doc: id, kind: 'doc' })
-    documents.remember(k, { doc: id, kind: 'pack' })
+    await documents.admit(id, d, k)
     return { id }
   }
 

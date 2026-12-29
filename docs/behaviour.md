@@ -100,6 +100,7 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
 - L'invito si chiude toccando la mappa, con Esc o toccando di nuovo Condividi, come gli altri pannelli [invite by email: a wrong address is said at once]
+- Un invito a un altro file per uno spazio che si ha già viene rifiutato: lo si dice, non cambia niente e non viene riproposto [invite: to another file for a space I am in, it is refused and nothing changes]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
 
 **Uno spazio visto da un link.** Si apre da solo e resta sulla mia mappa. Dentro posso muovermi, avvicinarmi, aprire e copiare. Tutto il resto non c'è, o dice "Qui puoi solo guardare" [open link: looking changes nothing]. Sulla mia mappa lo sposto, lo coloro solo per me e lo tolgo. Se il link viene chiuso resta l'ultima copia [open link: closed, nobody new comes in].

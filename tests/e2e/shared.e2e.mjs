@@ -169,6 +169,16 @@ test('invite: files not there yet, wait and try again', async ({ person, drive }
   await bea.page.evaluate(() => { window.__empty = false }); await expect(bea.button('Entra')).toBeVisible({ timeout: 6000 }); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
 })
 
+test('invite: to another file for a space I am in, it is refused and nothing changes', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'basilico'); const bea = await person('bea', await share(anna, drive, 'Orto')); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto'); await sync(bea)
+  // Carla, who is in it as well, makes files that say they are the same space, older than Anna's
+  const ids = ['doc', 'pack'].map((kind) => { const f = [...drive.files.values()].find((x) => x.owner === 'anna' && x.appProperties.kind === kind && x.parents.some((p) => drive.files.get(p)?.shared.has('bea'))), id = `carlas-${kind}-0001`; drive.files.set(id, { ...f, id, owner: 'carla', createdTime: '2001-01-01T00:00:00.000Z', parents: ['root-carla'], appProperties: { ...f.appProperties }, content: f.content.slice(), shared: new Map([['bea', 'writer']]), granted: new Set(['carla']) }); return id })
+  await bea.page.goto('about:blank'); await bea.page.goto(`/#invite=drive.${ids.join('.')}`); await bea.settle(); await sync(bea); const before = await bea.state(); bea.count = 0; await bea.tap(bea.button('Entra')); bea.within(1)
+  await expect(bea.page.locator('#toast')).toContainText('questo invito porta a un altro file'); await bea.page.waitForTimeout(4500); await expect(bea.button('Entra'), 'not offered again').toBeHidden(); expect((await bea.state()).spaces).toEqual(before.spaces)
+  await sync(bea); await bea.tap(await bea.space('Orto')); await wrote(bea, 'rosmarino'); await expect(async () => { await sync(anna); expect((await anna.thing('rosmarino'))?.in).toBe('Orto') }).toPass({ timeout: 6000 })
+  for (const id of ids) expect(new TextDecoder().decode(drive.files.get(id).content)).not.toContain('rosmarino')
+})
+
 const email = (who) => who.page.getByLabel('Email di chi vuoi invitare')
 
 test('invite by email: the folder is shared and the other comes in', async ({ person, drive }) => {

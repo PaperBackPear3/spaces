@@ -12,8 +12,9 @@ The infinite map.
 - `outline.ts`: the shape of a space, in one place: what is drawn around it, what is touched and what it hides start from the same edge, which the theme gives.
 - `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
 - `big.ts`: which document each of my big files is with, written on my map, where nobody else writes. A card may come from anybody, so by itself it moves nothing of mine.
+- `ties.ts`: which far file is which space, written on my map for the same reason. It goes with me on every device; a restored copy does not bring it, because it may come from somebody else.
 - `transplant.ts`: copies a space with everything inside to another document, when it is dragged in or out of another one.
-- `images.ts`: pictures as big as they are seen, within a memory budget; and making them lighter before they travel.
+- `images.ts`: pictures as big as they are seen, within a memory budget, each one of its document: the same reference elsewhere is another picture; and making them lighter before they travel.
 
 **Why this way.** Existing canvas libraries are made for flat whiteboards, while here spaces live inside spaces and open while zooming; they also weigh from 100 to 700 KB, and some need a licence. What we need is a few hundred lines of Canvas 2D, supported everywhere.
 

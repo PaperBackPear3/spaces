@@ -32,7 +32,7 @@ export function drive(config: Config, browser: Browser = realBrowser()): DrivePr
     id: 'drive', pace: PACE,
     prepare: s.prepare, signIn: s.signIn, signedIn: s.signedIn,
     list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes, used: () => d.used(),
-    large: big,
+    large: big, ties: d.ties,
     ...sharing({ browser, session: s, http: h, documents: d, large: big, config }),
   }
 }

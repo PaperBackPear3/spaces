@@ -1,5 +1,5 @@
 import type { Board } from '../../ports/live.ts'
-import type { Entry, Person, Version } from '../../ports/storage.ts'
+import type { Entry, Person, Tie, Ties, Version } from '../../ports/storage.ts'
 import { validate, type Doc } from '../../core/document.ts'
 import { words } from '../../core/words.ts'
 import { DriveError, isGone } from './errors.ts'
@@ -22,7 +22,7 @@ export const BINNED = 'binned'
 /** `big`: a file by itself (large.ts). There may be many for a document. */
 export type Kind = 'doc' | 'pack' | 'folder' | 'big'
 interface Label { readonly doc: string; readonly kind: Kind }
-export interface Found { doc?: DriveFile; pack?: DriveFile; folder?: DriveFile; all: DriveFile[] }
+export interface Found { doc?: DriveFile; pack?: DriveFile; folder?: DriveFile; all: DriveFile[]; kinds: Map<string, Kind>; /** Two people say it is theirs, and nothing says which of them I know. */ twins?: boolean }
 
 export type Documents = ReturnType<typeof documents>
 
@@ -36,6 +36,10 @@ export function documents(http: Http, session: Session) {
   let last: { id: string; rev: string; content: Blob } | undefined
   let me: ReturnType<Http['me']> | undefined
   let account = 0
+  /** This person, as `permissions` and `owners` call them. */
+  let who = ''
+  /** Until the app gives its own, what is learnt lasts as long as the page. */
+  let ties: Ties = forNow(), tiesSeen = -1
 
   /** Changes to one document go one at a time, or two images added together would overwrite each other. */
   function inTurn<T>(id: string, f: () => Promise<T>): Promise<T> {
@@ -48,20 +52,56 @@ export function documents(http: Http, session: Session) {
     if (account !== session.count()) { account = session.count(); known.clear(); me = undefined }
     return me ??= http.me().catch((e) => { me = undefined; throw e })
   }
-  const mine = async (): Promise<string> => (await whoami()).permissionId
+  const mine = async (): Promise<string> => (who = (await whoami()).permissionId)
 
+  /** Who owns a file is for Google to say, and nobody can write it. */
+  const owner = (f: DriveFile): string => (f.ownedByMe ? who : f.owners?.[0]?.permissionId ?? '?')
+  const oldest = (l: readonly DriveFile[]): DriveFile | undefined => l.reduce<DriveFile | undefined>((a, b) => (!a || b.createdTime < a.createdTime || (b.createdTime === a.createdTime && b.id < a.id) ? b : a), undefined)
+  /** The folders this app has made, all of them to share something. */
+  let folders = new Set<string>()
+  const alone = (f: DriveFile): boolean => (f.permissions?.filter((p) => !p.deleted).length ?? 1) < 2 && !f.parents?.some((p) => folders.has(p))
+
+  /**
+   * Among the files that say they are a document, which ones it is. Dates, labels and contents can be written by others, so they never decide between people:
+   * first what I have accepted from somebody, then what is mine, then what comes from one person only. The oldest wins only between files of the same person, made by two devices at once.
+   */
+  function choose(id: string, g: Found): void {
+    const of = (kind: Kind) => g.all.filter((f) => g.kinds.get(f.id) === kind), own = (kind: Kind) => oldest(of(kind).filter((f) => f.ownedByMe && (id !== PERSONAL || alone(f))))
+    const others = (kind: Kind) => of(kind).filter((f) => !f.ownedByMe), tied = (f: DriveFile) => ties.get(f.id)?.doc === id
+    g.twins = false; g.folder = own('folder')
+    g.doc = oldest(others('doc').filter(tied)) ?? own('doc')
+    // once it has been somebody's, nobody else can take their place, not even when theirs is gone
+    if (!g.doc && !ties.of(id).some((t) => t.kind === 'doc' && t.by !== who)) {
+      const free = others('doc').filter((f) => others('pack').some((p) => owner(p) === owner(f))), from = new Set(free.map(owner))
+      if (from.size > 1 || (from.has('?') && free.length > 1)) g.twins = true; else g.doc = oldest(free)
+    }
+    const d = g.doc
+    g.pack = !d || d.ownedByMe ? own('pack') : oldest(others('pack').filter(tied)) ?? oldest(others('pack').filter((p) => owner(p) === owner(d)))
+  }
   function put(label: Label, f: DriveFile): void {
-    const g = known.get(label.doc) ?? { all: [] }
+    const g: Found = known.get(label.doc) ?? { all: [], kinds: new Map() }
     known.set(label.doc, g)
-    g.all = [...g.all.filter((x) => x.id !== f.id), f]
-    if (label.kind === 'big') return
-    const other = g[label.kind]
-    // two devices may create the same document at once: everybody has to choose the same copy
-    if (!other || other.id === f.id || f.createdTime < other.createdTime || (f.createdTime === other.createdTime && f.id < other.id)) g[label.kind] = f
+    g.all = [...g.all.filter((x) => x.id !== f.id), f]; g.kinds.set(f.id, label.kind)
+    choose(label.doc, g)
+  }
+  /** What is known, unless something has been written down meanwhile, here or on another device. */
+  const current = (id: string): Found | undefined => (tiesSeen === ties.rev() ? known.get(id) : undefined)
+  function tie(f: DriveFile, doc: string, kind: Kind): void {
+    const same = tiesSeen === ties.rev()
+    ties.set(f.id, { doc, kind, by: owner(f) })
+    if (same) tiesSeen = ties.rev()
+  }
+  /** What a document is made of is written down: from here on its files cannot pass for anything else, whatever is written on them. */
+  function keep(id: string): void {
+    const g = current(id)
+    if (g?.doc && g.pack) for (const f of g.all) { const kind = g.kinds.get(f.id)!; if (kind !== 'big' && (f.ownedByMe || f === g.doc || f === g.pack)) tie(f, id, kind) }
   }
 
   async function labelOf(f: DriveFile): Promise<Label | null> {
-    const p = f.appProperties
+    // what I have written down comes before what is written on the file
+    const big = ties.big(`drive.${f.id}`), t = ties.get(f.id), p = f.appProperties
+    if (t) return { doc: t.doc, kind: t.kind as Kind }
+    if (big) return { doc: big, kind: 'big' }
     if (p?.['doc'] && (p['kind'] === 'doc' || p['kind'] === 'pack' || p['kind'] === 'folder' || p['kind'] === 'big')) return { doc: p['doc'], kind: p['kind'] }
     if (f.mimeType === FOLDER_TYPE) return null
     // also when it is not one of ours, or every look would download it again
@@ -83,7 +123,11 @@ export function documents(http: Http, session: Session) {
 
   /** Returns the ids found now. */
   async function refresh(): Promise<Set<string>> {
+    const now = ties.rev()
+    if (now !== tiesSeen) known.clear()
+    tiesSeen = now
     const files = await http.list()
+    folders = new Set(files.filter((f) => f.mimeType === FOLDER_TYPE).map((f) => f.id))
     const found = await Promise.all(files.map(async (f) => [await labelOf(f), f] as const))
     const good = found.filter((x): x is [Label, DriveFile] => { const [l, f] = x; return !!l && (!!f.ownedByMe || (l.doc !== PERSONAL && l.kind !== 'folder')) })
     const ids = new Set(good.map(([l]) => l.doc))
@@ -100,14 +144,16 @@ export function documents(http: Http, session: Session) {
   /** The files as they are now. Asking by id is exact; the list may be a moment late. */
   async function lookup(id: string): Promise<Found | undefined> {
     await mine()
-    const k = known.get(id)
+    const k = current(id)
     if (k?.doc && k.pack) {
       const [doc, p] = await Promise.all([stat(k.doc), stat(k.pack)])
-      if (doc && p) { k.doc = doc; k.pack = p; return k }
+      if (doc && p) { put({ doc: id, kind: 'doc' }, doc); put({ doc: id, kind: 'pack' }, p); return k }
     }
     known.delete(id)
     await refresh()
-    return known.get(id)
+    const g = known.get(id)
+    if (g?.twins) throw new DriveError(words.twoCopies)
+    return g
   }
 
   async function content(f: DriveFile): Promise<Doc> {
@@ -145,7 +191,34 @@ export function documents(http: Http, session: Session) {
   }
 
   return {
-    mine, lookup, stat, put, content, readIndex,
+    mine, lookup, stat, put, content, readIndex, keep,
+    ties: { use(t: Ties): void { ties = t; tiesSeen = -1 }, keep(): void { for (const id of known.keys()) keep(id) } },
+    /**
+     * The files of an invite, for a document that may be here already. The same ones as before are always welcome. Others only when the ones
+     * I had are gone and these are of the same person, or whoever makes a file with the name of one of my spaces would get what I write in it.
+     */
+    async admit(id: string, d: DriveFile, p: DriveFile): Promise<void> {
+      const no = () => new DriveError(words.otherCopy, { final: true })
+      await mine(); await refresh()
+      const g = known.get(id), td = ties.get(d.id), tp = ties.get(p.id), link = ties.link(id)
+      if ((td && td.doc !== id) || (tp && tp.doc !== id)) throw no()
+      const from = ties.of(id).filter((t) => t.kind === 'doc' && t.by !== who), others = g?.all.filter((f) => f.id !== d.id && g.kinds.get(f.id) === 'doc') ?? []
+      if (!td) {
+        if (link && !link.startsWith(`drive.${d.id}.`)) throw no()
+        if (from.length) { if (others.some((f) => !f.ownedByMe && ties.get(f.id)) || !from.some((t) => t.by !== '?' && t.by === owner(d))) throw no() }
+        // the link I look at it with has already said which one it is
+        else if (!link && !d.ownedByMe && others.length) {
+          // it was here before the app wrote these things down
+          const old = others.filter((f) => !f.ownedByMe), x = old[0], xp = x && g!.all.find((f) => g!.kinds.get(f.id) === 'pack' && f.id !== p.id && owner(f) === owner(x))
+          if (old.length === 1 && xp) { tie(x!, id, 'doc'); tie(xp, id, 'pack') }
+          if (xp || others.some((f) => f.ownedByMe)) throw no()
+        }
+      }
+      if (!tp && owner(p) !== owner(d)) throw no()
+      labels.set(d.id, { doc: id, kind: 'doc' }); labels.set(p.id, { doc: id, kind: 'pack' })
+      tie(d, id, 'doc'); tie(p, id, 'pack')
+      put({ doc: id, kind: 'doc' }, d); put({ doc: id, kind: 'pack' }, p)
+    },
     /** A big file may have come from another document. */
     remember(f: DriveFile, l: Label): void { if (l.kind === 'big') for (const g of known.values()) g.all = g.all.filter((x) => x.id !== f.id); labels.set(f.id, l); put(l, f) },
     /** What is known of it, without asking. */
@@ -163,8 +236,8 @@ export function documents(http: Http, session: Session) {
     async used(): Promise<number> { return [...(await this.sizes()).values()].reduce((sum, n) => sum + n, 0) },
 
     async list(): Promise<Entry[]> {
-      const who = await mine()
-      return [...await refresh()].flatMap((id) => { const g = known.get(id); return g?.doc ? [{ id, version: version(g), ...people(g.doc, who), ...(g.doc.permissions && { open: g.doc.permissions.some((p) => p.type === 'anyone') }) }] : [] })
+      await mine()
+      return [...await refresh()].flatMap((id) => { const g = known.get(id); return g?.twins ? [{ id, version: '', unsure: true }] : g?.doc ? [{ id, version: version(g), ...(id !== PERSONAL && !ties.get(g.doc.id) && { unsure: true }), ...people(g.doc, who), ...(g.doc.permissions && { open: g.doc.permissions.some((p) => p.type === 'anyone') }) }] : [] })
     },
 
     async version(id: string): Promise<Version | null> { const g = await lookup(id); return g?.doc ? version(g) : null },
@@ -181,13 +254,13 @@ export function documents(http: Http, session: Session) {
 
     write: (doc: Doc): Promise<Version> => inTurn(doc.id, async () => {
       await mine()
-      const k = known.get(doc.id), g = k?.doc ? k : await lookup(doc.id)
+      const k = current(doc.id), g = k?.doc ? k : await lookup(doc.id)
       const body = new Blob([JSON.stringify(doc)], { type: JSON_TYPE })
       if (g?.doc) {
         try {
-          g.doc = await http.replace(g.doc.id, body)
+          put({ doc: doc.id, kind: 'doc' }, await http.replace(g.doc.id, body))
           // guests need it to add a big file, and do not see it by themselves. Once: for spaces shared before there were any
-          if (g.folder && g.doc.ownedByMe && g.doc.appProperties?.['folder'] !== g.folder.id) g.doc = await http.change(g.doc.id, { appProperties: { folder: g.folder.id } })
+          if (g.folder && g.doc.ownedByMe && g.doc.appProperties?.['folder'] !== g.folder.id) put({ doc: doc.id, kind: 'doc' }, await http.change(g.doc.id, { appProperties: { folder: g.folder.id } }))
         } catch (e) { if (isGone(e)) known.delete(doc.id); throw e }
         return version(g)
       }
@@ -219,7 +292,7 @@ export function documents(http: Http, session: Session) {
 
     async getFile(id: string, ref: string): Promise<Blob | null> {
       // first with what is already known, then once more from scratch: somebody may have rewritten the pack
-      for (const g of [known.get(id), undefined]) {
+      for (const g of [current(id), undefined]) {
         const p = (g ?? await lookup(id))?.pack
         if (!p) { if (g) continue; return null }
         const at = pack.place(await readIndex(p), ref)
@@ -234,7 +307,7 @@ export function documents(http: Http, session: Session) {
 
     /** The labels of the file with the data: changing them does not touch its contents, nor its version. */
     board(id: string): Board {
-      const file = async () => { await mine(); const f = known.get(id)?.doc ?? (await lookup(id))?.doc; if (!f) throw new DriveError(words.notOnDriveYet); return f.id }
+      const file = async () => { await mine(); const f = current(id)?.doc ?? (await lookup(id))?.doc; if (!f) throw new DriveError(words.notOnDriveYet); return f.id }
       return {
         room: ROOM,
         read: async () => (await http.get(await file())).appProperties ?? {},
@@ -247,6 +320,11 @@ export function documents(http: Http, session: Session) {
       return p ? (await readIndex(p)).items.map((i) => i[0]) : []
     },
   }
+}
+
+function forNow(): Ties {
+  const all = new Map<string, Tie>()
+  return { rev: () => all.size, get: (f) => all.get(f), of: (d) => [...all.values()].filter((t) => t.doc === d), set(f, t) { if (!all.has(f)) all.set(f, t) }, big: () => undefined, link: () => undefined }
 }
 
 const rev = (f: DriveFile): string => f.headRevisionId ?? f.modifiedTime ?? ''
