@@ -259,8 +259,59 @@ test('share: also from around a space of the map', async ({ person, drive }) => 
   await anna.hold(await anna.space('Orto / Semi')); await expect(page.locator('#around').getByRole('button', { name: 'Apri' })).toBeVisible(); await expect(page.locator('#around').getByRole('button', { name: 'Condividi' })).toHaveCount(0)
 })
 
-test('share: the link, without going to Drive', async ({ person, drive }) => {
-  const anna = await ownSpace(person), { page } = anna; await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await anna.tap(anna.button('Condividi')); await anna.tap(anna.button('Copia il link')); await expect(page.locator('#toast')).toContainText('Funziona per chi hai invitato'); expect(page.context().pages().length).toBe(1)
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/#invite=drive\.\w+\.\w+$/); expect([...[...drive.files.values()].find((f) => f.mimeType.includes('folder')).shared]).toEqual([])
+/** Anna copies the link of her space. Returns the end of the address. */
+async function openLink(anna) {
+  await anna.page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await anna.tap(anna.button('Condividi')); await anna.tap(anna.button('Copia il link')); await expect(anna.page.locator('#toast')).toContainText('Chi lo apre può guardare')
+  return new URL(await anna.page.evaluate(() => navigator.clipboard.readText())).hash
+}
+const wrote = async (who, text) => { await who.tap(who.button('Aggiungi')); await who.tap(who.button('Scrivi')); await who.page.keyboard.type(text); await who.page.getByLabel('Testo della nota').blur(); await sync(who) }
+
+test('open link: who opens it sees the space, with no sign-in', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); await anna.page.locator('#file').setInputFiles({ name: 'orto.png', mimeType: 'image/png', buffer: await anna.page.screenshot() }); await expect.poll(async () => (await anna.thing('orto.png'))?.in).toBe('Orto'); await sync(anna)
+  const hash = await openLink(anna); expect(hash).toMatch(/^#look=drive\.\w+\.\w+$/); expect(anna.page.context().pages().length, 'Drive does not open').toBe(1)
+  expect([...[...drive.files.values()].find((f) => f.mimeType.includes('folder')).shared]).toEqual([['anyone', 'reader']])
+
+  const bea = await person('bea', hash), signed = []; bea.page.on('request', (r) => { if (r.url().includes('accounts.google')) signed.push(r.url()) })
+  await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); bea.within(0); expect((await bea.thing('pomodori')).in).toBe('Orto'); await expect(bea.page.locator('#toast')).toContainText('Puoi guardare questo spazio')
+  await expect.poll(() => bea.page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').count(); q.onsuccess = () => { r.result.close(); ok(q.result) } } })), { timeout: 8000 }).toBe(1) // the picture has arrived
+
+  await wrote(anna, 'zucchine'); await expect(async () => { await sync(bea); expect((await bea.thing('zucchine'))?.in).toBe('Orto') }).toPass({ timeout: 8000 })
+  await bea.page.evaluate(() => window.spaces.flush()); await bea.page.reload(); await bea.settle(); expect(await bea.space('Orto'), 'it stays on my map').toBeDefined()
+  expect(signed).toEqual([]); await bea.tap(bea.button('Profilo e impostazioni')); await expect(row(bea, 'Orto')).toContainText('Solo da guardare')
+})
+
+test('open link: looking changes nothing', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea, toast = page.locator('#toast'); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
+  const all = async () => { const { items, spaces: [s] } = await bea.state(); return items.map((i) => [i.id, i.in, i.text, ...[i.w, i.x - s.x, i.y - s.y].map((v) => Math.round((v / s.r) * 100))]) }, before = await all(), json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json()
+  await expect(bea.button('Aggiungi')).toBeHidden(); await expect(page.locator('#paste')).toBeHidden(); await expect(bea.button('Condividi')).toBeHidden(); expect(await page.getByLabel('Nome dello spazio').getAttribute('readonly')).not.toBeNull()
+  await bea.hold(await bea.emptySpot({ inside: true })); await expect(toast).toContainText('Qui puoi solo guardare'); expect((await bea.state()).spaces.length).toBe(1)
+  await bea.hold(await bea.thing('pomodori')); expect(await page.locator('#around button:visible').allTextContents()).toEqual(['Copia']); await expect(page.locator('#shape')).toBeHidden(); await page.keyboard.press('Escape')
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'intruso'); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true })) }); await page.keyboard.type('x'); await bea.settle()
+  const t = await bea.thing('pomodori'); await bea.drag(t, [{ x: t.x + 60, y: t.y + 60 }]); expect(await all()).toEqual(before)
+  await sync(bea); expect(json()).toBe(rev)
+  // on my map it is mine to place, to colour for me and to take off
+  await bea.tap(page.getByRole('button', { name: /^Esci da/ })); await bea.hold(await bea.space('Orto')); await expect(page.locator('#around').getByRole('button', { name: 'Rinomina' })).toHaveCount(0); await bea.tap(page.locator('#around').getByRole('button', { name: 'Togli dalla mia mappa' })); await sync(bea); expect((await bea.state()).spaces).toEqual([])
+})
+
+test('open link: the copy never goes to the drive of who looks', async ({ person, drive }) => {
+  const anna = await ownSpace(person), bea = await person('bea', await openLink(anna)); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
+  await bea.tap(bea.page.getByRole('button', { name: /^Esci da/ })); await connect(bea); await sync(bea); await sync(bea)
+  expect([...drive.files.values()].filter((f) => f.owner === 'bea').map((f) => f.appProperties.doc).filter((d) => d !== 'map')).toEqual([])
+})
+
+test('open link: closed, nobody new comes in', async ({ person }) => {
+  const anna = await ownSpace(person), hash = await openLink(anna), bea = await person('bea', hash); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
+  await anna.tap(anna.button('Profilo e impostazioni')); await expect(row(anna, 'Orto')).toContainText('chi ha il link può guardare'); await anna.tap(anna.button('Chiudi le impostazioni'))
+  await anna.tap(anna.button('Condividi')); await anna.tap(anna.button('Chiudi il link')); await expect(anna.page.locator('#toast')).toContainText('Link chiuso')
+  await sync(bea); await bea.tap(bea.button('Profilo e impostazioni')); await expect(row(bea, 'Orto')).toContainText('Il link è stato chiuso')
+  const carla = await person('carla', hash); await expect(carla.page.locator('#toast')).toContainText('Questo link è stato chiuso'); expect((await carla.state()).spaces).toEqual([])
+  const wrong = await person('dario', '#look=drive.x'); await expect(wrong.page.locator('#toast')).toContainText(/invito|link/i)
+})
+
+test('open link: invited later, one can change things', async ({ person, drive }) => {
+  const anna = await ownSpace(person), hash = await openLink(anna), bea = await person('bea', hash); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); await bea.page.evaluate(() => window.spaces.flush())
+  await anna.tap(anna.button('Condividi')); await anna.page.keyboard.type('bea@example.com'); await anna.page.keyboard.press('Enter'); await expect(anna.page.locator('#toast')).toContainText('Invito mandato')
+  await bea.page.goto('about:blank'); await bea.page.goto('/' + new URL(/https?:\S+/.exec(drive.mails[0].text)[0]).hash); await bea.settle(); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
+  await wrote(bea, 'basilico'); await expect(async () => { await sync(anna); expect((await anna.thing('basilico'))?.in).toBe('Orto') }).toPass({ timeout: 6000 }); expect((await bea.state()).spaces.length).toBe(1)
 })

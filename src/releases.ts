@@ -6,6 +6,21 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.4.2', date: '2026-12-29',
+    notes: {
+      it: [
+        'Condividi crea un link che basta da solo: chi lo apre vede il tuo spazio sulla sua mappa, senza accedere e senza scegliere file. Può solo guardare, e segue le tue modifiche',
+        'Il link si chiude quando vuoi, da Condividi. Le impostazioni dicono quali spazi sono aperti',
+        'Per far modificare qualcuno resta l\'invito con l\'email',
+      ],
+      en: [
+        'Share makes a link that is enough by itself: whoever opens it sees your space on their map, without signing in and without choosing files. They can only look, and they follow your changes',
+        'You can close the link whenever you like, from Share. The settings say which spaces are open',
+        'To let somebody change things there is still the invite by email',
+      ],
+    },
+  },
+  {
     version: '0.4.1', date: '2026-12-29',
     notes: {
       it: [

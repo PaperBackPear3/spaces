@@ -27,6 +27,7 @@ import { icons } from './ui/icons.ts'
 import { pick } from './ui/pick.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
+import { Watch } from './core/watch.ts'
 import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
@@ -184,11 +185,16 @@ function showHere(same: boolean): void {
   const s = here!, name = $<HTMLInputElement>('name')
   if (!same && document.activeElement === name) name.blur()
   showFar()
+  document.body.classList.toggle('looking', store.sealed(s.doc)); name.readOnly = store.sealed(s.doc)
   $('chip').hidden = !s.parent
   $('exit').setAttribute('aria-label', words.leaveSpace(s.name || words.unnamed))
   if (document.activeElement !== name) { name.value = s.name; name.size = Math.max((s.name || words.unnamed).length, 4) }
   if (!$('look').hidden) { if (!same) { coloring = null; onlyMe = !!s.mine } paintLook() }
 }
+/** A space seen through a link: says why nothing happens. */
+function onlyLook(doc: string): boolean { if (!store.sealed(doc)) return false; say(words.onlyLook); return true }
+/** Nothing can be put there. `null` is the middle of the screen. */
+function blocked(p: Point | null): boolean { if (dumpOpen) return false; refresh(); return onlyLook(painter.spaceAt(root, (p ?? cam).x, (p ?? cam).y).doc) }
 const current = (): Space => { refresh(); return painter.spaceAt(root, cam.x, cam.y) }
 const enter = (s: Space): void => { if (!s.ready) { unreadable.delete(s.id); need(s.id) } cam.enter(s); redraw() }
 
@@ -238,6 +244,7 @@ const widthOf = (o: Obj): number => contentOf(o).comfort ?? 150
 function dropAt(sx: number, sy: number): void {
   const h = held!, x = cam.wx(sx), y = cam.wy(sy), s = painter.spaceAt(root, x, y), k = closedAt(s, x, y)
   letGo()
+  if (!onDump(sx, sy) && onlyLook((k ?? s).doc)) return
   if (onDump(sx, sy)) {
     if (h.parent === DUMP) return
     void moveTo(h, MAP, { parent: DUMP, z: Date.now() })
@@ -314,11 +321,12 @@ let pressed: string | null = null
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function holdThing(s: Space, t: Thing, px: number, py: number): Grip {
-  let g: Grip | null = null
+  let g: Grip | null = null, stuck = false
   press(t.o.id)
   return {
     move(x, y, now) {
-      if (!g) { if (Math.hypot(x - px, y - py) < 8) return; press(null); g = lift(t.o, t.doc, x, y) }
+      if (stuck) return
+      if (!g) { if (Math.hypot(x - px, y - py) < 8) return; press(null); if (onlyLook(t.doc)) { stuck = true; return } g = lift(t.o, t.doc, x, y) }
       g.move(x, y, now)
     },
     drop(x, y, now) { g?.drop(x, y, now) },
@@ -335,13 +343,14 @@ function drawCarried(): void {
 }
 function holdSpace(s: Space, px: number, py: number, show = true): Grip {
   const id = s.id, hand = new Throw(), r = s.R * cam.k, dx = cam.sx(s.X) - px, dy = cam.sy(s.Y) - py
-  let moved = false
+  let moved = false, stuck = false
   if (show) press(id)
   const stop = () => { carried = null; carrying = false; over = null; painter.hidden = null; stale = true; redraw() }
   return {
     move(x, y, t) {
       hand.move(x, y, t)
-      if (!moved) { if (Math.hypot(x - px, y - py) < 8) return; moved = true; press(null); closeLook(); carried = { id, r, dx, dy }; carrying = true; painter.hidden = id }
+      if (stuck) return
+      if (!moved) { if (Math.hypot(x - px, y - py) < 8) return; if (onlyLook(homeOf(s))) { press(null); stuck = true; return } moved = true; press(null); closeLook(); carried = { id, r, dx, dy }; carrying = true; painter.hidden = id }
       pointer.x = x; pointer.y = y; redraw()
     },
     drop(x, y, t) {
@@ -370,9 +379,10 @@ function dropSpace(s: Space, to: Space, k: Space | undefined, X: number, Y: numb
 const homeOf = (s: Space): string => (s.parent!.parent ? s.doc : MAP)
 async function moveSpace(s: Space, to: Space, at: Place): Promise<boolean> {
   const { x, y, r } = s, doc = homeOf(s)
+  if (onlyLook(doc) || (to.parent && onlyLook(to.doc))) return false
   if (to.id === s.parent!.id) { revise(doc, s.id, { ...at }, { x, y, r }); return true }
   if (s.parent!.parent && to.parent && to.doc === s.doc) { revise(doc, s.id, { ...at, parent: to.id }); return true }
-  if (s.people > 1) { say(words.sharedStays); return false }
+  if (s.people > 1 || store.sealed(s.doc)) { say(words.sharedStays); return false }
   try {
     const top = !to.parent, id = await transplant(store, s.doc, s.id, top ? null : to, at), now = top ? MAP : to.doc
     store.remove(doc, s.id)
@@ -401,7 +411,7 @@ function press(id: string | null): void {
   if (!s && !f) { pressed = null; painter.choose(null); hideAround(); markDump(); redraw(); return }
   hush(); closeLook(); closeMenu(); painter.choose(id, calm()); still = performance.now() + 260; redraw()
   const turns = !!f && !!painter.contentOf(f.o).turns, b = $('shape')
-  b.hidden = !s && !findThing(root, id!)
+  b.hidden = (!s && !findThing(root, id!)) || store.sealed(s ? homeOf(s) : f!.doc)
   b.querySelector('svg')?.remove(); b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 24 24" aria-hidden="true">${turns ? icons.turn : icons.resize}</svg>`)
   b.title = turns ? words.resizeAndTurn : words.resize; b.setAttribute('aria-label', b.title)
   if (s) showAround(s.name || words.unnamed, spaceActions(s)); else showAround(painter.contentOf(f!.o).describe(f!.o), thingActions(f!.o, f!.doc))
@@ -412,19 +422,22 @@ function press(id: string | null): void {
 /** Until then buttons are coming out. */
 let still = 0, shown = false
 function spaceActions(s: Space): Action[] {
-  const leave = !s.parent!.parent && s.people > 1
+  const locked = store.sealed(s.doc), top = !s.parent!.parent, leave = top && (s.people > 1 || locked)
   return [
     { label: words.open, icon: icons.open, act: () => act(() => enter(s)) },
-    { label: words.rename, icon: icons.name, act: () => act(() => renameSpace(s)) },
+    ...(locked ? [] : [{ label: words.rename, icon: icons.name, act: () => act(() => renameSpace(s)) }]),
     { label: words.recolor, icon: icons.color, act: () => act(() => openLook(s.id)) },
     ...(shareable(s) ? [{ label: words.share, icon: icons.share, act: () => act(() => share(s)) }] : []),
-    { label: leave ? words.takeOff : words.remove, icon: icons.remove, danger: true, act: () => act(() => deleteSpace(s)), ...(leave && { full: words.takeOffMyMap }) },
+    ...(locked && !top ? [] : [{ label: leave ? words.takeOff : words.remove, icon: icons.remove, danger: true, act: () => act(() => deleteSpace(s)), ...(leave && { full: words.takeOffMyMap }) }]),
   ]
 }
+/** Who can only look does not find what would change it. */
+const choices = (o: Obj, doc: string): Choice[] => painter.choicesOf(o).filter((c) => !c.changes || !store.sealed(doc))
 function thingActions(o: Obj, doc: string): Action[] {
-  const dumped = o['parent'] === DUMP, own = painter.choicesOf(o).filter((c) => !dumped || !c.onMap)
+  const dumped = o['parent'] === DUMP, own = choices(o, doc).filter((c) => !dumped || !c.onMap)
   const list: Action[] = own.map((c) => ({ label: c.label, icon: icons[c.icon], act: () => act(() => c.act?.()), ...(c.href && { href: c.href }) }))
   if (dumped) list.unshift({ label: words.pickUp, icon: icons.move, act: () => act(() => { closeDump(); take(o, doc) }) })
+  if (store.sealed(doc)) return list
   if (!dumped && turned(o)) list.push({ label: words.straighten, icon: icons.straight, act: () => { act(() => revise(doc, o.id, { rot: 0 })); refresh(); press(o.id) } })
   list.push({ label: words.remove, icon: icons.remove, danger: true, act: () => act(() => deleteThing(o, doc)) })
   return list
@@ -448,8 +461,8 @@ let sizing: { readonly id: string; readonly r: number } | null = null
 const settle = (a: number): number => { const q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2), b = Math.abs(a - q) < 0.07 ? q : a; return Math.atan2(Math.sin(b), Math.cos(b)) }
 function reshape(id: string): Twist | null {
   const s = findSpace(root, id), f = s ? undefined : findThing(root, id)
-  if (s) return resizeSpace(s)
-  if (!f) return null
+  if (s) return store.sealed(homeOf(s)) ? null : resizeSpace(s)
+  if (!f || store.sealed(f.t.doc)) return null
   const { s: p, t } = f, turns = painter.contentOf(t.o).turns, rot = turned(t.o), f0 = p.R * cam.k, big = p.parent ? 1.8 : 1200, small = Math.min(t.w, 36 / f0)
   hideAround()
   return {
@@ -504,14 +517,14 @@ async function saveFile(o: Obj, doc: string): Promise<void> {
 }
 function bringBack(id: string, doc: string, name: string): void {
   store.remove(doc, id, false)
-  if (doc === MAP && store.loaded(id)) store.change(id, id, { name: store.object(id, id)?.['name'] ?? name }) // another tab may have cleaned it up meanwhile
+  if (doc === MAP && store.loaded(id) && !store.sealed(id)) store.change(id, id, { name: store.object(id, id)?.['name'] ?? name }) // another tab may have cleaned it up meanwhile
 }
 function deleteSpace(s: Space): void {
   const top = !s.parent!.parent, doc = homeOf(s), inside = pathOf(current()).some((k) => k.id === s.id)
   if (inside) enter(s.parent!)
   need(s.id) // if it comes back, it has to come back whole
   store.remove(doc, s.id)
-  say(top && s.people > 1 ? words.takenOffMyMap : words.spaceDeleted)
+  say(top && (s.people > 1 || store.sealed(s.doc)) ? words.takenOffMyMap : words.spaceDeleted)
   undoable(() => {
     bringBack(s.id, doc, s.name)
     refresh()
@@ -576,6 +589,8 @@ gestures(canvas, {
   },
   mouseDrag(x, y) {
     const h = held ? null : painter.hit(root, cam.wx(x), cam.wy(y))
+    // where one can only look, dragging moves the map
+    if (h && store.sealed(h.t ? h.t.doc : homeOf(h.s))) return null
     return !h ? null : h.t ? lift(h.t.o, h.t.doc, x, y) : holdSpace(h.s, x, y, false)
   },
   menu(x, y) {
@@ -601,7 +616,7 @@ gestures(canvas, {
       if (c.comfort && w < c.comfort * 0.75) { cam.go({ x: s.X + t.x * s.R, y: s.Y + t.y * s.R, k: (cam.k * Math.min(360, cam.W * 0.84)) / w }); return redraw() }
       try { if (c.tap(t.o, h.u!, h.v!, env)) return redraw() } catch (e) { painter.onBroken(t.o, e) }
     }
-    const [first] = painter.choicesOf(t.o)
+    const [first] = choices(t.o, t.doc)
     if (twice && first && !c.tap) return main(first)
     press(t.o.id)
   },
@@ -713,6 +728,7 @@ function add(fields: Record<string, Json>, p: Point | null = null, scatter = fal
 }
 function addText(s: string, html: string, p: Point | null, scatter: boolean): void { const f = fromText(s, html), a = add(f, p, scatter); void postcard(a.doc, a.id, f) }
 async function addFile(f: Blob, name: string, p: Point | null = null): Promise<void> {
+  if (blocked(p)) return
   refresh()
   const at = p ?? { x: cam.x, y: cam.y }, doc = dumpOpen ? MAP : painter.spaceAt(root, at.x, at.y).doc
   try {
@@ -725,6 +741,7 @@ async function addFile(f: Blob, name: string, p: Point | null = null): Promise<v
 }
 async function paste(p: Point | null = null): Promise<void> {
   closeMenu()
+  if (blocked(p)) return
   try {
     for (const c of await navigator.clipboard.read()) {
       const im = c.types.find((t) => t.startsWith('image/'))
@@ -740,6 +757,7 @@ addEventListener('paste', (e) => {
   if (typing() || !e.clipboardData || !$('settings').hidden) return
   const files = [...e.clipboardData.files], s = e.clipboardData.getData('text'), html = e.clipboardData.getData('text/html')
   const p = dumpOpen ? null : underMouse()
+  if (blocked(p)) return
   if (files.length) files.forEach((f, i) => void addFile(f, f.name, p && { x: p.x + (i * 24) / cam.k, y: p.y + (i * 24) / cam.k })); else if (s.trim()) addText(s, html, p, true)
 })
 /** With a keyboard, things go where the mouse is. `null` when it is not over the map, or there is none. */
@@ -758,7 +776,7 @@ const choosePhotos = (p: Point | null): void => { pickedAt = p; picker.click() }
 
 /* ---------- what can be put on the map: from the +, or from two taps right there ---------- */
 
-function write(p: Point | null): void { const n = add({ type: 'note', text: '', color: anyPaper() }, p); edit(n.id, n.forget) }
+function write(p: Point | null): void { if (blocked(p)) return; const n = add({ type: 'note', text: '', color: anyPaper() }, p); edit(n.id, n.forget) }
 interface Entry { readonly id: string; readonly label: string; readonly full?: string; readonly icon: string; /** Where, or `null` for the middle of the screen. */ add(p: Point | null): void }
 async function addContent(id: string, p: Point | null): Promise<void> { try { const c = await contents.get(id); add({ type: id, ...c.create?.(env) }, p) } catch { say(words.needsNetwork) } }
 /** In rows of three. The last ones are the nearest to the thumb. */
@@ -773,6 +791,7 @@ const entries = (): Entry[] => [
 ]
 /** Around that point of the screen, or over the + when there is none. */
 function openMenu(at: Point | null): void {
+  if (blocked(at && { x: cam.wx(at.x), y: cam.wy(at.y) })) return
   press(null); closeLook(); hush()
   const p = at && { x: cam.wx(at.x), y: cam.wy(at.y) }, b = $('plus').getBoundingClientRect(), plus = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
   showMenu(entries().map((e) => ({ label: e.label, icon: e.icon, ...(e.full && { full: e.full }), act: () => { closeMenu(); e.add(p); redraw() } })), at ?? { x: plus.x, y: cam.H }, at ?? plus, cam.W, cam.H)
@@ -789,6 +808,7 @@ function gestureOf(g: Gesture): string {
   return pick(g) ?? (pick(g === 'twice' ? 'longPress' : 'twice') === first ? second! : first!)
 }
 function onEmpty(g: Gesture, at: Point): void {
+  if (blocked({ x: cam.wx(at.x), y: cam.wy(at.y) })) return
   const id = gestureOf(g), e = entries().find((e) => e.id === id)
   if (e) { e.add({ x: cam.wx(at.x), y: cam.wy(at.y) }); redraw() } else openMenu(at)
 }
@@ -836,7 +856,7 @@ function paintLook(): void {
   } else if (note) colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), c, note.o['color'] === c, choice(() => revise(note.doc, note.o.id, { color: c })))))
   else if (!s.parent) colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), c, sheet() === c, choice(() => revise(MAP, 'sheet', { type: 'sheet', color: c })))))
   else {
-    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), c, colorOf(s) === c, choice(() => asOne(() => { if (onlyMe) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
+    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), c, colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
     options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []))
   }
   colors.scrollLeft = keep
@@ -862,6 +882,7 @@ function endDrawing(): void {
   if (!lines.length) return
   const p = lines.flatMap((l) => l.points), xs = p.map((a) => a[0]), ys = p.map((a) => a[1]), low = (v: number[]) => v.reduce((a, b) => Math.min(a, b)), high = (v: number[]) => v.reduce((a, b) => Math.max(a, b))
   const x0 = low(xs), y0 = low(ys), W = high(xs) - x0, H = high(ys) - y0, w = Math.max(W, H * 0.25, 8 / cam.k), cx = x0 + W / 2, s = painter.spaceAt(root, cx, y0 + H / 2)
+  if (onlyLook(s.doc)) return
   const short = (v: number) => Math.round(v * 1000) / 1000
   const id = newId()
   change(s.doc, id, {
@@ -948,7 +969,7 @@ const settings: SettingsHost = {
     const on = !!store.far?.signedIn(), state = (id: string) => on ? { state: store.aligned(id) ? 'done' as const : 'waiting' as const } : demo || remembered() ? {} : { state: 'here' as const }
     // who is in is told by the far storage: when it was connected and is not now, nobody knows
     const others = (s: Space) => on || demo || !remembered() ? { others: store.people(s.id).filter((p) => !p.me).map((p) => s.who.get(p.id)?.name ?? p.name) } : {}
-    return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP) }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: s.mine ?? s.color, ...others(s), ...state(s.id) }))]
+    return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP) }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: s.mine ?? s.color, ...(watch.link(s.id) ? { about: watch.closed.has(s.id) ? words.lookedClosed : words.lookedAt } : { ...others(s), ...state(s.id), open: store.isOpen(s.id) }) }))]
   },
   async sizes() { return await (store.far?.signedIn() ? store.far : store.near).sizes?.() ?? new Map() },
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
@@ -978,7 +999,7 @@ async function introduce(): Promise<void> {
   if (!name) return
   for (const id of store.ids()) {
     const me = store.people(id).find((p) => p.me)
-    if (!me || id === MAP || store.people(id).length < 2) continue
+    if (!me || id === MAP || store.sealed(id) || store.people(id).length < 2) continue
     const d = await store.load(id).catch(() => undefined), old = d && read(d, `person_${me.id}`)
     if (d && (old?.['name'] !== name || old['color'] !== color)) store.change(id, `person_${me.id}`, { type: 'person', name, color })
   }
@@ -987,6 +1008,8 @@ async function introduce(): Promise<void> {
 /* ---------- the far storage: optional, asked for only when it is needed ---------- */
 
 let far: StorageProvider | null = null
+const watch = new Watch(store, MAP, () => far?.sharing)
+store.onSealed = () => say(words.onlyLook)
 const FAR = 'spaces.far'
 const remembered = (): boolean => { if (demo) return !!store.far; try { return localStorage.getItem(FAR) === far?.id } catch { return false } }
 const ready = (): void => { far?.prepare?.().catch(() => {}) }
@@ -1018,14 +1041,14 @@ function connect(): void { far!.signIn().then(connected).then(() => say(words.co
 $('cloud').onclick = connect
 $('share').onclick = () => share(current())
 /** A space of the map: what is inside follows it. */
-const shareable = (s: Space): boolean => !!far?.sharing && !!s.parent && !s.parent.parent && !(demo && !store.far)
+const shareable = (s: Space): boolean => !!far?.sharing && !!s.parent && !s.parent.parent && !store.sealed(s.id) && !(demo && !store.far)
 function share(s: Space): void {
   if (!far?.sharing) return
   if (!far.signedIn()) return void far.signIn().then(connected).then(() => say(words.connectedTapAgain), failed)
   if (inviting?.id === s.id) return closeInvite()
   closeMenu(); closeLook(); press(null); hush()
   inviting = { id: s.id, name: s.name || words.unnamed }
-  $('inviteText').textContent = demo ? words.practiceOnly : words.inviteWhat(s.name || words.unnamed); $('inviteDrive').hidden = demo
+  $('inviteText').textContent = demo ? words.practiceOnly : words.inviteWhat(s.name || words.unnamed); $('inviteDrive').hidden = demo; $('inviteClose').hidden = !store.isOpen(s.id)
   $('invite').hidden = false; $('inviteEmail').focus()
 }
 let inviting: { readonly id: string; readonly name: string } | null = null
@@ -1037,11 +1060,16 @@ const sendLink = (name: string, link: string): void => {
 $('inviteLink').onclick = () => {
   const { id, name } = inviting!, b = $<HTMLButtonElement>('inviteLink')
   b.disabled = true
-  far!.sharing!.link(id, name).then((link) => {
-    closeInvite()
+  far!.sharing!.open(id, name).then((link) => {
+    store.setOpen(id, true); closeInvite()
     // after a long wait the browser may want a new tap before it copies
     navigator.clipboard.writeText(link).then(() => say(words.linkCopiedFor), () => say(words.linkReady, words.copyLink, () => sendLink(name, link), { stay: true }))
   }, (e: unknown) => { $('inviteText').textContent = e instanceof Error ? e.message : String(e) }).finally(() => { b.disabled = false })
+}
+$('inviteClose').onclick = () => {
+  const { id } = inviting!, b = $<HTMLButtonElement>('inviteClose')
+  b.disabled = true
+  far!.sharing!.close(id).then(() => { store.setOpen(id, false); closeInvite(); say(words.linkClosedNow) }, (e: unknown) => { $('inviteText').textContent = e instanceof Error ? e.message : String(e) }).finally(() => { b.disabled = false })
 }
 // Drive's page opens only straight from the tap
 $('inviteDrive').onclick = () => {
@@ -1063,6 +1091,8 @@ $('invite').onsubmit = (e) => {
   }, (e: unknown) => { if (inviting === to) tell(e instanceof Error ? e.message : String(e)); else failed(e) }).finally(() => { send.disabled = false; send.textContent = words.inviteSend })
 }
 async function join(id: string): Promise<void> {
+  // until now only looked at: from here on it is a space like the others, and it goes to Drive too
+  if (watch.link(id)) change(MAP, id, Watch.fields(null))
   await connected(); refresh()
   const place = store.doc(MAP)?.objects[id]
   if (!place || place[DELETED]?.[0]) {
@@ -1073,12 +1103,28 @@ async function join(id: string): Promise<void> {
   }
   refresh(); const s = findSpace(root, id); if (s) enter(s)
 }
+/** Somebody sent the link of a space of theirs. It opens by itself: there is nothing to sign and nothing to choose. */
+async function looked(link: string): Promise<void> {
+  if (!far?.sharing) return say(words.cannotOpenInvite)
+  const doc = await watch.first(link)
+  if (!doc) return say(words.linkClosed, undefined, undefined, { stay: true })
+  const { id } = doc, place = store.doc(MAP)?.objects[id], there = !!place && !place[DELETED]?.[0]
+  // mine already, or one I was invited to: nothing to add
+  if (!there || watch.link(id)) {
+    store.trashed = new Set([...store.trashed].filter((k) => k !== id))
+    refresh(); const home = cam.home(root)
+    change(MAP, id, { type: 'place', ...(!there && freeSpot(root, home.x, home.y, 150)), ...Watch.fields(link), [DELETED]: false })
+    await store.receive(doc)
+  }
+  stale = true; refresh(); const s = findSpace(root, id)
+  if (s) { enter(s); say(watch.link(id) ? words.nowLooking : words.alreadyYours) }
+}
 function invited(invite: string): void {
   if (!far?.sharing) return say(words.cannotOpenInvite)
   ready(); say(words.invited, words.enter, () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e) => { failed(e); setTimeout(() => invited(invite), 4000) }) }, { stay: true })
 }
 async function startFar(): Promise<void> {
-  const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
+  const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite'), link = hash.get('look')
   if (demo) far = await storages.get('pretend')
   if (!demo && storages.has(using.far)) {
     far = await storages.get(using.far)
@@ -1087,9 +1133,12 @@ async function startFar(): Promise<void> {
     if (remembered()) ready()
     showFar()
   }
+  if (link) { history.replaceState(null, '', location.pathname + location.search); await looked(link) }
+  void watch.follow()
   if (invite) { history.replaceState(null, '', location.pathname + location.search); invited(invite) }
 }
 const POLL = 15_000
+setInterval(() => { if (!document.hidden) void watch.follow() }, POLL)
 setInterval(() => { if (!document.hidden && store.far) { showFar(); void store.sync(); tellSync() } }, POLL)
 function tellSync(): void {
   const open = !$('settings').hidden
@@ -1163,7 +1212,7 @@ if (!demo && 'BroadcastChannel' in globalThis) {
   store.onSaved = (id) => tabs.postMessage(id)
   tabs.onmessage = (e) => { if (typeof e.data === 'string') store.reload(e.data).catch(store.onError) }
 }
-document.addEventListener('visibilitychange', () => { meet(); void (document.hidden ? store.flush() : store.sync()) })
+document.addEventListener('visibilitychange', () => { meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) void watch.follow() })
 addEventListener('pagehide', () => { company?.leave(); company = null; void store.flush() })
 addEventListener('resize', resize)
 resize()

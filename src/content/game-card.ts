@@ -62,7 +62,7 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
       env.change(o.id, { [moveField(k, m.n)]: move, ...(people(o) > 1 && o[`s${k}_${t}`] === undefined && { [`s${k}_${t}`]: env.me }) })
       return true
     },
-    choices: (o, env) => (movesOf(o).length ? [{ label: words.newMatch, icon: 'again', act: () => env.change(o.id, { match: matchOf(o) + 1 }) }] : []),
+    choices: (o, env) => (movesOf(o).length ? [{ label: words.newMatch, icon: 'again', changes: true, act: () => env.change(o.id, { match: matchOf(o) + 1 }) }] : []),
     describe: (o) => games.list().find((g) => g.id === o['game'])?.name?.() ?? words.game,
   }
 }

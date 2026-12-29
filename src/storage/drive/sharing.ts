@@ -3,8 +3,9 @@ import { words } from '../../core/words.ts'
 import { readToken, type Browser } from './browser.ts'
 import { FOLDER_TYPE, PERSONAL, type Documents } from './documents.ts'
 import { DriveError, isGone, signInAgain } from './errors.ts'
-import type { DriveFile, Http } from './http.ts'
+import { http as plain, type DriveFile, type Http } from './http.ts'
 import { SCOPE, type Session } from './session.ts'
+import { viewer } from './viewer.ts'
 
 export interface Config {
   /** OAuth client of type "Web application". */
@@ -69,6 +70,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
     return { id }
   }
 
+  const anybody = viewer(plain(browser, { key: config.apiKey }))
   const missing = () => new DriveError(words.filesMissing)
 
   return {
@@ -81,11 +83,20 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
         return folderFor(id, name).then((r) => { tab.go(r.page); return r }, (e) => { tab.close(); throw e })
       },
 
-      async link(id, name) {
+      async open(id, name) {
         if (id === PERSONAL) throw new DriveError(words.mapIsYours)
         if (!session.signedIn()) throw signInAgain()
-        return (await folderFor(id, name)).link
+        const { folder, link } = await folderFor(id, name)
+        if (!(await http.get(folder)).permissions?.some((p) => p.type === 'anyone')) await http.open(folder)
+        return link.replace('#invite=', '#look=')
       },
+      async close(id) {
+        if (!session.signedIn()) throw signInAgain()
+        const g = await documents.lookup(id)
+        // the two files as well: somebody may have opened them one by one, in Drive's page
+        for (const f of [g?.folder, g?.doc, g?.pack]) for (const p of f ? (await http.get(f.id)).permissions ?? [] : []) if (p.type === 'anyone') try { await http.unshare(f!.id, p.id) } catch (e) { if (!isGone(e)) throw e }
+      },
+      watch: anybody.watch, watchFile: anybody.watchFile,
 
       async add(id, name, email, text) {
         if (id === PERSONAL) throw new DriveError(words.mapIsYours)

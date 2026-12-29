@@ -4,6 +4,7 @@ The part with no screen and no network.
 
 - `document.ts`: objects made of fields; for each field the last write wins. Merging is the same in any order and any number of times.
 - `store.ts`: documents in memory, saved on the device at once, aligned with a far storage when there is one.
+- `watch.ts`: spaces of others seen through a link. The copy here follows theirs; the store refuses to change it (`sealed`) and never sends it to the far storage.
 - `registry.ts`: a list of providers loaded on demand.
 - `backup.ts`: everything in one file, and back.
 - `words.ts`: the language in use, and what it says.

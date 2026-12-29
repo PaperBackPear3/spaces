@@ -19,7 +19,8 @@ export function pretend(near: StorageProvider): StorageProvider {
     },
     sharing: {
       invite: () => Promise.reject(new Error(words.practiceOnly)),
-      link: () => Promise.reject(new Error(words.practiceOnly)),
+      open: () => Promise.reject(new Error(words.practiceOnly)),
+      close: async () => {}, watch: async () => null, watchFile: async () => null,
       accept: () => Promise.reject(new Error(words.cannotOpenInvite)),
       async add(id, _name, email) { added.set(id, [...(added.get(id) ?? []).filter((p) => p.id !== email), { id: email, name: email.split('@')[0]! }]); return { link: '', mailed: false } },
     },

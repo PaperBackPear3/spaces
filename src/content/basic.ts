@@ -24,7 +24,7 @@ export const note: Content = {
     lines(c, env, wrap(c, env, str(o['text']), NOTE.size, NOTE.width, 14), w, NOTE.x, 0.185, NOTE.size, NOTE.step)
   },
   choices: (o, env) => [
-    { label: words.edit, icon: 'edit', onMap: true, act: () => env.edit(o.id) }, { label: words.recolor, icon: 'color', act: () => env.recolor(o.id) },
+    { label: words.edit, icon: 'edit', onMap: true, changes: true, act: () => env.edit(o.id) }, { label: words.recolor, icon: 'color', changes: true, act: () => env.recolor(o.id) },
     { label: words.copy, icon: 'copy', act: () => env.copy(str(o['text'])) },
   ],
   describe: (o) => str(o['text']),

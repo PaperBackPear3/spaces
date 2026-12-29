@@ -36,6 +36,15 @@ export class Store {
   /** Where to remember, between visits, what is already aligned with the far storage. Without it everything is checked again. */
   notes: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = null
 
+  /** Only looked at, through somebody's link: never changed here, never sent to my far storage. Its files come from `outside`. */
+  sealed: (id: string) => boolean = () => false
+  outside: (id: string, ref: string) => Promise<Blob | null> = async () => null
+  onSealed: () => void = () => {}
+  /** Mine, and open to whoever has the link. */
+  #open = new Set<string>()
+  isOpen(id: string): boolean { return this.#open.has(id) }
+  setOpen(id: string, yes: boolean): void { if (yes) this.#open.add(id); else this.#open.delete(id) }
+
   /** How it is going with the far storage: when everything was last the same on both sides, and what went wrong since. */
   #sync: SyncState = { busy: false, at: null, error: null }
   #jobs = 0
@@ -97,6 +106,7 @@ export class Store {
   object(doc: string, id: string): Obj | undefined { const d = this.#docs.get(doc); return d && read(d, id) }
 
   change(doc: string, id: string, fields: Record<string, Json>): void {
+    if (this.sealed(doc)) return this.onSealed()
     let d = this.#docs.get(doc)
     if (!d) this.#docs.set(doc, (d = newDoc(doc)))
     write(d, this.clock, id, fields)
@@ -126,7 +136,7 @@ export class Store {
       if (ids.length && far?.signedIn()) await this.#job(false, async () => {
         let problem: unknown
         this.#sending++
-        for (const id of ids) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.onError(e); problem = e }
+        for (const id of ids) if (!this.sealed(id)) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.onError(e); problem = e }
         this.#sending--
         return problem
       })
@@ -164,10 +174,11 @@ export class Store {
     if (!far?.signedIn()) return Promise.resolve()
     this.#queue = this.#queue.catch(() => {}).then(() => this.#job(true, async () => {
       const entries = new Map((await far.list()).map((e) => [e.id, e]))
-      for (const e of entries.values()) if (e.people) this.#people.set(e.id, e.people)
+      for (const e of entries.values()) { if (e.people) this.#people.set(e.id, e.people); if (e.open !== undefined) this.setOpen(e.id, e.open) }
       let failed = 0, problem: unknown
       for (const id of new Set([...entries.keys(), ...this.ids()])) try {
         const e = entries.get(id)
+        if (this.sealed(id)) continue
         if (this.trashed.has(id)) { if (e && (e.people?.length ?? 1) < 2) await far.remove(id); continue }
         if (e && this.has(id) && this.#same(id) === e.version) continue
         await this.#align(far, id)
@@ -188,12 +199,14 @@ export class Store {
   /** From here first, then from far away; what comes from far away stays here too. */
   async getFile(doc: string, ref: string): Promise<Blob | null> {
     const b = await this.near.getFile(doc, ref)
-    if (b || !this.far?.signedIn()) return b
-    const f = await this.far.getFile(doc, ref)
+    if (b) return b
+    const f = this.sealed(doc) ? await this.outside(doc, ref) : this.far?.signedIn() ? await this.far.getFile(doc, ref) : null
     if (f) await this.near.putFile(doc, ref, f)
     return f
   }
 
+  /** The newest copy of something only looked at. */
+  async receive(d: Doc): Promise<void> { await this.load(d.id); if (this.#absorb(d)) { await this.near.write(this.#docs.get(d.id)!); this.onSaved(d.id); this.onChange() } }
   /** Takes in a document that comes from outside, for example from a backup. */
   absorb(d: Doc): void { this.#absorb(d); this.#dirty.add(d.id); this.#fetch(d.id); this.onChange() }
   #fetch(id: string): void { if (this.#away.has(id)) this.load(id).catch((e) => this.onError(e)) }

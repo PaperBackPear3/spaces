@@ -70,12 +70,14 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 | **Titolo** dello spazio in cui sei | Cambia il nome | Una cosa tenuta ferma sopra esce dallo spazio |
 | **Freccia** accanto al titolo | Esce | |
 | **Matita** | Colori dello spazio in cui sei | |
-| **Condividi** | Un campo per l'email: Invio manda l'invito | |
+| **Condividi** | Un campo per l'email: Invio manda l'invito, per modificare. "Copia il link" lascia solo guardare | "Chiudi il link", se è aperto |
 | **Profilo** | Impostazioni | |
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
 - L'invito si chiude toccando la mappa, con Esc o toccando di nuovo Condividi, come gli altri pannelli [invite by email: a wrong address is said at once]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
+
+**Uno spazio visto da un link.** Si apre da solo e resta sulla mia mappa. Dentro posso muovermi, avvicinarmi, aprire e copiare. Tutto il resto non c'è, o dice "Qui puoi solo guardare" [open link: looking changes nothing]. Sulla mia mappa lo sposto, lo coloro solo per me e lo tolgo. Se il link viene chiuso resta l'ultima copia [open link: closed, nobody new comes in].
 
 **Chi c'è adesso.** In uno spazio condiviso, sotto il titolo si legge il nome di chi altro è lì. È solo da leggere: non risponde ai gesti.
 

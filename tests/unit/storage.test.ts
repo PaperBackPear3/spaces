@@ -358,3 +358,24 @@ test('inviting by address shares the folder once, and the words are ours', async
   await assert.rejects(anna.s.sharing.add(id, 'Vacanze', 'nobody@example.com', String), (e: Error) => /non accetta/.test(e.message) && !String(e.cause).includes('@'))
   await assert.rejects(anna.s.sharing.add('map', 'x', 'carla@example.com', String), /solo tua/)
 })
+
+test('a link open to everybody: read with the key alone, until it is closed', async () => {
+  const { d, anna, id } = await shared(), stranger = drive(CONFIG, new FakeBrowser(d, 'carla')).sharing!
+  const link = (await anna.s.sharing.open(id, 'Vacanze')).split('#look=')[1]!
+  assert.deepEqual([...kindOf(d, 'folder')[0]!.shared].filter(([who]) => who === 'anyone'), [['anyone', 'reader']])
+  assert.equal((await anna.s.list()).find((e) => e.id === id)?.open, true)
+  const r = await stranger.watch(link)
+  assert.equal(r?.doc?.id, id); assert.deepEqual(await stranger.watch(link, r!.version), { version: r!.version })
+  await anna.s.putFile(id, 'foto', new Blob(['ciao'], { type: 'image/png' })); assert.equal(await (await stranger.watchFile(link, 'foto'))!.text(), 'ciao')
+  await anna.s.sharing.close(id); assert.equal(await stranger.watch(link), null)
+  assert.equal((await anna.s.list()).find((e) => e.id === id)?.open, false)
+  await assert.rejects(anna.s.sharing.open('map', 'x'), /solo tua/); await assert.rejects(stranger.watch('drive.x'), /./)
+})
+
+test('a link cannot bring in anything but a space', async () => {
+  for (const bad of ['map', 'me', 'sheet', `mine_${newId()}`]) {
+    const { d, anna, id } = await shared(), link = (await anna.s.sharing.open(id, 'x')).split('#look=')[1]!, file = d.files.get(link.split('.')[1]!)!
+    file.content = new TextEncoder().encode(new TextDecoder().decode(file.content).replaceAll(id, bad))
+    await assert.rejects(drive(CONFIG, new FakeBrowser(d, 'carla')).sharing!.watch(link), /./, bad)
+  }
+})

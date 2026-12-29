@@ -6,7 +6,7 @@ export type Gesture = 'twice' | 'longPress'
 export type Sync = { readonly state: 'busy' | 'offline' | 'stopped' } | { readonly state: 'done'; readonly at: number } | { readonly state: 'failed'; readonly why: string }
 export interface About { readonly here?: number; readonly far?: number; readonly email?: string }
 /** One line of the list. What is not known is not said. */
-export interface Mine { readonly id: string; readonly name: string; readonly color: string; readonly others?: readonly string[]; readonly state?: 'done' | 'waiting' | 'here' }
+export interface Mine { readonly id: string; readonly name: string; readonly color: string; readonly others?: readonly string[]; readonly state?: 'done' | 'waiting' | 'here'; /** Whoever has the link can look. */ readonly open?: boolean; /** Said instead of everything else. */ readonly about?: string }
 export interface SettingsHost {
   profile(): { name: string; color: string }
   setProfile(p: { name?: string; color?: string }): void
@@ -117,9 +117,10 @@ function showSpaces(host: SettingsHost): void {
     const [dot, name, size, about] = l.children as unknown as [HTMLElement, HTMLElement, HTMLElement, HTMLElement], n = sizes.get(s.id)
     dot.style.background = s.color; put(name, s.name); put(size, n === undefined ? '' : inWords(n))
     if (s.state) about.dataset['state'] = s.state; else delete about.dataset['state']
-    put(about, [
+    put(about, s.about ?? [
       s.state && { done: words.spaceSynced, waiting: words.spaceWaiting, here: words.spaceOnlyHere }[s.state],
       s.others && (s.others.length ? words.sharedWith(new Intl.ListFormat(language.id).format(s.others)) : words.onlyYours),
+      s.open && words.openToAll,
       n === undefined && asked.has(s.id) && s.state === 'done' && s.others?.length && words.takesNoRoom,
     ].filter(Boolean).join(' · '))
   }

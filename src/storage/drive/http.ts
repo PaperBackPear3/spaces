@@ -31,23 +31,26 @@ interface Ask { method?: string; query?: Record<string, string>; headers?: Recor
 export type Http = ReturnType<typeof http>
 
 /** The few Drive calls this provider needs. Every refusal comes out as a `DriveError`. */
-export function http(browser: Browser, session: Session) {
+/** With a key instead of a session it can only read what is open to everybody. */
+export function http(browser: Browser, session: Session | { readonly key: string }) {
   async function once(path: string, o: Ask = {}): Promise<Response> {
-    const token = session.token()
-    const url = path.startsWith(`${HOST}/`) ? path : `${HOST}${path}?${new URLSearchParams(o.query)}`
+    const key = 'key' in session ? session.key : undefined, token = 'key' in session ? '' : session.token()
+    const url = path.startsWith(`${HOST}/`) ? path : `${HOST}${path}?${new URLSearchParams({ ...o.query, ...(key && { key }) })}`
     if (!url.startsWith(`${HOST}/`)) throw new DriveError(words.driveRefused)
     let r: Response
     try {
       r = await browser.fetch(url, {
         method: o.method ?? 'GET',
-        headers: { ...o.headers, Authorization: `Bearer ${token}` },
+        headers: { ...o.headers, ...(!key && { Authorization: `Bearer ${token}` }) },
+        // what is open to everybody may be kept along the way, and would arrive old
+        ...(key && { cache: 'no-store' as const, credentials: 'omit' as const }),
         ...(o.body !== undefined && { body: o.body }),
         // without a limit one lost answer would stop every later save
         signal: AbortSignal.timeout(o.slow ? 300_000 : 30_000),
       })
     } catch (e) { throw offline(e) }
     if (r.ok) return r
-    if (r.status === 401) session.expire(token)
+    if (r.status === 401 && !('key' in session)) session.expire(token)
     const error = await fromResponse(r)
     throw isBusy(error) ? new Busy(error, retryAfter(r, browser.now())) : error
   }
@@ -91,7 +94,7 @@ export function http(browser: Browser, session: Session) {
     return file(call(path, { method, query: { uploadType: 'multipart', fields: FIELDS }, headers: { 'Content-Type': `multipart/related; boundary=${edge}` }, body, slow: true }))
   }
 
-  const get = (id: string) => file(call(`/drive/v3/files/${id}`, { query: { fields: FIELDS } }))
+  const get = (id: string, fields = FIELDS) => file(call(`/drive/v3/files/${id}`, { query: { fields } }))
 
   return {
     get,
@@ -121,6 +124,9 @@ export function http(browser: Browser, session: Session) {
     replace: (id: string, content: Blob) => upload('PATCH', id, content),
     change: (id: string, meta: object, query: Record<string, string> = {}) =>
       file(call(`/drive/v3/files/${id}`, { method: 'PATCH', query: { ...query, fields: FIELDS }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(meta) })),
+    /** For whoever has the link, only to look. It cannot be found by searching. */
+    open: (id: string) => call(`/drive/v3/files/${id}/permissions`, { method: 'POST', query: { fields: 'id' }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }) }),
+    unshare: (id: string, permission: string) => call(`/drive/v3/files/${id}/permissions/${permission}`, { method: 'DELETE' }),
     /** Who is let in can change things too. With `message` Google writes to them, and those words are in its mail. */
     share: (id: string, email: string, message?: string) =>
       call(`/drive/v3/files/${id}/permissions`, { method: 'POST', query: { fields: 'id', sendNotificationEmail: String(message !== undefined), ...(message !== undefined && { emailMessage: message }) }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }) }),

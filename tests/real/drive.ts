@@ -148,35 +148,19 @@ async function together(): Promise<void> {
 /* ---------- a link that is enough by itself: nobody signs in, nobody chooses files ---------- */
 
 async function openly(): Promise<void> {
-  const id = start(anna), A = anna.d, HOST = 'https://www.googleapis.com/drive/v3/files'
-  let doc = '', pack = '', folder = '', permission = '', keys = ''
-  /** As a person who has only the link: no token, only the key of the site. */
-  const stranger = async (path: string, query: Record<string, string>) => {
-    const r = await fetch(`${HOST}${path}?${new URLSearchParams({ ...query, key: apiKey! })}`, { cache: 'no-store', credentials: 'omit', ...(keys && { headers: { 'X-Goog-Drive-Resource-Keys': keys } }) })
-    if (!r.ok) { const e = ((await r.json().catch(() => ({}))) as { error?: { message?: string; errors?: { reason?: string }[] } }).error; throw new Error(`${r.status} ${e?.errors?.[0]?.reason ?? ''} ${(e?.message ?? '').replaceAll(apiKey!, '<key>').slice(0, 160)}`) }
-    return r
-  }
-  const owner = (path: string, method: string, body?: object) => fetch(`${HOST}${path}`, { method, headers: { Authorization: `Bearer ${anna.s.token()}`, 'Content-Type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) })
-  const reads = async () => (await stranger(`/${doc}`, { alt: 'media' })).json()
-
-  await check('Prepara lo spazio, un file e la cartella', async () => {
-    await A.write(sample(id, 'ciao')); await A.putFile(id, 'foto', new Blob([noise(2e5)])); await anna.share.link(id, 'Prova di spaces')
-    const g = (await A.lookup(id))!; doc = g.doc!.id; pack = g.pack!.id; folder = g.folder!.id
-  })
-  await check('Prima di aprirlo, con il solo link non si legge', async () => { const r = await reads().then(() => true, () => false); yes(!r, 'si legge già') })
-  await check('Apre la cartella a chi ha il link, solo per guardare', async () => {
-    const r = await owner(`/${folder}/permissions?fields=id`, 'POST', { type: 'anyone', role: 'reader', allowFileDiscovery: false }); yes(r.ok, `${r.status} ${(await r.clone().text()).slice(0, 160)}`)
-    permission = ((await r.json()) as { id: string }).id
-    const k = await Promise.all([doc, pack, folder].map(async (f) => [f, ((await (await owner(`/${f}?fields=resourceKey`, 'GET')).json()) as { resourceKey?: string }).resourceKey] as const))
-    keys = k.filter(([, v]) => v).map(([f, v]) => `${f}/${v}`).join(); return keys ? 'serve anche una chiave per file' : 'nessuna chiave in più'
-  })
-  await check('Senza accesso: legge lo spazio', async () => { const t = await until('lettura', () => reads().then(() => true, (e: Error) => { if (/service|SERVICE|not been used|disabled/.test(e.message)) throw e; return false })); same(await reads(), (await A.read(id))?.doc, 'spazio'); return t })
-  await check('Senza accesso: legge le foto', async () => same(await print(await (await stranger(`/${pack}`, { alt: 'media' })).blob()), await print(await anna.h.download(pack)), 'file'))
-  await check('Senza accesso: sa quando cambia', async () => { const r = await (await stranger(`/${doc}`, { fields: 'id,headRevisionId,modifiedTime,size' })).json() as { headRevisionId?: string; modifiedTime?: string }; yes(r.headRevisionId || r.modifiedTime, 'non dice niente'); return r.headRevisionId ? 'versione' : 'solo la data' })
-  await check('Senza accesso: elenca la cartella', async () => { const r = await (await stranger('', { q: `'${folder}' in parents and trashed=false`, fields: 'files(id)' })).json() as { files: unknown[] }; same(r.files.length, 2, 'file') })
-  await check('Senza accesso: vede una modifica', async () => { await A.write(sample(id, 'cambiato')); return until('modifica', async () => JSON.stringify(await reads()).includes('cambiato')) })
-  if (bea.s.signedIn()) await check('Con un secondo account collegato, senza scegliere file', async () => { const can = async (f: () => Promise<unknown>) => f().then(() => 'sì', () => 'no'); return `legge: ${await can(() => bea.h.get(doc))}` })
-  await check('Chiudendo il link non si legge più', async () => { const r = await owner(`/${folder}/permissions/${permission}`, 'DELETE'); yes(r.ok, String(r.status)); return until('chiusura', () => reads().then(() => false, () => true)) })
+  // the second person never signs in here: what they read, they read with the key of the site
+  const id = start(anna), A = anna.d, other = bea.share
+  let link = ''
+  await check('Prepara lo spazio e un file', async () => { await A.write(sample(id, 'ciao')); await A.putFile(id, 'foto', new Blob([noise(2e5)])); link = (await anna.share.invite(id, 'Prova di spaces')).link.split('#invite=')[1]! })
+  await check('Prima di aprirlo, con il solo link non si legge', async () => { yes(await other.watch(link) === null, 'si legge già') })
+  await check('Apre lo spazio a chi ha il link, solo per guardare', async () => { same((await anna.share.open(id, 'Prova di spaces')).split('#look=')[1], link, 'link') })
+  let version = ''
+  await check('Senza accesso: legge lo spazio', async () => { const t = await until('lettura', async () => !!(await other.watch(link))); const r = (await other.watch(link))!; version = r.version; same(r.doc, (await A.read(id))?.doc, 'spazio'); return t })
+  await check('Senza accesso: legge le foto', async () => same(await print(await other.watchFile(link, 'foto')), await print(await A.getFile(id, 'foto')), 'file'))
+  await check('Senza accesso: se niente è cambiato non riscarica', async () => { yes(!(await other.watch(link, version))!.doc, 'ha riscaricato') })
+  await check('Senza accesso: vede una modifica', async () => { await A.write(sample(id, 'cambiato')); return until('modifica', async () => JSON.stringify((await other.watch(link, version))?.doc ?? '').includes('cambiato')) })
+  await check('L\'elenco dice che è aperto', () => until('elenco', async () => (await A.list()).find((e) => e.id === id)?.open === true))
+  await check('Chiudendo il link non si legge più', async () => { await anna.share.close(id); return until('chiusura', async () => await other.watch(link) === null) })
 }
 
 const run = (b: HTMLButtonElement, who: Someone, checks: () => Promise<void>, people: Someone[]) => async () => {

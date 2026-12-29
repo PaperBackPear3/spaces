@@ -21,6 +21,7 @@ export interface Doc {
 export type Obj = { readonly id: string; readonly type: string } & { readonly [field: string]: Json | undefined }
 
 export const DELETED = '_deleted'
+export const isId = (id: string): boolean => /^[0-9a-f]{20}$/.test(id)
 export const newId = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 20)
 export const newDoc = (id: string): Doc => ({ format: 1, id, objects: {} })
 

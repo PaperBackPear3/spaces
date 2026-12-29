@@ -145,6 +145,18 @@ export interface Words {
   invitedByMail(email: string): string
   readonly invitedNoMail: string
   readonly linkCopiedFor: string
+  readonly closeLink: string
+  readonly linkClosedNow: string
+  /** To who opens a link that shows nothing any more. */
+  readonly linkClosed: string
+  readonly nowLooking: string
+  readonly alreadyYours: string
+  /** Why nothing happens in a space one can only look at. */
+  readonly onlyLook: string
+  /* in the list of spaces */
+  readonly lookedAt: string
+  readonly lookedClosed: string
+  readonly openToAll: string
   readonly linkReady: string
   /** Inside the mail Google sends. Plain text. */
   inviteMail(space: string, link: string): string

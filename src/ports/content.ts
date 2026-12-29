@@ -10,6 +10,8 @@ export interface Choice {
   readonly href?: string
   /** It makes sense only on the map, not in the dump. */
   readonly onMap?: boolean
+  /** It changes the thing: not for who can only look. */
+  readonly changes?: boolean
   act?(): void
 }
 

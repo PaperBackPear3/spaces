@@ -68,6 +68,8 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 /* nothing on the map: nothing on screen but the way to begin */
 .empty #crayon { display: none }
 
+/* only to look at: nothing can be added there */
+.looking #plus, .looking #paste { display: none }
 .dock { position: fixed; left: 50%; bottom: calc(20px + var(--b)); transform: translateX(-50%); display: flex; gap: 12px; align-items: flex-end; white-space: nowrap }
 #plus { touch-action: none }
 #toDump { transition: scale .15s }
@@ -102,7 +104,7 @@ body:has(#look:not([hidden])) #undo { bottom: calc(150px + var(--b)) }
 #invite input::placeholder { color: var(--soft); opacity: 1 }
 #invite p { margin: 0 4px; color: var(--soft); font-size: 15px; line-height: 1.35 }
 #invite .buttons { gap: 8px }
-#inviteLink, #inviteDrive { box-shadow: none; background: #efeaf8 }
+#inviteLink, #inviteClose, #inviteDrive { box-shadow: none; background: #efeaf8 }
 #toast { position: fixed; left: 50%; bottom: calc(90px + var(--b)); transform: translateX(-50%); width: max-content; max-width: min(86vw, 420px); background: var(--ink); color: #fff; border-radius: 26px; padding: 10px 16px; font-size: 15px; display: flex; gap: 14px; align-items: center; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s }
 /* only while developing: which copy this is */
 #copy { position: fixed; left: 14px; bottom: 0; font: 11px/14px var(--text, sans-serif); color: var(--soft); pointer-events: none }

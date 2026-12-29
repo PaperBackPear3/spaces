@@ -4,7 +4,7 @@ import type { Board } from './live.ts'
 /** Changes every time the document changes. The app only compares it, never reads meaning into it. */
 export type Version = string
 export interface Person { readonly id: string; readonly name: string; readonly me?: boolean }
-export interface Entry { readonly id: string; readonly version: Version; readonly people?: readonly Person[] }
+export interface Entry { readonly id: string; readonly version: Version; readonly people?: readonly Person[]; /** Whoever has the link can look at it. */ readonly open?: boolean }
 
 /**
  * Where data lives. A provider only reads and writes whole documents and files:
@@ -54,8 +54,13 @@ export interface StorageProvider {
 export interface Sharing {
   /** Shows or prepares the sharing and returns the link to send. Called from a tap. */
   invite(id: string, name: string): Promise<{ link: string }>
-  /** The link alone, for people who are already in. */
-  link(id: string, name: string): Promise<string>
+  /** Lets whoever has the link look, without signing in and without changing anything. Returns that link. */
+  open(id: string, name: string): Promise<string>
+  /** From now on that link shows nothing. */
+  close(id: string): Promise<void>
+  /** What is behind such a link, for anybody. Without `doc` nothing has changed since then; `null` when the link is closed. */
+  watch(link: string, since?: Version): Promise<{ version: Version; doc?: Doc } | null>
+  watchFile(link: string, ref: string): Promise<Blob | null>
   /**
    * Lets one person in, by address, and has the storage write to them. `text` gets the link and gives the words of that message.
    * `mailed` is false when they are in but the message did not leave: somebody has to send the link.

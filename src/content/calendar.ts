@@ -148,7 +148,7 @@ export default {
 
   choices(o, env) {
     const now = new Date(), today = now.getFullYear() * 12 + now.getMonth()
-    return shown(o, now) === today ? [] : [{ label: words.today, icon: 'today', act: () => env.change(o.id, { month: format(today) }) }]
+    return shown(o, now) === today ? [] : [{ label: words.today, icon: 'today', changes: true, act: () => env.change(o.id, { month: format(today) }) }]
   },
 
   describe(o) {

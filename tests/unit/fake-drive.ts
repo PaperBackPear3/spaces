@@ -65,7 +65,7 @@ export class FakeDrive {
       ...(f.owner === user && { parents: f.parents }),
       ...((!this.hideLabels || f.owner === user) && { appProperties: f.appProperties }),
       // more than what is asked for, addresses included: the provider must not let them through
-      ...(this.#role(f, user) !== 'reader' && { permissions: [...people].map(([u, role]) => ({ id: `p-${u}`, type: 'user', role, displayName: u === 'nameless' ? mail(u) : u.toUpperCase(), emailAddress: mail(u) })) }),
+      ...(this.#role(f, user) !== 'reader' && { permissions: [...people].map(([u, role]) => u === 'anyone' ? { id: 'anyoneWithLink', type: 'anyone', role } : ({ id: `p-${u}`, type: 'user', role, displayName: u === 'nameless' ? mail(u) : u.toUpperCase(), emailAddress: mail(u) })) }),
     }
   }
 
@@ -77,6 +77,14 @@ export class FakeDrive {
     this.now += 10
     const rule = this.#rules.findIndex((r) => r.match.test(`${line}${u.search}`))
     if (rule >= 0) { const r = await this.#rules.splice(rule, 1)[0]!.answer(url, init); if (r) return r }
+    // with only the key of the site: whatever is open to everybody, to read
+    if (u.searchParams.has('key')) {
+      const f = this.files.get(u.pathname.split('/files/')[1] ?? '')
+      if (method !== 'GET' || headers.has('Authorization')) return refusal(403, 'forbidden')
+      if (!f || this.#role(f, 'anyone') !== 'reader') return refusal(404, 'notFound')
+      f.granted.add('anyone')
+      return this.#answer('anyone', method, u, headers, new Uint8Array())
+    }
     const user = this.#tokens.get(headers.get('Authorization')?.replace('Bearer ', '') ?? '')
     if (!user) return refusal(401, 'authError', `Invalid Credentials for ${mail('someone')} ${headers.get('Authorization')}`)
     const body = new Uint8Array(await new Response(init.body ?? null).arrayBuffer())
@@ -120,8 +128,11 @@ export class FakeDrive {
     }
     if (method === 'POST' && path === 'files') return this.#save(user, method, '', JSON.parse(new TextDecoder().decode(body)) as Record<string, unknown>, new Uint8Array())
     const denied = this.#denied(id, user, method === 'GET' ? 'read' : 'write')
+    if (!denied && method === 'DELETE' && path.endsWith('/permissions/anyoneWithLink')) return this.files.get(id)!.shared.delete('anyone') ? new Response(null, { status: 204 }) : refusal(404, 'notFound')
     if (!denied && method === 'POST' && path.endsWith('/permissions')) {
-      const p = JSON.parse(new TextDecoder().decode(body)) as { type: string; role: 'writer'; emailAddress: string }, to = p.emailAddress.split('@')[0]!
+      const p = JSON.parse(new TextDecoder().decode(body)) as { type: string; role: 'writer'; emailAddress: string; allowFileDiscovery?: boolean }
+      if (p.type === 'anyone') { assert.equal(p.role as string, 'reader'); assert.equal(p.allowFileDiscovery, false); this.share(id, 'anyone', 'reader'); return Response.json({ id: 'anyoneWithLink' }) }
+      const to = p.emailAddress.split('@')[0]!
       assert.equal(p.type, 'user'); assert.equal(this.files.get(id)!.owner, user)
       if (to === 'nobody' || (to === 'nomail' && q.get('sendNotificationEmail') === 'true')) return refusal(400, 'invalidSharingRequest', `Bad Request. User message: "Sorry, the items were successfully shared but emails could not be sent to ${p.emailAddress}."`)
       this.share(id, to, p.role)

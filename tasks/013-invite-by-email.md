@@ -16,7 +16,7 @@ Oggi "Condividi" apre la pagina di Drive: lì si aggiunge la persona, poi si tor
 - [ ] Nella mappa di esempio si può provare, senza mandare niente → `invite by email: in the example nothing leaves`
 - [ ] Condividi c'è anche tra le azioni attorno a uno spazio, senza doverci entrare → `share: also from around a space of the map`
 - [ ] Il pannello dice quale spazio sto condividendo → `share: also from around a space of the map`
-- [ ] Un tasto copia il link da mandare, e dice per chi funziona → `share: the link, without going to Drive`
+- [ ] Un tasto copia il link da mandare, e dice cosa permette (dalla 0.4.2 basta da solo: vedi 015) → `open link: who opens it sees the space, with no sign-in`
 - [ ] Le azioni attorno restano tutte visibili e staccate, anche con Condividi → `share: also from around a space of the map`
 - [ ] Uno spazio dentro un altro non ha Condividi: segue quello che lo contiene → `share: also from around a space of the map`
 - [ ] L'indirizzo non viene salvato da spaces → `invite by email: the folder is shared and the other comes in`

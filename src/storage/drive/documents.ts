@@ -154,7 +154,7 @@ export function documents(http: Http, session: Session) {
 
     async list(): Promise<Entry[]> {
       const who = await mine()
-      return [...await refresh()].flatMap((id) => { const g = known.get(id); return g?.doc ? [{ id, version: version(g), ...people(g.doc, who) }] : [] })
+      return [...await refresh()].flatMap((id) => { const g = known.get(id); return g?.doc ? [{ id, version: version(g), ...people(g.doc, who), ...(g.doc.permissions && { open: g.doc.permissions.some((p) => p.type === 'anyone') }) }] : [] })
     },
 
     async read(id: string): Promise<{ doc: Doc; version: Version } | null> {
