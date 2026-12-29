@@ -1,3 +1,4 @@
+import { words } from '../../core/words.ts'
 import type { Browser, Token } from './browser.ts'
 import { DriveError, signInAgain } from './errors.ts'
 
@@ -25,7 +26,7 @@ export function session(browser: Browser, clientId: string) {
       if (signedIn()) return Promise.resolve()
       if (!ask) {
         prepare().catch(() => {})
-        return Promise.reject(new DriveError('Sto preparando l’accesso a Google: riprova fra un momento', { reason: 'notReady' }))
+        return Promise.reject(new DriveError(words.preparingSignIn, { reason: 'notReady' }))
       }
       return ask().then(accept)
     },

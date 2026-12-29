@@ -20,7 +20,6 @@ export interface Env {
  */
 export interface Content {
   readonly type: string
-  readonly name: string
   /** Width in pixels it is born with, and below which a tap first gets closer: for content with small parts to touch. */
   readonly comfort?: number
   /** Starting fields when added from the + button. Without it, the + button does not offer it. */

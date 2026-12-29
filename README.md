@@ -23,6 +23,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Tris, Forza 4, Quadretti, anche a distanza di giorni                 | Altri giochi                                         |
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
 | Profilo, copia di sicurezza, uso senza rete                          | Notifiche                                            |
+| Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
 | Condivisione con Google Drive, **provata solo con un Drive finto**   | La prova con account veri, vedi [qui](docs/google-drive.md) |
 |                                                                      | Chat                                                 |
 
@@ -41,11 +42,12 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Scrivere, disegnare, foto, giochi    | premi +, scivoli sulla voce e lasci; oppure due tocchi                          | 1 o 2  |
 | Spostare una cosa                    | la trascini; fermandoti su uno spazio ci entri, fermandoti sul titolo esci      | 1      |
 | Cambiare colore a uno spazio         | tasto pastello, poi il colore                                                   | 2      |
+| Cambiare lingua                      | profilo, poi la lingua                                                          | 2      |
 | Dump                                 | un tocco per aprirlo, sempre su una pagina vuota                                | 1      |
 
 ## Com'è fatta
 
-Pochi pezzi con un confine chiaro. Ogni parte che può avere più versioni (archivi, giochi, contenuti, aspetti) sta dietro un'interfaccia piccola, e **un solo file**, [src/composition.ts](src/composition.ts), dice quali si usano. Aggiungerne una è scriverla e aggiungere una riga lì.
+Pochi pezzi con un confine chiaro. Ogni parte che può avere più versioni (archivi, giochi, contenuti, aspetti, lingue) sta dietro un'interfaccia piccola, e **un solo file**, [src/composition.ts](src/composition.ts), dice quali si usano. Aggiungerne una è scriverla e aggiungere una riga lì.
 
 | Cartella                         | Cosa contiene                                        |
 | -------------------------------- | ---------------------------------------------------- |
@@ -55,6 +57,7 @@ Pochi pezzi con un confine chiaro. Ogni parte che può avere più versioni (arch
 | [src/games](src/games)           | I giochi                                             |
 | [src/content](src/content)       | Note, foto, link, disegni, calendario                |
 | [src/themes](src/themes)         | L'aspetto a pastello                                 |
+| [src/languages](src/languages)   | Tutti i testi, in italiano e in inglese              |
 | [src/map](src/map)               | La mappa: gesti, zoom, disegno                       |
 | [src/ui](src/ui)                 | Tasti e pannelli                                     |
 | [tests](tests)                   | Le prove e le regole per consegnare un lavoro        |
@@ -68,7 +71,7 @@ Pronti dove il problema è di tutti: [Vite](https://vite.dev) per costruire, Typ
 
 A mano solo quello che rende spaces diversa:
 
-- **La mappa.** Le librerie per tele infinite sono pensate per lavagne piatte; qui ci sono spazi dentro spazi che si aprono zoomando. In più pesano centinaia di KB o chiedono una licenza. Tutto il codice che spaces scarica all'apertura ne pesa circa 25, più 100 di caratteri.
+- **La mappa.** Le librerie per tele infinite sono pensate per lavagne piatte; qui ci sono spazi dentro spazi che si aprono zoomando. In più pesano centinaia di KB o chiedono una licenza. Tutto il codice che spaces scarica all'apertura ne pesa circa 30, più 100 di caratteri.
 - **Il salvataggio.** Le librerie di sincronizzazione risolvono la scrittura a più mani nello stesso testo. A noi basta "per ogni campo vince l'ultima modifica", che sono 20 righe e funziona anche con un archivio semplice come Drive.
 - **I tasti.** Sono una dozzina: HTML normale. Se i pannelli crescono, il candidato è Preact, e si può mettere dentro `src/ui` senza toccare il resto.
 

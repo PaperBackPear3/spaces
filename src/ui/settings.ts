@@ -1,3 +1,4 @@
+import { language, words } from '../core/words.ts'
 import { $, button, crayonButton } from './dom.ts'
 
 export interface SettingsHost {
@@ -7,6 +8,8 @@ export interface SettingsHost {
   readonly demo: boolean
   /** Null when no far storage is configured. */
   far(): { name: string; connected: boolean; connect(): void } | null
+  readonly languages: readonly { readonly id: string; readonly name: string }[]
+  setLanguage(id: string): void
   exportAll(): void
   importAll(f: File): void
 }
@@ -23,22 +26,25 @@ export function openSettings(host: SettingsHost): void {
   name.value = me.name
   name.oninput = () => { host.setProfile({ name: name.value.trim() }); avatar(host) }
   name.onkeydown = (e) => { if (e.key === 'Enter') name.blur() }
-  const colors = () => $('profileColors').replaceChildren(...host.crayons.map((c, i) => crayonButton(`Il mio colore ${i + 1}`, c, host.profile().color === c, () => { host.setProfile({ color: c }); colors(); avatar(host) })))
+  const colors = () => $('profileColors').replaceChildren(...host.crayons.map((c, i) => crayonButton(words.myColor(i + 1), c, host.profile().color === c, () => { host.setProfile({ color: c }); colors(); avatar(host) })))
   colors()
 
   const far = host.far()
-  $('dataText').textContent = host.demo ? 'Questa è una mappa di esempio: qui non si salva niente.' : far?.connected ? `Salvato su questo dispositivo e su ${far.name}.` : 'Salvato solo su questo dispositivo. Se cancelli i dati del browser si perde: ogni tanto scarica una copia.'
+  $('dataText').textContent = host.demo ? words.exampleOnly : far?.connected ? words.savedAlsoOn(far.name) : words.savedHere
   const pick = document.createElement('input')
   pick.type = 'file'; pick.accept = 'application/json,.json'
   pick.onchange = () => { const f = pick.files?.[0]; if (f) host.importAll(f) }
   $('dataButtons').replaceChildren(
-    ...(far && !far.connected ? [button(`Collega ${far.name}`, () => far.connect(), 'hot')] : []),
-    button('Scarica una copia', () => host.exportAll()), button('Riprendi una copia', () => pick.click()),
+    ...(far && !far.connected ? [button(words.connectTo(far.name), () => far.connect(), 'hot')] : []),
+    button(words.downloadCopy, () => host.exportAll()), button(words.restoreCopy, () => pick.click()),
   )
 
-  $('appText').textContent = installed() ? '' : iPhone() ? 'Per averla come app: Condividi, poi Aggiungi alla schermata Home.' : ''
-  $('appButtons').replaceChildren(...(install ? [button('Installa', () => { void install?.prompt(); install = null; openSettings(host) })] : []))
-  if (host.demo) { const a = $<HTMLAnchorElement>('demoLink'); a.href = './'; a.textContent = 'Torna alla mia mappa' }
+  // each in its own language, always in sight: who needs it may not read the one in use
+  $('languages').replaceChildren(...host.languages.map((l) => { const b = button(l.name, () => host.setLanguage(l.id), '', l.id === language.id); b.lang = l.id; return b }))
+  $('appText').textContent = installed() ? '' : iPhone() ? words.installOnPhone : ''
+  $('appButtons').replaceChildren(...(install ? [button(words.install, () => { void install?.prompt(); install = null; openSettings(host) })] : []))
+  const link = $<HTMLAnchorElement>('demoLink')
+  link.href = host.demo ? './' : '?demo'; link.textContent = host.demo ? words.backToMyMap : words.exampleMap
   $('version').textContent = `spaces ${__VERSION__}`
   page.hidden = false
 }

@@ -8,7 +8,6 @@ import { seedOf } from '../core/math.ts'
  */
 export const MAP = 'map'
 export const DUMP = 'dump'
-export const UNNAMED = 'da nominare'
 
 export interface Thing { readonly o: Obj; readonly doc: string; readonly x: number; readonly y: number; readonly w: number }
 export interface Face { readonly letter: string; readonly color: string }

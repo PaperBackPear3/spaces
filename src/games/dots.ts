@@ -16,7 +16,6 @@ const inside = (x: number): number => Math.min(N, Math.max(0, (x - MARGIN) / STE
 
 export default {
   id: 'dots',
-  name: 'Quadretti',
   ratio: 1,
 
   play(moves) {

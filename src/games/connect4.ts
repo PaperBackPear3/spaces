@@ -26,7 +26,6 @@ function lineThrough(cells: Connect4['cells'], last: number): number[] | undefin
 
 export default {
   id: 'connect4',
-  name: 'Forza 4',
   ratio: RATIO,
 
   play(moves) {

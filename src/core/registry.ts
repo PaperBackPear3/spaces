@@ -1,10 +1,11 @@
 /**
- * One registry for everything that can have several providers: storage, games, content, themes.
+ * One registry for everything that can have several providers: storage, games, content, themes, languages.
  * A provider is loaded only when needed, so adding one does not slow down the first paint.
  */
 export interface Provider<T> {
   readonly id: string
-  readonly name: string
+  /** Only for what people can choose. A function, because the language can change. */
+  name?(): string
   load(): Promise<T>
 }
 

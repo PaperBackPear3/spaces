@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
+import './italian.ts'
 import calendar from '../../src/content/calendar.ts'
 import { Clock, merge, newDoc, read, write, type Doc, type Json, type Obj } from '../../src/core/document.ts'
 import type { Env } from '../../src/ports/content.ts'

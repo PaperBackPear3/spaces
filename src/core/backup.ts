@@ -1,5 +1,6 @@
 import { validate, type Doc } from './document.ts'
 import type { Store } from './store.ts'
+import { words } from './words.ts'
 
 interface Backup { app: 'spaces'; format: 1; docs: Doc[]; files: { doc: string; ref: string; type: string; data: string }[] }
 
@@ -17,8 +18,8 @@ export async function exportAll(store: Store): Promise<Blob> {
 /** Merges a copy with what is here: for each thing the most recent change wins, so nothing newer is lost. */
 export async function importAll(store: Store, file: Blob): Promise<void> {
   let b: Backup
-  try { b = JSON.parse(await file.text()) as Backup } catch { throw new Error('Questo file non è una copia di spaces') }
-  if (b?.app !== 'spaces' || b.format !== 1 || !Array.isArray(b.docs) || !Array.isArray(b.files)) throw new Error('Questo file non è una copia di spaces')
+  try { b = JSON.parse(await file.text()) as Backup } catch { throw new Error(words.notACopy) }
+  if (b?.app !== 'spaces' || b.format !== 1 || !Array.isArray(b.docs) || !Array.isArray(b.files)) throw new Error(words.notACopy)
   const docs = b.docs.map(validate)
   for (const f of b.files) await store.near.putFile(f.doc, f.ref, fromBase64(f.data, f.type))
   for (const d of docs) store.absorb(d)

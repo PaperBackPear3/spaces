@@ -1,3 +1,4 @@
+import { words } from '../../core/words.ts'
 import { DriveError } from './errors.ts'
 
 /**
@@ -57,4 +58,4 @@ export async function open(bytes: Blob, ref: string, at: { from: number; to: num
   return m.every((x, i) => x === found[i]) ? bytes.slice(m.length, bytes.size, at.type) : null
 }
 
-const broken = (cause?: unknown) => new DriveError('Il file con le immagini di questo spazio è rovinato', { reason: 'broken', cause })
+const broken = (cause?: unknown) => new DriveError(words.picturesDamaged, { reason: 'broken', cause })

@@ -35,7 +35,7 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #profileName::placeholder { color: var(--soft); opacity: 1 }
 #profileColors { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -4px }
 #profileColors button { width: 48px; height: 50px; padding: 0; box-shadow: none; background: none; border-radius: 15px }
-#profileColors button[aria-pressed=true] { background: #efeaf8 }
+#profileColors button[aria-pressed=true], #languages button[aria-pressed=true] { background: #efeaf8 }
 #profileColors svg { width: 42px; height: 42px; stroke: none }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px }
 /* nothing on the map: nothing on screen but the way to begin */

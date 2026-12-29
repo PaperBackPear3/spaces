@@ -1,3 +1,4 @@
+import { language, words } from '../../core/words.ts'
 import { DriveError, offline } from './errors.ts'
 
 export interface Token { readonly value: string; readonly seconds: number }
@@ -75,12 +76,12 @@ async function tokenClient(clientId: string, scope: string): Promise<() => Promi
       if (t instanceof Error) no(t); else ok(t)
     },
     error_callback: (e: { type?: string; message?: string }) => no(new DriveError(
-      e.type === 'popup_failed_to_open' ? 'Il browser ha bloccato la finestra di Google: permetti le finestre e riprova' : 'Accesso a Google annullato',
+      e.type === 'popup_failed_to_open' ? words.windowBlocked : words.signInCancelled,
       { reason: e.type ?? '', cause: new Error(`${e.type ?? ''} ${e.message ?? ''}`.trim()) })),
   })
   return () => {
     // a window left open by an earlier tap must not decide the result of this one
-    no(new DriveError('Accesso a Google annullato'))
+    no(new DriveError(words.signInCancelled))
     const answer = new Promise<Token>((a, b) => { ok = a; no = b })
     client.requestAccessToken()
     return answer
@@ -89,8 +90,8 @@ async function tokenClient(clientId: string, scope: string): Promise<() => Promi
 
 /** The answer has the same fields from the window and from the redirect. */
 export function readToken(a: TokenAnswer, scope: string): Token | DriveError {
-  if (a.error || !a.access_token) return new DriveError('Accesso a Google annullato', { reason: a.error ?? '', cause: new Error(`${a.error ?? 'no token'} ${a.error_description ?? ''}`.trim()) })
-  if (!(a.scope ?? '').split(' ').includes(scope)) return new DriveError('Per continuare serve il permesso di usare i file di questa app su Google Drive', { reason: 'scope' })
+  if (a.error || !a.access_token) return new DriveError(words.signInCancelled, { reason: a.error ?? '', cause: new Error(`${a.error ?? 'no token'} ${a.error_description ?? ''}`.trim()) })
+  if (!(a.scope ?? '').split(' ').includes(scope)) return new DriveError(words.needsPermission, { reason: 'scope' })
   return { value: a.access_token, seconds: Number(a.expires_in) || 0 }
 }
 
@@ -103,11 +104,11 @@ async function pick(o: PickOptions): Promise<boolean> {
       .addView(new p.DocsView(p.ViewId.DOCS).setFileIds(o.ids.join(',')).setMode(p.DocsViewMode.LIST))
       .enableFeature(p.Feature.MULTISELECT_ENABLED).setMaxItems(o.ids.length)
       .setOAuthToken(o.token).setDeveloperKey(o.apiKey).setAppId(o.appId)
-      .setLocale('it').setTitle('Scegli tutti e due i file')
+      .setLocale(language.id).setTitle(words.chooseBoth)
       .setCallback((r) => {
         if (r.action === p.Action.PICKED) ok(true)
         else if (r.action === p.Action.CANCEL) ok(false)
-        else if (r.action === p.Action.ERROR) no(new DriveError('La finestra di Google Drive non si è aperta: riprova', { reason: 'picker' }))
+        else if (r.action === p.Action.ERROR) no(new DriveError(words.pickerFailed, { reason: 'picker' }))
       })
       .build().setVisible(true)
   })

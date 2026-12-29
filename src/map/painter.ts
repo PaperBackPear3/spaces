@@ -1,8 +1,9 @@
 import type { Content, Env } from '../ports/content.ts'
 import type { Obj } from '../core/document.ts'
 import { clamp, smooth } from '../core/math.ts'
+import { words } from '../core/words.ts'
 import type { Camera } from './camera.ts'
-import { UNNAMED, colorOf, type Space, type Thing } from './scene.ts'
+import { colorOf, type Space, type Thing } from './scene.ts'
 
 export interface Hit { s: Space; t?: Thing; u?: number; v?: number }
 
@@ -71,7 +72,7 @@ export class Painter {
 
   #name(s: Space, x: number, y: number, r: number, A: number): void {
     const { c } = this, t = this.env.theme, rows = ['']
-    for (const p of (s.name || UNNAMED).split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > 11) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
+    for (const p of (s.name || words.unnamed).split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > 11) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
     const font = (px: number) => { c.font = `600 ${px}px ${t.titleFont},system-ui,sans-serif` }
     let px = clamp(r * 0.19, 12, 38), width = 0
     font(px)

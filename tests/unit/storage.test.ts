@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './italian.ts'
 import { Clock, newDoc, newId, write, type Doc } from '../../src/core/document.ts'
 import { memory } from '../../src/storage/memory.ts'
 import { drive, type DriveProvider } from '../../src/storage/drive/index.ts'

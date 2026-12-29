@@ -1,4 +1,5 @@
 import type { Obj } from '../core/document.ts'
+import { language, words } from '../core/words.ts'
 import type { Content } from '../ports/content.ts'
 import { card, font } from './paper.ts'
 
@@ -10,11 +11,22 @@ import { card, font } from './paper.ts'
 interface Month { readonly name: string; readonly prefix: string; readonly blanks: number; readonly days: number }
 
 const MARGIN = .04, SIDE = (1 - 2 * MARGIN) / 7, HEIGHT = .125, HEADER = .15, GRID = .225, RATIO = GRID + 6 * HEIGHT + .025
-const months = new Map<number, Month>()
-const monthName = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-const dayName = new Intl.DateTimeFormat('it-IT', { weekday: 'short', timeZone: 'UTC' })
-// 1 January 2024 was a Monday
-const WEEK = Array.from({ length: 7 }, (_, i) => dayName.format(Date.UTC(2024, 0, 1 + i)))
+/** Written once per language: making a formatter costs more than drawing the whole month. */
+interface Names { readonly month: Intl.DateTimeFormat; readonly week: readonly string[]; readonly months: Map<number, Month> }
+const names = new Map<string, Names>()
+function namesNow(): Names {
+  let n = names.get(language.id)
+  if (!n) {
+    const day = new Intl.DateTimeFormat(language.id, { weekday: 'short', timeZone: 'UTC' })
+    n = {
+      month: new Intl.DateTimeFormat(language.id, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      // 1 January 2024 was a Monday
+      week: Array.from({ length: 7 }, (_, i) => day.format(Date.UTC(2024, 0, 1 + i))), months: new Map(),
+    }
+    names.set(language.id, n)
+  }
+  return n
+}
 
 /** Months are counted from January of year zero, so back and forward are -1 and +1. */
 const format = (n: number): string => `${String(Math.floor(n / 12)).padStart(4, '0')}-${String(n % 12 + 1).padStart(2, '0')}`
@@ -24,9 +36,10 @@ const shown = (o: Obj, today: Date): number => {
 }
 
 function monthOf(n: number): Month {
+  const { month, months } = namesNow()
   let m = months.get(n)
   if (!m) {
-    const year = Math.floor(n / 12), first = new Date(Date.UTC(year, n % 12)), name = monthName.format(first)
+    const year = Math.floor(n / 12), first = new Date(Date.UTC(year, n % 12)), name = month.format(first)
     m = { name: name[0]!.toUpperCase() + name.slice(1), prefix: `d_${format(n)}-`, blanks: (first.getUTCDay() + 6) % 7, days: new Date(Date.UTC(year, n % 12 + 1, 0)).getUTCDate() }
     months.set(n, m)
   }
@@ -58,7 +71,6 @@ function cell(c: CanvasRenderingContext2D, x: number, y: number, w: number): voi
 
 export default {
   type: 'calendar',
-  name: 'Calendario',
   comfort: 280,
   create: () => ({}),
   ratio: () => RATIO,
@@ -87,7 +99,8 @@ export default {
       c.fillText(m.name, w / 2, w * .085)
       c.fillStyle = p.muted
       c.font = font(env, w * .034)
-      for (let i = 0; i < 7; i++) c.fillText(WEEK[i]!, w * MARGIN + (i + .5) * q, w * .185)
+      const { week } = namesNow()
+      for (let i = 0; i < 7; i++) c.fillText(week[i]!, w * MARGIN + (i + .5) * q, w * .185)
       c.font = font(env, w * .045)
     }
     for (let d = 1; d <= m.days; d++) {
@@ -135,8 +148,8 @@ export default {
 
   describe(o) {
     const m = monthOf(shown(o, new Date())), most = count(o, m.prefix), days: number[] = []
-    if (!most) return `Calendario, ${m.name}: nessun giorno segnato`
+    if (!most) return words.calendarEmpty(m.name)
     for (let d = 1; d <= m.days; d++) if (counts[d] === most) days.push(d)
-    return `Calendario, ${m.name}: ${most === 1 ? 'una persona' : `${most} persone`} ${days.length > 1 ? 'nei giorni' : 'il giorno'} ${days.join(', ')}`
+    return words.calendarBest(m.name, most, days)
   },
 } satisfies Content

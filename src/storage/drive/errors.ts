@@ -1,3 +1,5 @@
+import { words } from '../../core/words.ts'
+
 export interface Detail { readonly status?: number; readonly reason?: string; readonly cause?: unknown }
 
 /** `message` is for people; `status` and `reason` are for this folder; `cause` is the original, cleaned. */
@@ -28,10 +30,10 @@ function clean(e: unknown): Error {
 }
 
 export const signInAgain = (cause?: unknown): DriveError =>
-  new DriveError('L’accesso a Google Drive è scaduto: tocca per entrare di nuovo', { status: 401, cause })
+  new DriveError(words.signInAgain, { status: 401, cause })
 
 export const offline = (cause: unknown): DriveError =>
-  new DriveError('Non riesco a raggiungere Google Drive: controlla la connessione', { reason: 'offline', cause })
+  new DriveError(words.offline, { reason: 'offline', cause })
 
 const RATE = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'sharingRateLimitExceeded'])
 
@@ -50,11 +52,11 @@ export async function fromResponse(r: Response): Promise<DriveError> {
   } catch { /* not every refusal is JSON: the status is enough */ }
   const d: Detail = { status: r.status, reason, cause: new Error(`${r.status} ${reason} ${message}`.trim()) }
   if (r.status === 401) return signInAgain(d.cause)
-  if (reason === 'storageQuotaExceeded') return new DriveError('Lo spazio su Google Drive è finito: libera un po’ di posto e riprova', d)
-  if (reason === 'domainPolicy') return new DriveError('Chi gestisce questo account Google non permette di usare Drive con questa app', d)
-  const e = new DriveError('Google Drive non ha accettato la richiesta: riprova', d)
-  if (isBusy(e) || reason === 'dailyLimitExceeded') return new DriveError('Google Drive è molto occupato: riprova tra qualche minuto', d)
-  if (isGone(e)) return new DriveError('Questo spazio non c’è più su Google Drive, oppure non hai il permesso di aprirlo', d)
-  if (r.status === 403) return new DriveError('Non hai il permesso di fare questa modifica su Google Drive', d)
+  if (reason === 'storageQuotaExceeded') return new DriveError(words.driveFull, d)
+  if (reason === 'domainPolicy') return new DriveError(words.driveNotAllowed, d)
+  const e = new DriveError(words.driveRefused, d)
+  if (isBusy(e) || reason === 'dailyLimitExceeded') return new DriveError(words.driveBusy, d)
+  if (isGone(e)) return new DriveError(words.spaceGone, d)
+  if (r.status === 403) return new DriveError(words.noPermission, d)
   return e
 }

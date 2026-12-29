@@ -2,28 +2,35 @@ import '@fontsource/playpen-sans/latin-600.css'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
-import { contents, games, storages, themes, using } from './composition.ts'
+import { contents, games, languages, storages, themes, using } from './composition.ts'
 import { NOTE, NOTE_COLORS, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
 import { forgetWraps } from './content/paper.ts'
 import { Clock, DELETED, newId, read, type Json, type Obj } from './core/document.ts'
 import { clamp } from './core/math.ts'
 import { Store } from './core/store.ts'
+import { choose, language, speak, words } from './core/words.ts'
 import { Camera } from './map/camera.ts'
 import { gestures, type Grip } from './map/gestures.ts'
 import { Images, shrink } from './map/images.ts'
 import { Painter } from './map/painter.ts'
-import { DUMP, MAP, UNNAMED, all, build, colorOf, findSpace, findThing, pathOf, place, type Space } from './map/scene.ts'
+import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, type Space } from './map/scene.ts'
 import type { Content, Env } from './ports/content.ts'
+import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
 import { exportAll, importAll } from './core/backup.ts'
 import { avatar, openSettings, type SettingsHost } from './ui/settings.ts'
-import { $, button, crayonButton, hush, say, sheetButton, typing } from './ui/dom.ts'
+import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
 
 const demo = new URLSearchParams(location.search).has('demo')
 const device = (() => { try { const k = localStorage.getItem('spaces.device') ?? newId().slice(0, 8); localStorage.setItem('spaces.device', k); return k } catch { return newId().slice(0, 8) } })()
+/** The one chosen in the settings, otherwise the browser's. It comes before everything else: what follows may already have something to say. */
+const LANGUAGE = 'spaces.language'
+const chosen = (() => { try { return localStorage.getItem(LANGUAGE) } catch { return null } })()
+speak(await languages.get(choose([...(chosen ? [chosen] : []), ...navigator.languages], languages.list().map((l) => l.id), using.language)))
+fillPage()
 const [near, theme] = await Promise.all([storages.get(demo ? 'demo' : using.near), themes.get(using.theme)])
 const P = theme.palette
 for (const [k, v] of Object.entries(theme.css)) document.documentElement.style.setProperty(k, v)
@@ -42,7 +49,7 @@ const env: Env = {
   image(id, ref) { const f = findThing(root, id); return images.get(f?.t.doc ?? MAP, ref) },
   notify: (text) => say(text),
 }
-contents.add({ id: 'game', name: 'Gioco', load: async () => gameCard(games, () => redraw(), (o) => findThing(root, o.id)?.s.people ?? 1) })
+contents.add({ id: 'game', load: async () => gameCard(games, () => redraw(), (o) => findThing(root, o.id)?.s.people ?? 1) })
 const contentOf = (o: Obj): Content => {
   const c = contents.ready(o.type)
   if (c) return c
@@ -73,7 +80,7 @@ function refresh(): void {
   if (pressed && !findSpace(root, pressed)) press(null)
   avatar(settings)
   document.body.classList.toggle('empty', !root.spaces.length && !root.things.length)
-  $('nav').replaceChildren(...root.spaces.map((s) => button(s.name || UNNAMED, () => { cam.enter(s); redraw(); $('nav').querySelector<HTMLElement>(':focus')?.blur() })))
+  $('nav').replaceChildren(...root.spaces.map((s) => button(s.name || words.unnamed, () => { cam.enter(s); redraw(); $('nav').querySelector<HTMLElement>(':focus')?.blur() })))
 }
 store.onChange = () => { stale = true; redraw() }
 const change = (doc: string, id: string, fields: Record<string, Json>): void => {
@@ -108,8 +115,8 @@ function showHere(same: boolean): void {
   if (!same && document.activeElement === name) name.blur()
   showFar()
   $('chip').hidden = !s.parent
-  $('exit').setAttribute('aria-label', 'Esci da ' + (s.name || UNNAMED))
-  if (document.activeElement !== name) { name.value = s.name; name.size = Math.max(s.name.length || 11, 4) }
+  $('exit').setAttribute('aria-label', words.leaveSpace(s.name || words.unnamed))
+  if (document.activeElement !== name) { name.value = s.name; name.size = Math.max((s.name || words.unnamed).length, 4) }
   if (!$('look').hidden) { if (!same) onlyMe = !!s.mine; paintLook() }
 }
 const current = (): Space => { refresh(); return painter.spaceAt(root, cam.x, cam.y) }
@@ -143,7 +150,7 @@ function take(o: Obj, doc: string): void {
   const url = String(o['url'] ?? ''), web = o.type === 'link' && /^https?:\/\//i.test(url)
   $('open').hidden = !web
   if (web) $<HTMLAnchorElement>('open').href = url
-  if (!told) { told = true; say('Muoviti e tocca dove vuoi lasciarlo', undefined, undefined, { up: true }) }
+  if (!told) { told = true; say(words.howToMove, undefined, undefined, { up: true }) }
   redraw()
 }
 function letGo(): void { held = null; carrying = false; over = null; painter.hidden = null; $('dock').hidden = false; $('hand').hidden = true; hush(); redraw() }
@@ -160,7 +167,7 @@ function dropAt(sx: number, sy: number): void {
   if (k) {
     const a = Math.random() * 7
     void moveTo(h, k.doc, { parent: k.id, x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, w: 0.3, z: Date.now() })
-    say('In ' + (k.name || UNNAMED), 'Entra', () => { const s = findSpace(root, k.id); if (s) enter(s) })
+    say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) })
   } else {
     const at = spot(s, x, y, widthOf(h.o))
     if (s.id === h.parent) delete at['w']
@@ -177,7 +184,7 @@ async function moveTo(h: Held, doc: string, at: Record<string, Json>): Promise<v
 }
 $('back').onclick = letGo
 $('edit').onclick = () => { const { o } = held!; letGo(); edit(o.id) }
-$('delete').onclick = () => { const { o, doc } = held!; letGo(); store.remove(doc, o.id); say('Eliminato', 'Annulla', () => store.remove(doc, o.id, false)) }
+$('delete').onclick = () => { const { o, doc } = held!; letGo(); store.remove(doc, o.id); say(words.deleted, words.undo, () => store.remove(doc, o.id, false)) }
 
 /** While carrying: the edge scrolls, stopping on a space goes in, stopping on the title goes out. */
 function hover(t: number): void {
@@ -233,7 +240,7 @@ function press(id: string | null): void {
   if (!s) return
   hush(); closeLook()
   const leave = !s.parent!.parent && s.people > 1
-  b.querySelector('span')!.textContent = leave ? 'Togli dalla mia mappa' : 'Elimina'
+  b.querySelector('span')!.textContent = leave ? words.takeOffMyMap : words.remove
   b.onclick = () => { press(null); deleteSpace(s) }
 }
 function placeDelete(): void {
@@ -246,7 +253,7 @@ function deleteSpace(s: Space): void {
   const top = !s.parent!.parent, doc = top ? MAP : s.doc, inside = pathOf(current()).some((k) => k.id === s.id)
   if (inside) enter(s.parent!)
   store.remove(doc, s.id)
-  say(top && s.people > 1 ? 'Tolto dalla tua mappa' : 'Spazio eliminato', 'Annulla', () => {
+  say(top && s.people > 1 ? words.takenOffMyMap : words.spaceDeleted, words.undo, () => {
     store.remove(doc, s.id, false)
     if (top) store.change(s.doc, s.id, { name: s.name }) // another tab may have cleaned it up meanwhile
     refresh()
@@ -263,7 +270,7 @@ function freeSpot(p: Space, x: number, y: number, r: number): { x: number; y: nu
   return { x: (x - p.X) / p.R, y: (y - p.Y) / p.R, r: r / p.R }
 }
 
-/** Born empty, "da nominare", and you are already inside. */
+/** Born empty, without a name, and you are already inside. */
 function newSpace(x = cam.x, y = cam.y): void {
   refresh()
   const p = painter.spaceAt(root, x, y), r = p.parent ? p.R * 0.22 : Math.min((0.3 * cam.full) / cam.k, 150)
@@ -275,7 +282,7 @@ function newSpace(x = cam.x, y = cam.y): void {
   refresh()
   const s = findSpace(root, id)!
   enter(s)
-  say('Spazio creato', 'Annulla', () => { enter(findSpace(root, p.id) ?? root); store.remove(p.parent ? p.doc : MAP, id) })
+  say(words.spaceCreated, words.undo, () => { enter(findSpace(root, p.id) ?? root); store.remove(p.parent ? p.doc : MAP, id) })
 }
 
 /* ---------- gestures ---------- */
@@ -365,7 +372,7 @@ inline.onblur = () => {
   redraw()
 }
 const nameField = $<HTMLInputElement>('name')
-nameField.oninput = () => { if (here?.parent) { nameField.size = Math.max(nameField.value.length || 11, 4); store.change(here.doc, here.id, { name: nameField.value }) } }
+nameField.oninput = () => { if (here?.parent) { nameField.size = Math.max((nameField.value || words.unnamed).length, 4); store.change(here.doc, here.id, { name: nameField.value }) } }
 nameField.onfocus = () => nameField.select()
 nameField.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.stopPropagation(); nameField.blur() } }
 $('exit').onclick = () => { const s = current(); if (s.parent) enter(s.parent) }
@@ -390,20 +397,20 @@ async function addFile(f: Blob, name: string): Promise<void> {
     if (f.type.startsWith('image/') && f.type !== 'image/svg+xml') {
       const { blob, aspect } = await shrink(f)
       add({ type: 'photo', ref: await store.putFile(doc, blob), aspect, name, rot: little() })
-    } else if (f.size > 10e6) say('File troppo grande: il massimo è 10 MB')
+    } else if (f.size > 10e6) say(words.fileTooBig)
     else add({ type: 'file', ref: await store.putFile(doc, f), name })
-  } catch { say('Non riesco ad aprire questo file') }
+  } catch { say(words.cannotOpenFile) }
 }
 async function paste(): Promise<void> {
   closeMenu()
   try {
     for (const c of await navigator.clipboard.read()) {
       const im = c.types.find((t) => t.startsWith('image/'))
-      if (im) return await addFile(await c.getType(im), 'foto')
+      if (im) return await addFile(await c.getType(im), words.photo)
       if (c.types.includes('text/plain')) { const s = await (await c.getType('text/plain')).text(); if (s.trim()) { add(fromText(s)); return } }
     }
-    say('Gli appunti sono vuoti')
-  } catch { say('Il browser non mi fa leggere gli appunti') }
+    say(words.clipboardEmpty)
+  } catch { say(words.clipboardRefused) }
 }
 $('paste').onclick = paste
 addEventListener('paste', (e) => {
@@ -423,13 +430,14 @@ const entry = (label: string, act: () => void, svg?: string): HTMLButtonElement 
   if (svg) b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24">${svg}</svg>`)
   return b
 }
-async function addContent(id: string): Promise<void> { try { const c = await contents.get(id); add({ type: id, ...c.create?.(env) }, false) } catch { say('Serve la rete per aggiungerlo la prima volta') } }
-$('menu').append(
-  ...games.list().map((g) => entry(g.name, () => { void games.get(g.id).then(redraw, () => {}); add({ type: 'game', game: g.id }, false) })),
-  ...contents.list().filter((c) => using.menu.includes(c.id)).map((c) => entry(c.name, () => void addContent(c.id))),
-  entry('Nuovo spazio', () => newSpace(), icon.space), entry('Disegna', startDrawing, icon.draw), entry('Foto o file', () => picker.click(), icon.photo),
-  entry('Scrivi', () => edit(add({ type: 'note', text: '', bg: anyPaper() }, false)), icon.write),
+async function addContent(id: string): Promise<void> { try { const c = await contents.get(id); add({ type: id, ...c.create?.(env) }, false) } catch { say(words.needsNetwork) } }
+const fillMenu = (): void => $('menu').replaceChildren(
+  ...games.list().map((g) => entry(g.name?.() ?? g.id, () => { void games.get(g.id).then(redraw, () => {}); add({ type: 'game', game: g.id }, false) })),
+  ...contents.list().filter((c) => using.menu.includes(c.id)).map((c) => entry(c.name?.() ?? c.id, () => void addContent(c.id))),
+  entry(words.newSpace, () => newSpace(), icon.space), entry(words.draw, startDrawing, icon.draw), entry(words.photoOrFile, () => picker.click(), icon.photo),
+  entry(words.write, () => edit(add({ type: 'note', text: '', bg: anyPaper() }, false)), icon.write),
 )
+fillMenu()
 let sliding = false
 const openMenu = (v: boolean): void => { $('menu').hidden = !v; $('plus').setAttribute('aria-expanded', String(v)) }
 function closeMenu(): void { openMenu(false) }
@@ -455,13 +463,13 @@ function paintLook(): void {
   const pick = (act: () => void) => () => { act(); paintLook(); redraw() }
   options.hidden = !strokes && !s.parent
   if (strokes) {
-    colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(`Pastello ${i + 1}`, c, penColor === c, pick(() => { penColor = c }))))
-    options.replaceChildren(text('Annulla tratto', () => strokes?.pop()), text('Fatto', endDrawing, undefined, 'hot last'))
-  } else if (!s.parent) colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(`Foglio ${i + 1}`, c, sheet() === c, pick(() => change(MAP, 'sheet', { type: 'sheet', color: c })))))
+    colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(words.crayon(i + 1), c, penColor === c, pick(() => { penColor = c }))))
+    options.replaceChildren(text(words.undoStroke, () => strokes?.pop()), text(words.done, endDrawing, undefined, 'hot last'))
+  } else if (!s.parent) colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), c, sheet() === c, pick(() => change(MAP, 'sheet', { type: 'sheet', color: c })))))
   else {
-    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(`Colore ${i + 1}`, c, colorOf(s) === c, pick(() => { if (onlyMe) mine(s, c); else { change(s.doc, s.id, { color: c }); if (s.mine) mine(s, null) } }))))
-    options.replaceChildren(...(s.people > 1 ? [text('Per tutti', () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text('Solo per me', () => { onlyMe = true }, onlyMe)] : []),
-      text('Elimina spazio', () => { closeLook(); deleteSpace(s) }, undefined, 'last'))
+    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), c, colorOf(s) === c, pick(() => { if (onlyMe) mine(s, c); else { change(s.doc, s.id, { color: c }); if (s.mine) mine(s, null) } }))))
+    options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []),
+      text(words.deleteSpace, () => { closeLook(); deleteSpace(s) }, undefined, 'last'))
   }
   colors.scrollLeft = keep
 }
@@ -498,13 +506,13 @@ const dumped = (): Obj[] => { const d = store.doc(MAP); return d ? Object.keys(d
 function paintDump(): void {
   const list = dumped()
   dumpText.hidden = $('dumpDock').hidden = showAll
-  $('dumpAll').textContent = showAll ? 'Pagina nuova' : `Vedi tutto (${list.length})`
+  $('dumpAll').textContent = showAll ? words.newPage : words.seeAll(list.length)
   $('grid').replaceChildren(...list.filter((o) => showAll || page.has(o.id)).map((o) => {
     const b = button('', () => { closeDump(); take(o, MAP) }), k = document.createElement('canvas')
     k.width = k.height = 260
     const p = new Painter(k.getContext('2d')!, cam, { ...env, me: env.me, image: (_id, ref) => images.get(MAP, ref) }, contentOf), h = p.ratio(o)
     p.thing(o, 130, 130, Math.min(236, 236 / h))
-    b.append(k); b.setAttribute('aria-label', 'Prendi: ' + contentOf(o).describe(o))
+    b.append(k); b.setAttribute('aria-label', words.take(contentOf(o).describe(o)))
     return b
   }))
 }
@@ -523,11 +531,22 @@ const settings: SettingsHost = {
   crayons: P.crayons, demo,
   profile() { const m = store.object(MAP, 'me'); return { name: String(m?.['name'] ?? ''), color: String(m?.['color'] ?? '#ffffff') } },
   setProfile(p) { change(MAP, 'me', p); introduce() },
-  far: () => (far ? { name: storages.list().find((s) => s.id === using.far)!.name, connected: !!store.far?.signedIn(), connect } : null),
+  far: () => (far ? { name: storages.list().find((s) => s.id === using.far)?.name?.() ?? using.far, connected: !!store.far?.signedIn(), connect } : null),
+  languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
+  setLanguage(id) { void languages.get(id).then(changeLanguage) },
   exportAll() {
     void exportAll(store).then((b) => { const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = `spaces-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10_000) })
   },
-  importAll(f) { importAll(store, f).then(() => { closeSettings(); cam.enter(current().parent ?? root); redraw(); say('Copia ripresa') }, (e: Error) => say(e.message)) },
+  importAll(f) { importAll(store, f).then(() => { closeSettings(); cam.enter(current().parent ?? root); redraw(); say(words.copyRestored) }, (e: Error) => say(e.message)) },
+}
+/** Everything already on screen is said again; the rest reads its words when it shows them. */
+function changeLanguage(l: Language): void {
+  speak(l)
+  try { localStorage.setItem(LANGUAGE, l.id) } catch { /* it lasts until the page is closed */ }
+  hush(); fillPage(); fillMenu(); painted = ''; stale = true
+  if (here) showHere(true)
+  if (!$('settings').hidden) openSettings(settings)
+  redraw()
 }
 function closeSettings(): void { (document.activeElement as HTMLElement | null)?.blur(); $('settings').hidden = true }
 $('me').onclick = () => { ready(); closeMenu(); press(null); hush(); openSettings(settings) }
@@ -561,15 +580,15 @@ async function connected(): Promise<void> {
   await store.sync(); introduce(); images.retry(); redraw()
 }
 // signIn first, with nothing before it: Google's window opens only straight from the tap
-function connect(): void { far!.signIn().then(connected).then(() => say('Collegato'), failed) }
+function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), failed) }
 $('cloud').onclick = connect
 $('share').onclick = () => {
   const s = current()
   if (!far?.sharing) return
-  if (!far.signedIn()) return void far.signIn().then(connected).then(() => say('Collegato. Tocca ancora per invitare'), failed)
-  far.sharing.invite(s.id, s.name || UNNAMED).then(({ link }) => say('Condividi la cartella, poi manda il link', 'Copia il link', () => {
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: s.name || UNNAMED, url: link }).catch(() => {})
-    else navigator.clipboard.writeText(link).then(() => say('Link copiato'), () => say(link, undefined, undefined, { stay: true }))
+  if (!far.signedIn()) return void far.signIn().then(connected).then(() => say(words.connectedTapAgain), failed)
+  far.sharing.invite(s.id, s.name || words.unnamed).then(({ link }) => say(words.shareFolder, words.copyLink, () => {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: s.name || words.unnamed, url: link }).catch(() => {})
+    else navigator.clipboard.writeText(link).then(() => say(words.linkCopied), () => say(link, undefined, undefined, { stay: true }))
   }, { stay: true }), failed)
 }
 async function join(id: string): Promise<void> {
@@ -584,8 +603,8 @@ async function join(id: string): Promise<void> {
   refresh(); const s = findSpace(root, id); if (s) enter(s)
 }
 function invited(invite: string): void {
-  if (!far?.sharing) return say('Questo invito qui non si può aprire')
-  ready(); say('Ti hanno invitato in uno spazio', 'Entra', () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e) => { failed(e); setTimeout(() => invited(invite), 4000) }) }, { stay: true })
+  if (!far?.sharing) return say(words.cannotOpenInvite)
+  ready(); say(words.invited, words.enter, () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e) => { failed(e); setTimeout(() => invited(invite), 4000) }) }, { stay: true })
 }
 async function startFar(): Promise<void> {
   const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
@@ -628,7 +647,7 @@ addEventListener('keydown', (e) => {
 let lastError = ''
 store.onError = (e) => { const m = e instanceof Error ? e.message : String(e); if (m !== lastError) { lastError = m; say(m) } }
 await store.open()
-// spaces deleted last time: the moment for "Annulla" is over
+// spaces deleted last time: the moment for undoing is over
 { const m = store.doc(MAP), gone = m ? Object.keys(m.objects).filter((id) => m.objects[id]!['type']?.[0] === 'place' && m.objects[id]![DELETED]?.[0]) : []; store.trashed = new Set(gone); for (const id of gone) if (store.doc(id)) void store.forget(id) }
 if (!demo && 'BroadcastChannel' in globalThis) {
   const tabs = new BroadcastChannel('spaces')
@@ -651,11 +670,11 @@ const state = () => {
   refresh()
   const spaces = [], items = []
   for (const s of all(root)) {
-    const path = pathOf(s).map((k) => k.name || UNNAMED).join(' / ')
-    if (s.parent) spaces.push({ path, name: s.name || UNNAMED, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s) })
+    const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
+    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s) })
     for (const t of s.things) if (t.o.id !== held?.o.id) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { here: pathOf(current()).map((k) => k.name || UNNAMED).join(' / '), zoom: cam.k, moving: !cam.still, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, spaces, items }
+  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, spaces, items }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

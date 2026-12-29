@@ -1,4 +1,5 @@
 import type { Sharing } from '../../ports/storage.ts'
+import { words } from '../../core/words.ts'
 import { readToken, type Browser } from './browser.ts'
 import { FOLDER_TYPE, PERSONAL, type Documents } from './documents.ts'
 import { DriveError, isGone, signInAgain } from './errors.ts'
@@ -37,18 +38,18 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
   /** Both files in a folder of their own: sharing it once shares them both, and nothing else. */
   async function folderFor(id: string, name: string): Promise<{ page: string; link: string }> {
     const g = await documents.lookup(id)
-    if (!g?.doc || !g.pack) throw new DriveError('Questo spazio non è ancora su Google Drive: aspetta un momento e riprova')
-    if (!g.doc.ownedByMe || !g.pack.ownedByMe) throw new DriveError('Può invitare solo chi ha creato lo spazio')
+    if (!g?.doc || !g.pack) throw new DriveError(words.notOnDriveYet)
+    if (!g.doc.ownedByMe || !g.pack.ownedByMe) throw new DriveError(words.onlyOwnerInvites)
     let folder = await documents.stat(g.folder)
     if (!folder) {
       folder = await http.create({ name, mimeType: FOLDER_TYPE, appProperties: { doc: id, kind: 'folder' } })
       documents.put({ doc: id, kind: 'folder' }, folder)
     }
-    for (const [f, label] of [[g.doc, `${name}.json`], [g.pack, `${name} – immagini.pack`]] as const) {
+    for (const [f, label] of [[g.doc, `${name}.json`], [g.pack, `${words.mapPictures(name)}.pack`]] as const) {
       if (f.parents?.includes(folder.id)) continue
       await http.change(f.id, { name: label }, { addParents: folder.id, ...(f.parents?.length && { removeParents: f.parents.join(',') }) })
     }
-    if (!folder.webViewLink) throw new DriveError('Google Drive non dà la pagina per condividere: riprova')
+    if (!folder.webViewLink) throw new DriveError(words.noSharingPage)
     const here = browser.location()
     return { page: folder.webViewLink, link: `${here.origin}${here.pathname}#invite=drive.${g.doc.id}.${g.pack.id}` }
   }
@@ -61,19 +62,19 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
     if (!d || !k) return null
     const { id } = await documents.content(d)
     // a map received from somebody would mix with one's own
-    if (id === PERSONAL || (await documents.readIndex(k)).doc !== id) throw new DriveError('Questo invito non è valido')
+    if (id === PERSONAL || (await documents.readIndex(k)).doc !== id) throw new DriveError(words.badInvite)
     await documents.mine()
     documents.remember(d, { doc: id, kind: 'doc' })
     documents.remember(k, { doc: id, kind: 'pack' })
     return { id }
   }
 
-  const missing = () => new DriveError('Per entrare scegli tutti e due i file. Se non li vedi, chiedi a chi ti ha invitato di condividerli con questo account')
+  const missing = () => new DriveError(words.filesMissing)
 
   return {
     sharing: {
       invite(id, name) {
-        if (id === PERSONAL) return Promise.reject(new DriveError('La mappa è solo tua: si condividono gli spazi'))
+        if (id === PERSONAL) return Promise.reject(new DriveError(words.mapIsYours))
         if (!session.signedIn()) return Promise.reject(signInAgain())
         // opened inside the tap, sent to its page later: after a wait the browser would block it
         const tab = browser.openTab()
@@ -82,7 +83,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
 
       accept(invite) {
         const p = parse(invite)
-        if (!p) return Promise.reject(new DriveError('Questo invito non è valido'))
+        if (!p) return Promise.reject(new DriveError(words.badInvite))
         const inside = session.signedIn()
         if (browser.apple && !inside && chosen !== invite) return page.open(invite, p)
         return (inside ? Promise.resolve() : session.signIn()).then(async () => {
@@ -90,7 +91,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
           const already = await join(p)
           if (already) return already
           if (browser.apple) return page.open(invite, p)
-          if (!await browser.pick({ ids: [p.doc, p.pack], token: session.token(), apiKey: config.apiKey, appId: config.appId })) throw new DriveError('Non hai scelto i file: tocca di nuovo per entrare nello spazio')
+          if (!await browser.pick({ ids: [p.doc, p.pack], token: session.token(), apiKey: config.apiKey, appId: config.appId })) throw new DriveError(words.filesNotChosen)
           const r = await join(p)
           if (!r) throw missing()
           return r
@@ -126,7 +127,7 @@ function redirectPicker(browser: Browser, clientId: string) {
         client_id: clientId, redirect_uri: here.origin + here.pathname, response_type: 'token', scope: SCOPE, state,
         prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', file_ids: `${p.doc},${p.pack}`,
       })}`)
-      return new Promise((_, no) => browser.onBack(() => no(new DriveError('Non hai scelto i file: tocca di nuovo per entrare nello spazio'))))
+      return new Promise((_, no) => browser.onBack(() => no(new DriveError(words.filesNotChosen))))
     },
 
     /** Everything before the first wait: the token must not stay in the address bar. `token` is missing when Google sent only a code. */

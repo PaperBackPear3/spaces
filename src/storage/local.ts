@@ -1,5 +1,6 @@
 import type { StorageProvider } from '../ports/storage.ts'
 import { validate, type Doc } from '../core/document.ts'
+import { words } from '../core/words.ts'
 
 interface Saved { doc: Doc; v: number }
 const ask = <T>(r: IDBRequest<T>): Promise<T> => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
@@ -9,7 +10,7 @@ const filesOf = (doc: string) => IDBKeyRange.bound(`${doc}/`, `${doc}/\uffff`)
 export function local(name = 'spaces'): StorageProvider {
   let db: IDBDatabase | undefined
   const table = (t: 'docs' | 'files', mode: IDBTransactionMode) => {
-    if (!db) throw new Error('Non riesco a leggere i dati su questo dispositivo: ricarica la pagina')
+    if (!db) throw new Error(words.deviceUnreadable)
     return db.transaction(t, mode).objectStore(t)
   }
   return {

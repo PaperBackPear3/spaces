@@ -2,6 +2,7 @@ import type { Content } from '../ports/content.ts'
 import type { Game, Player } from '../ports/game.ts'
 import type { Json, Obj } from '../core/document.ts'
 import type { Registry } from '../core/registry.ts'
+import { words } from '../core/words.ts'
 import { card, lines } from './paper.ts'
 
 const PAD = 0.06, CAPTION = 0.15, INNER = 1 - 2 * PAD
@@ -30,7 +31,7 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
     return mine === me || (mine === undefined && other !== me)
   }
   return {
-    type: 'game', name: 'Gioco', comfort: 230,
+    type: 'game', comfort: 230,
     ratio: (_c, o) => (open(o)?.g.ratio ?? 1) * INNER + PAD + CAPTION,
     draw(c, o, w, env) {
       const p = env.theme.palette, h = w * this.ratio(c, o, env), m = open(o)
@@ -38,7 +39,7 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
       if (!m) return
       c.save(); c.translate(w * PAD, w * PAD); m.g.draw(c, m.s, w * INNER, p); c.restore()
       const r = m.g.result(m.s), who = r ? r.winner : m.g.turn(m.s), y = h - w * 0.045, shared = people(o) > 1
-      const text = r ? (r.winner === null ? 'Pari. Tocca per rigiocare' : 'Vince! Tocca per rigiocare') : !shared ? 'Tocca a questo segno' : mayPlay(o, env.me, who!) ? 'Tocca a te' : 'Tocca all\'altra persona'
+      const text = r ? (r.winner === null ? words.draws : words.wins) : !shared ? words.nextMark : mayPlay(o, env.me, who!) ? words.yourTurn : words.othersTurn
       if (who !== null && w > 40) {
         // the same marks as on the boards: a cross and a ring
         const x = w * 0.1, v = y - w * 0.026, q = w * 0.024
@@ -57,10 +58,10 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
       if (y > m.g.ratio) return false // the caption is the handle for picking the card up
       const move = x < 0 || x > 1 || y < 0 ? null : m.g.hit(m.s, x, y), t = m.g.turn(m.s)
       if (move === null) return true
-      if (!mayPlay(o, env.me, t)) { env.notify('Ora tocca all\'altra persona'); return true }
+      if (!mayPlay(o, env.me, t)) { env.notify(words.waitForOther); return true }
       env.change(o.id, { [moveField(k, m.n)]: move, ...(people(o) > 1 && o[`s${k}_${t}`] === undefined && { [`s${k}_${t}`]: env.me }) })
       return true
     },
-    describe: (o) => games.list().find((g) => g.id === o['game'])?.name ?? 'gioco',
+    describe: (o) => games.list().find((g) => g.id === o['game'])?.name?.() ?? words.game,
   }
 }

@@ -11,7 +11,6 @@ export interface Result { readonly winner: Player | null }
  */
 export interface Game<State = unknown> {
   readonly id: string
-  readonly name: string
   /** Board height divided by its width. */
   readonly ratio: number
   /** Rebuilds the match. Invalid moves are skipped: two people can write one at the same moment. */

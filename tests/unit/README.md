@@ -6,5 +6,6 @@ Node's own test runner, straight on the TypeScript files: nothing to install or 
 - `fake-drive.ts`: a Google Drive in memory, with people, permissions given file by file, limits and errors. Written from Google's documentation: it proves our logic, not their service.
 - `games.test.ts`: rules every game must respect, then those of each one.
 - `calendar.test.ts`
+- `languages.test.ts`: what the compiler cannot see in a translation. `italian.ts` chooses the language for the tests that read words.
 
 **Why a fake at the level of requests.** Everything above it is the real code, so the same fake also serves the browser test with two people.

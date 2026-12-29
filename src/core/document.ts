@@ -1,3 +1,5 @@
+import { words } from './words.ts'
+
 /**
  * A document is a set of objects made of fields, and for each field the last write wins.
  * Merging two copies gives the same result in any order and any number of times:
@@ -71,8 +73,8 @@ export function read(d: Doc, id: string): Obj | undefined {
 
 export function validate(x: unknown): Doc {
   const d = x as Doc
-  if (typeof d !== 'object' || d === null || typeof d.id !== 'string' || typeof d.objects !== 'object' || d.objects === null) throw new Error('Documento illeggibile')
-  if (d.format !== 1) throw new Error('Questo spazio è stato scritto da una versione più nuova: aggiorna la pagina')
-  for (const fields of Object.values(d.objects)) for (const f of Object.values(fields)) if (!Array.isArray(f) || typeof f[1] !== 'string') throw new Error('Documento rovinato')
+  if (typeof d !== 'object' || d === null || typeof d.id !== 'string' || typeof d.objects !== 'object' || d.objects === null) throw new Error(words.unreadable)
+  if (d.format !== 1) throw new Error(words.fromNewerVersion)
+  for (const fields of Object.values(d.objects)) for (const f of Object.values(fields)) if (!Array.isArray(f) || typeof f[1] !== 'string') throw new Error(words.damaged)
   return d
 }

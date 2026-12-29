@@ -6,6 +6,7 @@ The part with no screen and no network.
 - `store.ts`: documents in memory, saved on the device at once, aligned with a far storage when there is one.
 - `registry.ts`: a list of providers loaded on demand.
 - `backup.ts`: everything in one file, and back.
+- `words.ts`: the language in use, and what it says.
 
 **Why this way.** Two people write at the same time, offline, on a storage (Drive) that cannot refuse an outdated write. Since a merge can be repeated without harm, a lost write simply comes back at the next round, and any dumb storage is enough. Libraries for shared editing (CRDT, such as Yjs or Automerge) also solve two people typing in the same sentence; here a note belongs to whoever wrote it last, and 20 lines do the job.
 

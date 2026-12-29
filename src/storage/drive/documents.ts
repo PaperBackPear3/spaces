@@ -1,5 +1,6 @@
 import type { Entry, Person, Version } from '../../ports/storage.ts'
 import { validate, type Doc } from '../../core/document.ts'
+import { words } from '../../core/words.ts'
 import { DriveError, isGone } from './errors.ts'
 import type { DriveFile, Http } from './http.ts'
 import type { Session } from './session.ts'
@@ -103,7 +104,7 @@ export function documents(http: Http, session: Session) {
   async function content(f: DriveFile): Promise<Doc> {
     const text = await (await http.download(f.id)).text()
     let x: unknown
-    try { x = JSON.parse(text) } catch (e) { throw new DriveError('Il file di questo spazio su Google Drive è rovinato', { reason: 'broken', cause: new Error((e as Error).name) }) }
+    try { x = JSON.parse(text) } catch (e) { throw new DriveError(words.spaceFileDamaged, { reason: 'broken', cause: new Error((e as Error).name) }) }
     return validate(x)
   }
 
@@ -114,19 +115,21 @@ export function documents(http: Http, session: Session) {
     for (;;) {
       const r = pack.readIndex(new Uint8Array(await (await http.download(p.id, 0, size - 1)).arrayBuffer()))
       if (typeof r !== 'number') { indexes.set(p.id, { rev: rev(p), index: r }); return r }
-      if (r <= size) throw new DriveError('Il file con le immagini di questo spazio è rovinato', { reason: 'broken' })
+      if (r <= size) throw new DriveError(words.picturesDamaged, { reason: 'broken' })
       size = r
     }
   }
 
+  /** For the person looking at their Drive. The app finds its files by their labels, so a name in another language changes nothing. */
+  const nameOf = (id: string) => id === PERSONAL ? words.mapFile : words.spaceFile(id)
   const createPack = (id: string) => http.create(
-    { name: id === PERSONAL ? 'Mappa – immagini.pack' : `Spazio ${id} – immagini.pack`, mimeType: 'application/x-spaces-pack', appProperties: { doc: id, kind: 'pack' } },
+    { name: `${words.mapPictures(nameOf(id))}.pack`, mimeType: 'application/x-spaces-pack', appProperties: { doc: id, kind: 'pack' } },
     pack.build(id, [], []))
 
   /** The pack comes first: a document that can be seen always has both files. */
   async function ensurePack(id: string, g: Found | undefined): Promise<DriveFile> {
     if (g?.pack) return g.pack
-    if (g?.doc && !g.doc.ownedByMe) throw new DriveError('Non vedo le immagini di questo spazio: apri di nuovo l’invito e scegli tutti e due i file')
+    if (g?.doc && !g.doc.ownedByMe) throw new DriveError(words.picturesMissing)
     const p = await createPack(id)
     put({ doc: id, kind: 'pack' }, p)
     return p
@@ -147,7 +150,7 @@ export function documents(http: Http, session: Session) {
       // taken before the content: if somebody writes in between, the next look finds a newer version
       const v = version(g)
       const doc = await content(g.doc)
-      if (doc.id !== id) throw new DriveError('Il file di questo spazio su Google Drive è di un altro spazio')
+      if (doc.id !== id) throw new DriveError(words.wrongSpace)
       return { doc, version: v }
     },
 
@@ -160,7 +163,7 @@ export function documents(http: Http, session: Session) {
         return version(g)
       }
       await ensurePack(doc.id, g)
-      put({ doc: doc.id, kind: 'doc' }, await http.create({ name: doc.id === PERSONAL ? 'Mappa.json' : `Spazio ${doc.id}.json`, mimeType: JSON_TYPE, appProperties: { doc: doc.id, kind: 'doc' } }, body))
+      put({ doc: doc.id, kind: 'doc' }, await http.create({ name: `${nameOf(doc.id)}.json`, mimeType: JSON_TYPE, appProperties: { doc: doc.id, kind: 'doc' } }, body))
       return version(known.get(doc.id)!)
     }),
 
@@ -220,5 +223,5 @@ async function indexSize(b: Blob): Promise<number> {
 /** Names only. For accounts without a name Google shows the e-mail address, which must not travel. */
 function people(f: DriveFile, me: string): { people?: Person[] } {
   const p = f.permissions?.filter((x) => (x.type === 'user' || x.type === 'group') && !x.deleted)
-  return p?.length ? { people: p.map((x) => ({ id: x.id, name: x.displayName && !x.displayName.includes('@') ? x.displayName : 'Senza nome', ...(x.id === me && { me: true }) })) } : {}
+  return p?.length ? { people: p.map((x) => ({ id: x.id, name: x.displayName && !x.displayName.includes('@') ? x.displayName : words.nameless, ...(x.id === me && { me: true }) })) } : {}
 }

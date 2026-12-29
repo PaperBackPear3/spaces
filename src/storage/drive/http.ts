@@ -1,3 +1,4 @@
+import { words } from '../../core/words.ts'
 import type { Browser } from './browser.ts'
 import { DriveError, fromResponse, isBusy, offline } from './errors.ts'
 import type { Session } from './session.ts'
@@ -32,7 +33,7 @@ export function http(browser: Browser, session: Session) {
   async function once(path: string, o: Ask = {}): Promise<Response> {
     const token = session.token()
     const url = path.startsWith(`${HOST}/`) ? path : `${HOST}${path}?${new URLSearchParams(o.query)}`
-    if (!url.startsWith(`${HOST}/`)) throw new DriveError('Google Drive non ha accettato la richiesta: riprova')
+    if (!url.startsWith(`${HOST}/`)) throw new DriveError(words.driveRefused)
     let r: Response
     try {
       r = await browser.fetch(url, {
@@ -75,7 +76,7 @@ export function http(browser: Browser, session: Session) {
           body: JSON.stringify(meta ?? {}),
         })
         const to = start.headers.get('Location')
-        if (!to) throw new DriveError('Google Drive non ha accettato la richiesta: riprova', { cause: new Error('no upload address') })
+        if (!to) throw new DriveError(words.driveRefused, { cause: new Error('no upload address') })
         return once(to, { method: 'PUT', body: content, slow: true })
       }))
     }

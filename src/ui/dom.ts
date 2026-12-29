@@ -1,3 +1,5 @@
+import { language, words, type Text } from '../core/words.ts'
+
 export const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T
 
 export const button = (label: string, onTap: () => void, cls = '', pressed?: boolean): HTMLButtonElement => {
@@ -18,6 +20,18 @@ export const crayonButton = (label: string, color: string, pressed: boolean, onT
   picture(label, `<g transform="rotate(17)" fill="${hex(color)}"><path d="M-9-30Q0-48 9-30z"/><rect x="-15" y="-31" width="30" height="74" rx="6"/><path d="M-15-20h30v5h-30zM-15 30h30v5h-30zM-9-30Q0-48 9-30z" fill="#443f5c" opacity=".16"/><rect x="-9" y="-12" width="5" height="38" fill="#fff" opacity=".45"/></g>`, pressed, onTap)
 export const sheetButton = (label: string, color: string, pressed: boolean, onTap: () => void): HTMLButtonElement =>
   picture(label, `<rect x="-31" y="-39" width="62" height="78" rx="7" fill="${hex(color)}" stroke="#443f5c" stroke-opacity=".25" stroke-width="2.5"/>`, pressed, onTap)
+
+/** Puts the words into the page. `index.html` says which one goes where: data-text inside, data-label for screen readers, data-title, data-hint in an empty field. */
+export function fillPage(): void {
+  document.documentElement.lang = language.id
+  for (const e of document.querySelectorAll<HTMLElement>('[data-text],[data-label],[data-title],[data-hint]')) {
+    const { text, label, title, hint } = e.dataset as { [k: string]: Text | undefined }
+    if (text) e.textContent = words[text]
+    if (label) e.setAttribute('aria-label', words[label])
+    if (title) e.title = words[title]
+    if (hint) e.setAttribute('placeholder', words[hint])
+  }
+}
 
 let timer = 0
 export const hush = (): void => $('toast').classList.remove('on')

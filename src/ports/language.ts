@@ -1,0 +1,191 @@
+/**
+ * Everything the app says, in one language. Short: most of it sits on buttons and small cards.
+ * Texts that change with a number or a name are functions, so each language can put them where its grammar wants.
+ */
+export interface Words {
+  /* the page: index.html asks for these by name */
+  readonly map: string
+  readonly goToSpace: string
+  readonly leave: string
+  readonly spaceName: string
+  readonly share: string
+  readonly resumeSync: string
+  readonly colorButton: string
+  readonly profile: string
+  readonly pasteClipboard: string
+  readonly paste: string
+  readonly add: string
+  readonly openDump: string
+  readonly dump: string
+  readonly putBack: string
+  readonly edit: string
+  readonly open: string
+  readonly remove: string
+  readonly closeDump: string
+  readonly writeInDump: string
+  readonly dumpHint: string
+  readonly photoOrFile: string
+  readonly you: string
+  readonly closeSettings: string
+  readonly yourName: string
+  readonly yourNameHint: string
+  readonly language: string
+  readonly yourData: string
+  readonly app: string
+  readonly noteText: string
+
+  /* spaces */
+  /** The name of a space nobody has named yet. */
+  readonly unnamed: string
+  leaveSpace(name: string): string
+  readonly enter: string
+  readonly newSpace: string
+  readonly spaceCreated: string
+  readonly spaceDeleted: string
+  readonly deleteSpace: string
+  /** A shared space goes away only from my map. */
+  readonly takeOffMyMap: string
+  readonly takenOffMyMap: string
+  readonly undo: string
+  /** `name` may be empty. */
+  cannotOpen(name: string): string
+
+  /* things */
+  readonly howToMove: string
+  movedInto(space: string): string
+  readonly deleted: string
+  readonly draw: string
+  readonly write: string
+  readonly fileTooBig: string
+  readonly cannotOpenFile: string
+  readonly clipboardEmpty: string
+  readonly clipboardRefused: string
+  readonly needsNetwork: string
+  /** What a screen reader calls a photo without a name, a drawing, a game not known. */
+  readonly photo: string
+  readonly drawing: string
+  readonly game: string
+  /** Drawn on a card, one line each: at most about 18 letters. */
+  readonly needsNewer: readonly string[]
+  readonly cannotShow: readonly string[]
+  unknownThing(type: string): string
+  readonly brokenThing: string
+
+  /* colours and drawing */
+  color(n: number): string
+  crayon(n: number): string
+  sheet(n: number): string
+  readonly forEverybody: string
+  readonly onlyForMe: string
+  readonly undoStroke: string
+  readonly done: string
+
+  /* dump */
+  readonly newPage: string
+  seeAll(n: number): string
+  /** Takes one thing out of the dump, to put it somewhere. */
+  take(thing: string): string
+
+  /* games: under the board there is room for about 25 letters */
+  readonly tictactoe: string
+  readonly connect4: string
+  readonly dots: string
+  readonly draws: string
+  readonly wins: string
+  readonly nextMark: string
+  readonly yourTurn: string
+  readonly othersTurn: string
+  readonly waitForOther: string
+
+  /* calendar: `month` is already written, like "January 2027" */
+  readonly calendar: string
+  calendarEmpty(month: string): string
+  /** The days that suit the most people, at least one of both. */
+  calendarBest(month: string, people: number, days: readonly number[]): string
+
+  /* profile and settings */
+  myColor(n: number): string
+  readonly exampleOnly: string
+  savedAlsoOn(storage: string): string
+  readonly savedHere: string
+  connectTo(storage: string): string
+  readonly downloadCopy: string
+  readonly restoreCopy: string
+  readonly copyRestored: string
+  readonly notACopy: string
+  readonly installOnPhone: string
+  readonly install: string
+  readonly exampleMap: string
+  readonly backToMyMap: string
+
+  /* saving and documents */
+  readonly cannotSave: string
+  readonly deviceUnreadable: string
+  readonly unreadable: string
+  readonly fromNewerVersion: string
+  readonly damaged: string
+
+  /* sharing */
+  readonly connected: string
+  readonly connectedTapAgain: string
+  readonly shareFolder: string
+  readonly copyLink: string
+  readonly linkCopied: string
+  readonly cannotOpenInvite: string
+  readonly invited: string
+
+  /* Google Drive */
+  readonly windowBlocked: string
+  readonly signInCancelled: string
+  readonly needsPermission: string
+  readonly chooseBoth: string
+  readonly pickerFailed: string
+  readonly signInAgain: string
+  readonly preparingSignIn: string
+  readonly offline: string
+  readonly driveFull: string
+  readonly driveNotAllowed: string
+  readonly driveRefused: string
+  readonly driveBusy: string
+  readonly spaceGone: string
+  readonly noPermission: string
+  readonly spaceFileDamaged: string
+  readonly picturesDamaged: string
+  readonly picturesMissing: string
+  readonly wrongSpace: string
+  readonly notOnDriveYet: string
+  readonly onlyOwnerInvites: string
+  readonly noSharingPage: string
+  readonly badInvite: string
+  readonly filesMissing: string
+  readonly mapIsYours: string
+  readonly filesNotChosen: string
+  /** Somebody whose name Google does not tell. */
+  readonly nameless: string
+  /* names of the files people see in their Drive */
+  readonly mapFile: string
+  spaceFile(space: string): string
+  mapPictures(name: string): string
+}
+
+/** What is written in the example map. */
+export interface Example {
+  readonly you: string
+  readonly withMarco: { readonly name: string; readonly joke: string; readonly music: string; readonly records: string; readonly playlist: string; readonly films: string; readonly rule: string }
+  readonly christmas: { readonly name: string; readonly handmade: string; readonly paper: string }
+  readonly holiday: { readonly name: string; readonly beach: string; readonly cream: string; readonly sleep: string; readonly house: string; readonly vote: string; readonly route: string; readonly day1: string; readonly day2: string }
+  readonly recipes: { readonly name: string; readonly pasta: string; readonly bread: string; readonly sweets: string; readonly tiramisu: string }
+  readonly city: { readonly name: string; readonly lamp: string }
+  readonly mess: { readonly name: string; readonly lol: string; readonly bulbs: string }
+  readonly dump: { readonly rain: string; readonly dentist: string }
+}
+
+export interface Language {
+  /** As in BCP 47, `it`: chosen by the browser's preferences, and used for dates. */
+  readonly id: string
+  /** In the language itself: who looks for it may not read the others. */
+  readonly name: string
+  readonly words: Words
+  /** Loaded only by who opens the example map. */
+  example(): Promise<Example>
+}

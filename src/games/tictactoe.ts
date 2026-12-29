@@ -8,7 +8,6 @@ const third = (x: number): number => Math.min(2, Math.max(0, Math.floor(x * 3)))
 
 export default {
   id: 'tictactoe',
-  name: 'Tris',
   ratio: 1,
 
   play(moves) {
