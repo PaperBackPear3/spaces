@@ -75,11 +75,11 @@ test('looks: an older map opens as it was', async ({ fresh, page }) => {
   await fresh.tap(fresh.button('Profilo e impostazioni'))
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), fresh.tap(fresh.button('Riprendi una copia'))])
   await chooser.setFiles({ name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'spaces', format: 1, docs, files: [] })) })
-  await expect.poll(async () => (await fresh.state()).spaces.length).toBe(2); await fresh.settle()
+  await expect.poll(async () => (await fresh.state()).spaces.length).toBe(2); await expect(page.getByText('Copia ripresa')).toBeVisible(); await fresh.settle() // it is all there when the app says so
   const colors = async () => (await top(fresh)).map((s) => [s.path, s.colAll, s.colMine]).sort(), before = await colors(), sheet = () => page.evaluate(() => [...document.getElementById('map').getContext('2d').getImageData(8, 200, 1, 1).data].slice(0, 3))
-  expect((await fresh.state()).look).toBe(LOOKS.Pastello.id); expect(before).toEqual([['Cantina', '#123456', '#bccbf7'], ['Orto', '#d3e8ae', null]]); expect(await sheet()).toEqual([0xee, 0xfa, 0xf2])
+  expect((await fresh.state()).look).toBe(LOOKS.Pastello.id); expect(before).toEqual([['Cantina', '#123456', '#bccbf7'], ['Orto', '#d3e8ae', null]]); await expect.poll(sheet).toEqual([0xee, 0xfa, 0xf2])
   // another look and back: what is written stays what it was
-  await wear(fresh, 'Ritagli'); expect(await colors()).toEqual(before); await wear(fresh, 'Pastello'); expect(await colors()).toEqual(before); expect(await sheet()).toEqual([0xee, 0xfa, 0xf2])
+  await wear(fresh, 'Ritagli'); expect(await colors()).toEqual(before); await wear(fresh, 'Pastello'); expect(await colors()).toEqual(before); await expect.poll(sheet).toEqual([0xee, 0xfa, 0xf2])
 })
 
 test('looks: nothing is fetched', async ({ hands, page }) => {
