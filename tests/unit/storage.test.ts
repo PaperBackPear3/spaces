@@ -348,3 +348,13 @@ test('errors speak to people and carry no address, token or key', async () => {
     for (const secret of ['@example.com', 'ya29', 'AIza', CONFIG.clientId]) assert.ok(!all.includes(secret), `${secret} in: ${all}`)
   }
 })
+
+test('inviting by address shares the folder once, and the words are ours', async () => {
+  const { d, anna, id } = await shared()
+  const r = await anna.s.sharing.add(id, 'Vacanze', 'carla@example.com', (link) => `vieni: ${link}`)
+  assert.equal(r.mailed, true); assert.deepEqual(d.mails, [{ to: 'carla@example.com', text: `vieni: ${r.link}` }])
+  assert.equal(kindOf(d, 'folder').length, 1); assert.equal(kindOf(d, 'folder')[0]!.shared.get('carla'), 'writer')
+  assert.equal((await anna.s.sharing.add(id, 'Vacanze', 'nomail@example.com', String)).mailed, false)
+  await assert.rejects(anna.s.sharing.add(id, 'Vacanze', 'nobody@example.com', String), (e: Error) => /non accetta/.test(e.message) && !String(e.cause).includes('@'))
+  await assert.rejects(anna.s.sharing.add('map', 'x', 'carla@example.com', String), /solo tua/)
+})

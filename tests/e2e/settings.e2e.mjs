@@ -54,3 +54,10 @@ test('example: a practice drive shows how it works', async ({ hands, page }) => 
   expect(await page.evaluate(() => window.__wrong), 'they are all mine, also before their size is known').toBe(0)
   expect(out).toEqual([]); expect(await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k === 'spaces.far' || k.startsWith('spaces.known')))).toEqual([['spaces.far', 'drive']])
 })
+
+test('invite by email: in the example nothing leaves', async ({ hands, page }) => {
+  const out = []; page.on('request', (r) => { if (/google/.test(r.url())) out.push(r.url()) })
+  await hands.tap(hands.button('Profilo e impostazioni')); await hands.tap(hands.button('Collega Drive di prova')); await expect(page.locator('#sync')).toHaveText('Tutto sincronizzato, ora', { timeout: 10_000 }); await hands.tap(hands.button('Chiudi le impostazioni'))
+  await hands.tap(await hands.space('Idee di Natale')); await hands.tap(hands.button('Condividi')); await page.keyboard.type('luisa@example.com'); await page.keyboard.press('Enter'); await expect(page.locator('#toast')).toContainText('non parte nessuna email')
+  await expect.poll(async () => (await hands.space('Idee di Natale')).shared).toBe(true); await hands.tap(hands.button('Profilo e impostazioni')); await expect(page.locator('#yourSpaces li').filter({ hasText: 'Idee di Natale' })).toContainText('Condiviso con luisa'); expect(out).toEqual([])
+})

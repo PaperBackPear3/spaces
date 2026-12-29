@@ -39,6 +39,11 @@
 </div>
 </header>
 <div id="here" role="status" hidden></div>
+<form id="invite" data-label="share" novalidate hidden>
+  <div class="row"><input id="inviteEmail" type="email" data-label="inviteEmail" data-hint="inviteEmail" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="hot" id="inviteSend" data-text="inviteSend"></button></div>
+  <p id="inviteText" role="status"></p>
+  <button type="button" id="inviteDrive" data-text="inviteOnDrive"></button>
+</form>
 
 <div class="dock" id="dock">
   <button class="ico" id="paste" data-label="pasteClipboard" data-title="paste"><svg viewBox="0 0 24 24" data-icon="paste"></svg></button>

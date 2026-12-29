@@ -9,11 +9,13 @@ export const releases: readonly Release[] = [
     version: '0.4.1', date: '2026-12-29',
     notes: {
       it: [
+        'Per invitare qualcuno in uno spazio basta la sua email: Google gli manda il link per entrare',
         'Nelle impostazioni c\'è l\'elenco dei tuoi spazi: quanto occupa ciascuno, con chi è condiviso e se è già sincronizzato',
         'Nella mappa di esempio puoi collegare un Drive di prova e vedere come funziona, senza usare il tuo',
         'Se apri un invito appena ricevuto e i file non si vedono ancora, l\'app ti dice di aspettare un minuto e riprovare',
       ],
       en: [
+        'To invite somebody to a space their email is enough: Google sends them the link to come in',
         'The settings list your spaces: how much each one takes, who it is shared with and whether it is in sync',
         'In the example map you can connect a practice Drive and see how it works, without using yours',
         'If you open an invite you have just received and the files are not there yet, the app tells you to wait a minute and try again',

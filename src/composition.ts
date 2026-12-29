@@ -35,7 +35,7 @@ export const contents = new Registry<Content>('contents').add(
 export const storages = new Registry<StorageProvider>('storages').add(
   { id: 'local', load: async () => local() },
   { id: 'memory', load: async () => memory() },
-  { id: 'pretend', name: () => words.practiceDrive, load: async () => (await import('./storage/pretend.ts')).pretend() },
+  { id: 'pretend', name: () => words.practiceDrive, load: async () => (await import('./storage/pretend.ts')).pretend(await storages.get('demo')) },
   { id: 'demo', load: async () => (await import('./storage/demo.ts')).demo(await language.example()) },
 )
 

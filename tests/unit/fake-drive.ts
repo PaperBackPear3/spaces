@@ -45,6 +45,8 @@ export class FakeDrive {
   revoke(user: string): void { for (const [t, u] of this.#tokens) if (u === user) this.#tokens.delete(t) }
 
   /** What the person does in Drive's own page. */
+  /** What Google would have sent. */
+  readonly mails: { to: string; text: string }[] = []
   share(id: string, user: string, role: 'writer' | 'reader' = 'writer'): void { this.files.get(id)!.shared.set(user, role) }
   grant(id: string, user: string): void { if (this.#role(this.files.get(id)!, user)) this.files.get(id)!.granted.add(user) }
 
@@ -118,6 +120,14 @@ export class FakeDrive {
     }
     if (method === 'POST' && path === 'files') return this.#save(user, method, '', JSON.parse(new TextDecoder().decode(body)) as Record<string, unknown>, new Uint8Array())
     const denied = this.#denied(id, user, method === 'GET' ? 'read' : 'write')
+    if (!denied && method === 'POST' && path.endsWith('/permissions')) {
+      const p = JSON.parse(new TextDecoder().decode(body)) as { type: string; role: 'writer'; emailAddress: string }, to = p.emailAddress.split('@')[0]!
+      assert.equal(p.type, 'user'); assert.equal(this.files.get(id)!.owner, user)
+      if (to === 'nobody' || (to === 'nomail' && q.get('sendNotificationEmail') === 'true')) return refusal(400, 'invalidSharingRequest', `Bad Request. User message: "Sorry, the items were successfully shared but emails could not be sent to ${p.emailAddress}."`)
+      this.share(id, to, p.role)
+      if (q.get('sendNotificationEmail') === 'true') this.mails.push({ to: p.emailAddress, text: q.get('emailMessage') ?? '' })
+      return Response.json({ id: `p-${to}` })
+    }
     if (denied) return denied
     const f = this.files.get(id)!
     if (method === 'GET' && q.get('alt') === 'media') {

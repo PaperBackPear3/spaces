@@ -36,7 +36,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
   let chosen = ''
 
   /** Both files in a folder of their own: sharing it once shares them both, and nothing else. */
-  async function folderFor(id: string, name: string): Promise<{ page: string; link: string }> {
+  async function folderFor(id: string, name: string): Promise<{ page: string; link: string; folder: string }> {
     const g = await documents.lookup(id)
     if (!g?.doc || !g.pack) throw new DriveError(words.notOnDriveYet)
     if (!g.doc.ownedByMe || !g.pack.ownedByMe) throw new DriveError(words.onlyOwnerInvites)
@@ -51,7 +51,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
     }
     if (!folder.webViewLink) throw new DriveError(words.noSharingPage)
     const here = browser.location()
-    return { page: folder.webViewLink, link: `${here.origin}${here.pathname}#invite=drive.${g.doc.id}.${g.pack.id}` }
+    return { folder: folder.id, page: folder.webViewLink, link: `${here.origin}${here.pathname}#invite=drive.${g.doc.id}.${g.pack.id}` }
   }
 
   const see = async (id: string): Promise<DriveFile | null> => { try { return await http.get(id) } catch (e) { if (isGone(e)) return null; throw e } }
@@ -79,6 +79,16 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
         // opened inside the tap, sent to its page later: after a wait the browser would block it
         const tab = browser.openTab()
         return folderFor(id, name).then((r) => { tab.go(r.page); return r }, (e) => { tab.close(); throw e })
+      },
+
+      async add(id, name, email, text) {
+        if (id === PERSONAL) throw new DriveError(words.mapIsYours)
+        if (!session.signedIn()) throw signInAgain()
+        if ((await documents.account()).email?.toLowerCase() === email.toLowerCase()) throw new DriveError(words.thatIsYou)
+        const { folder, link } = await folderFor(id, name), refused = (e: unknown) => e instanceof DriveError && e.status === 400
+        try { await http.share(folder, email, text(link)); return { link, mailed: true } } catch (e) { if (!refused(e)) throw e }
+        // Google gives the same refusal when only the mail failed and when the address is wrong: without the mail it tells
+        try { await http.share(folder, email); return { link, mailed: false } } catch (e) { throw refused(e) ? new DriveError(words.addressRefused, { status: 400, cause: e }) : e }
       },
 
       accept(invite) {

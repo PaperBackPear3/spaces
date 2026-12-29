@@ -121,6 +121,9 @@ export function http(browser: Browser, session: Session) {
     replace: (id: string, content: Blob) => upload('PATCH', id, content),
     change: (id: string, meta: object, query: Record<string, string> = {}) =>
       file(call(`/drive/v3/files/${id}`, { method: 'PATCH', query: { ...query, fields: FIELDS }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(meta) })),
+    /** Who is let in can change things too. With `message` Google writes to them, and those words are in its mail. */
+    share: (id: string, email: string, message?: string) =>
+      call(`/drive/v3/files/${id}/permissions`, { method: 'POST', query: { fields: 'id', sendNotificationEmail: String(message !== undefined), ...(message !== undefined && { emailMessage: message }) }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }) }),
     /** `to` is included. A server that ignores the range sends everything: the caller gets the same bytes. */
     async download(id: string, from?: number, to?: number): Promise<Blob> {
       const part = from !== undefined && to !== undefined

@@ -561,7 +561,7 @@ gestures(canvas, {
     // a second finger may be coming: what is chosen stays chosen while it is being touched
     const at = pressed && painter.hit(root, cam.wx(x), cam.wy(y))
     if (!at || (at.t?.o.id ?? at.s.id) !== pressed) press(null)
-    closeMenu(); cam.stop(); pointer = { x, y, mouse }
+    closeMenu(); closeInvite(); cam.stop(); pointer = { x, y, mouse }
     if (!strokes) return null
     const list = strokes, line: Line = { color: penColor, points: [[cam.wx(x), cam.wy(y)]] }
     list.push(line); redraw()
@@ -969,7 +969,7 @@ function changeLanguage(l: Language): void {
   redraw()
 }
 function closeSettings(): void { (document.activeElement as HTMLElement | null)?.blur(); $('settings').hidden = true }
-$('me').onclick = () => { ready(); closeMenu(); press(null); hush(); openSettings(settings) }
+$('me').onclick = () => { ready(); closeMenu(); closeInvite(); press(null); hush(); openSettings(settings) }
 $('settingsClose').onclick = closeSettings
 /** In shared spaces the others see my name and my colour. */
 async function introduce(): Promise<void> {
@@ -993,7 +993,10 @@ const failed = (e: unknown): void => { say(e instanceof Error ? e.message : Stri
 /** Sharing shows on a space of the map: what is inside follows it. */
 function showFar(): void {
   const top = !!here?.parent && !here.parent.parent
-  $('share').hidden = !far?.sharing || !top; $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn()
+  // in the example it comes with the practice storage: before, there is nobody to invite
+  $('share').hidden = !far?.sharing || !top || (demo && !store.far)
+  if (inviting && inviting.id !== here?.id) closeInvite()
+  $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn()
 }
 async function connected(): Promise<void> {
   if (!demo) try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
@@ -1016,10 +1019,36 @@ $('share').onclick = () => {
   const s = current()
   if (!far?.sharing) return
   if (!far.signedIn()) return void far.signIn().then(connected).then(() => say(words.connectedTapAgain), failed)
-  far.sharing.invite(s.id, s.name || words.unnamed).then(({ link }) => say(words.shareFolder, words.copyLink, () => {
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: s.name || words.unnamed, url: link }).catch(() => {})
-    else navigator.clipboard.writeText(link).then(() => say(words.linkCopied), () => say(link, undefined, undefined, { stay: true }))
-  }, { stay: true }), failed)
+  if (inviting) return closeInvite()
+  closeMenu(); closeLook(); press(null); hush()
+  inviting = { id: s.id, name: s.name || words.unnamed }
+  $('inviteText').textContent = demo ? words.practiceOnly : words.inviteWhat; $('inviteDrive').hidden = demo
+  $('invite').hidden = false; $('inviteEmail').focus()
+}
+let inviting: { readonly id: string; readonly name: string } | null = null
+function closeInvite(): void { if (!inviting) return; inviting = null; $('inviteEmail').blur(); $<HTMLInputElement>('inviteEmail').value = ''; $('invite').hidden = true }
+const sendLink = (name: string, link: string): void => {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: name, url: link }).catch(() => {})
+  else navigator.clipboard.writeText(link).then(() => say(words.linkCopied), () => say(link, undefined, undefined, { stay: true }))
+}
+// Drive's page opens only straight from the tap
+$('inviteDrive').onclick = () => {
+  const { id, name } = inviting!
+  closeInvite(); far!.sharing!.invite(id, name).then(({ link }) => say(words.shareFolder, words.copyLink, () => sendLink(name, link), { stay: true }), failed)
+}
+$('invite').onsubmit = (e) => {
+  e.preventDefault()
+  const to = inviting, email = $<HTMLInputElement>('inviteEmail').value.trim(), send = $<HTMLButtonElement>('inviteSend'), tell = (t: string) => { $('inviteText').textContent = t }
+  if (!to || send.disabled) return
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell(words.addressWrong)
+  send.disabled = true; send.textContent = words.inviteSending
+  far!.sharing!.add(to.id, to.name, email, (link) => words.inviteMail(to.name, link)).then(({ link, mailed }) => {
+    if (inviting === to) closeInvite()
+    if (demo) say(words.practiceOnly)
+    else if (mailed) say(words.invitedByMail(email), words.copyLink, () => sendLink(to.name, link))
+    else say(words.invitedNoMail, words.copyLink, () => sendLink(to.name, link), { stay: true })
+    void store.sync()
+  }, (e: unknown) => { if (inviting === to) tell(e instanceof Error ? e.message : String(e)); else failed(e) }).finally(() => { send.disabled = false; send.textContent = words.inviteSend })
 }
 async function join(id: string): Promise<void> {
   await connected(); refresh()
@@ -1085,6 +1114,7 @@ function showCompany(ids: readonly string[]): void {
 
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (inviting) return closeInvite()
     if (editing) return inline.blur()
     if (!$('settings').hidden) return closeSettings()
     if (pressed) return press(null)

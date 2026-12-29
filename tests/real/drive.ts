@@ -110,8 +110,8 @@ async function together(): Promise<void> {
   await check('I due account sono diversi', async () => { who.push(await A.mine(), await B.mine()); yes(who[0] !== who[1], 'è lo stesso account') })
   await check('Prepara lo spazio, un file e l\'invito', async () => { await A.write(sample(id, 'ciao')); await A.putFile(id, 'foto', new Blob([noise(2e5)], { type: 'image/webp' })); const l = await anna.share.invite(id, 'Prova di spaces'); invite = l.link.split('#invite=')[1]!; folder = (await A.lookup(id))!.folder!.id })
   await check('Condivide la cartella con il secondo account', async () => {
-    const { email } = await B.account(), r = await fetch(`https://www.googleapis.com/drive/v3/files/${folder}/permissions?sendNotificationEmail=false`, { method: 'POST', headers: { Authorization: `Bearer ${anna.s.token()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }) })
-    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+    const { mailed } = await anna.share.add(id, 'Prova di spaces', (await B.account()).email!, (link) => `Prova di spaces, non serve fare niente. ${link}`)
+    yes(mailed, 'condivisa, ma l\'email non è partita'); return 'Google manda un\'email: guarda se arriva'
   })
   await check('Google dà il permesso anche ai due file nella cartella', () => until('permesso', async () => {
     const g = await A.lookup(id); return [g!.doc!, g!.pack!].every((f) => (f.permissions ?? []).some((p) => p.id === who[1]))

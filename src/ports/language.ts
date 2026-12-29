@@ -131,6 +131,22 @@ export interface Words {
   areHere(names: string, many: boolean): string
   usedHere(size: string): string
   usedAlsoOn(size: string, storage: string): string
+  /* inviting */
+  readonly inviteEmail: string
+  readonly inviteSend: string
+  readonly inviteSending: string
+  /** Before writing: what will happen. */
+  readonly inviteWhat: string
+  /** To see who is in, or to take somebody out. */
+  readonly inviteOnDrive: string
+  readonly addressWrong: string
+  readonly addressRefused: string
+  readonly thatIsYou: string
+  invitedByMail(email: string): string
+  readonly invitedNoMail: string
+  /** Inside the mail Google sends. Plain text. */
+  inviteMail(space: string, link: string): string
+  readonly practiceOnly: string
   readonly yourSpaces: string
   /** The personal map, with what is in the dump. */
   readonly yourMap: string

@@ -59,7 +59,8 @@ test('sharing: invite, come in, and see each other\'s changes', async ({ person,
   const signs = () => [...drive.files.values()].flatMap((f) => Object.keys(f.appProperties)).filter((k) => /^h[0-9a-f]{8}/.test(k)), direct = (who) => who.page.evaluate(() => window.__calls)
   expect(signs()).toEqual([])
 
-  const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Condividi'))])
+  await anna.tap(anna.button('Condividi'))
+  const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Vedi o togli persone su Drive'))])
   await expect(anna.button('Copia il link')).toBeVisible()
   await tab.waitForURL('https://drive.google.com/**'); await tab.close() // closed while still opening, the browser hangs now and then
   const files = [...drive.files.values()], folder = files.find((f) => f.mimeType.includes('folder')), inside = files.filter((f) => f.parents.includes(folder.id))
@@ -168,7 +169,8 @@ const named = async (who, name) => { await who.hold(await who.emptySpot()); awai
 /** Anna shares a space of hers. Returns the end of the address Bea receives. */
 async function share(anna, drive, name) {
   await anna.tap(await anna.space(name))
-  const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Condividi'))]); await expect(anna.button('Copia il link')).toBeVisible(); await tab.waitForURL('https://drive.google.com/**'); await tab.close()
+  await anna.tap(anna.button('Condividi'))
+  const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Vedi o togli persone su Drive'))]); await expect(anna.button('Copia il link')).toBeVisible(); await tab.waitForURL('https://drive.google.com/**'); await tab.close()
   const files = [...drive.files.values()], folder = files.find((f) => f.mimeType.includes('folder')), inside = files.filter((f) => f.parents.includes(folder.id))
   drive.share(folder.id, 'bea')
   return `#invite=drive.${inside.find((f) => f.name.endsWith('.json')).id}.${inside.find((f) => f.name.endsWith('.pack')).id}`
@@ -208,4 +210,38 @@ test('invite: files not there yet, wait and try again', async ({ person, drive }
   const bea = await person('bea', await share(anna, drive, 'Orto')); await bea.page.evaluate(() => { window.__empty = true })
   await bea.tap(bea.button('Entra')); await expect(bea.page.locator('#toast')).toContainText('aspetta un minuto')
   await bea.page.evaluate(() => { window.__empty = false }); await expect(bea.button('Entra')).toBeVisible({ timeout: 6000 }); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
+})
+
+const email = (who) => who.page.getByLabel('Email di chi vuoi invitare')
+const ownSpace = async (person) => { const anna = await person('anna'); await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni')); await anna.tap(await anna.space('Orto')); return anna }
+
+test('invite by email: the folder is shared and the other comes in', async ({ person, drive }) => {
+  const anna = await ownSpace(person); anna.count = 0
+  await anna.tap(anna.button('Condividi')); await expect(email(anna)).toBeFocused(); await anna.page.keyboard.type('bea@example.com'); await anna.page.keyboard.press('Enter'); anna.within(1)
+  await expect(anna.page.locator('#toast')).toContainText('Invito mandato a bea@example.com'); await expect(anna.page.locator('#invite')).toBeHidden()
+  const folder = [...drive.files.values()].find((f) => f.mimeType.includes('folder')); expect([...folder.shared]).toEqual([['bea', 'writer']])
+  expect(drive.mails.length).toBe(1); expect(drive.mails[0].to).toBe('bea@example.com'); expect(drive.mails[0].text).toContain('"Orto"')
+  const bea = await person('bea', new URL(/https?:\S+/.exec(drive.mails[0].text)[0]).hash)
+  await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
+  expect([...drive.files.values()].map((f) => new TextDecoder().decode(f.content)).join(), 'the address stays out of what is saved').not.toContain('bea@')
+})
+
+test('invite by email: a wrong address is said at once', async ({ person, drive }) => {
+  const anna = await ownSpace(person), text = anna.page.locator('#inviteText'); await anna.tap(anna.button('Condividi'))
+  await anna.page.keyboard.type('bea@'); await anna.tap(anna.button('Invita')); await expect(text).toHaveText('Questo indirizzo non sembra completo'); expect([...drive.files.values()].some((f) => f.mimeType.includes('folder'))).toBe(false)
+  await email(anna).fill('nobody@example.com'); await anna.tap(anna.button('Invita')); await expect(text).toContainText('Google non accetta questo indirizzo'); await expect(email(anna)).toHaveValue('nobody@example.com')
+  await email(anna).fill('Anna@example.com'); await anna.tap(anna.button('Invita')); await expect(text).toContainText('Questo è il tuo account')
+  await anna.page.keyboard.press('Escape'); await expect(anna.page.locator('#invite')).toBeHidden(); expect((await anna.state()).here).toBe('Orto'); expect(drive.mails).toEqual([])
+})
+
+test('invite by email: shared, but the mail did not leave', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await anna.tap(anna.button('Condividi')); await anna.page.keyboard.type('nomail@example.com'); await anna.tap(anna.button('Invita'))
+  await expect(anna.page.locator('#toast')).toContainText('l\'email non è partita'); await expect(anna.button('Copia il link')).toBeVisible()
+  expect([...[...drive.files.values()].find((f) => f.mimeType.includes('folder')).shared.keys()]).toEqual(['nomail'])
+})
+
+test('invite by email: only who made the space invites', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await anna.tap(anna.page.getByRole('button', { name: /^Esci da/ }))
+  const bea = await person('bea', await share(anna, drive, 'Orto')); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
+  await bea.tap(bea.button('Condividi')); await bea.page.keyboard.type('carla@example.com'); await bea.tap(bea.button('Invita')); await expect(bea.page.locator('#inviteText')).toContainText(/chi ha creato/i); expect(drive.mails).toEqual([])
 })

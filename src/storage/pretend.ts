@@ -1,9 +1,11 @@
-import type { StorageProvider } from '../ports/storage.ts'
+import type { Person, StorageProvider } from '../ports/storage.ts'
+import { words } from '../core/words.ts'
 import { memory } from './memory.ts'
 
 /** A far storage that is not there, for the example map: it is slow like a real one, talks to nobody and forgets everything. */
-export function pretend(): StorageProvider {
-  const m = memory()
+/** `near` tells who is already in the example's spaces. */
+export function pretend(near: StorageProvider): StorageProvider {
+  const m = memory(), added = new Map<string, Person[]>()
   let inside = false
   return {
     ...m,
@@ -11,6 +13,15 @@ export function pretend(): StorageProvider {
     signIn: async () => { inside = true },
     signedIn: () => inside,
     write: async (doc) => { await new Promise((ok) => setTimeout(ok, 250)); return m.write(doc) },
+    async list() {
+      const people = new Map((await near.list()).map((e) => [e.id, e.people ?? []]))
+      return (await m.list()).map((e) => ({ ...e, people: [...people.get(e.id) ?? [], ...added.get(e.id) ?? []] }))
+    },
+    sharing: {
+      invite: () => Promise.reject(new Error(words.practiceOnly)),
+      accept: () => Promise.reject(new Error(words.cannotOpenInvite)),
+      async add(id, _name, email) { added.set(id, [...(added.get(id) ?? []).filter((p) => p.id !== email), { id: email, name: email.split('@')[0]! }]); return { link: '', mailed: false } },
+    },
     account: async () => ({ email: 'nome@example.com' }),
     used: async () => [...(await m.sizes!()).values()].reduce((sum, n) => sum + n, 0),
   }

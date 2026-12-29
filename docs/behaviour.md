@@ -68,9 +68,11 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 | **Titolo** dello spazio in cui sei | Cambia il nome | Una cosa tenuta ferma sopra esce dallo spazio |
 | **Freccia** accanto al titolo | Esce | |
 | **Matita** | Colori dello spazio in cui sei | |
+| **Condividi** | Un campo per l'email: Invio manda l'invito | |
 | **Profilo** | Impostazioni | |
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
+- L'invito si chiude toccando la mappa, con Esc o toccando di nuovo Condividi, come gli altri pannelli [invite by email: a wrong address is said at once]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
 
 **Chi c'è adesso.** In uno spazio condiviso, sotto il titolo si legge il nome di chi altro è lì. È solo da leggere: non risponde ai gesti.
