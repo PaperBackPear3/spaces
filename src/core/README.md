@@ -1,0 +1,12 @@
+# core
+
+The part with no screen and no network.
+
+- `document.ts`: objects made of fields; for each field the last write wins. Merging is the same in any order and any number of times.
+- `store.ts`: documents in memory, saved on the device at once, aligned with a far storage when there is one.
+- `registry.ts`: a list of providers loaded on demand.
+- `backup.ts`: everything in one file, and back.
+
+**Why this way.** Two people write at the same time, offline, on a storage (Drive) that cannot refuse an outdated write. Since a merge can be repeated without harm, a lost write simply comes back at the next round, and any dumb storage is enough. Libraries for shared editing (CRDT, such as Yjs or Automerge) also solve two people typing in the same sentence; here a note belongs to whoever wrote it last, and 20 lines do the job.
+
+**Things to know.** Deleting is a field too (`_deleted`), so it can be undone and it travels like any change. Old deletions are never purged yet: documents only grow. What two people can both add (moves, calendar marks) gets one field each, so nobody overwrites anybody.

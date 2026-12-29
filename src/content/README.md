@@ -1,0 +1,10 @@
+# content
+
+What can be put in a space. Each type implements `ports/content.ts`: how tall it is, how it is drawn, what a tap does.
+
+- `basic.ts`: note, link, photo, file, drawing. Built in, so the first frame is complete.
+- `calendar.ts`: everybody marks their own days. Loaded when needed.
+- `game-card.ts`: the card around any game.
+- `paper.ts`: card shape and text wrapping, shared by all.
+
+**Why this way.** The map does not know what it is drawing, so a new type touches nothing else. A type this version does not know is shown as such and never thrown away: somebody with a newer app may have put it there. Text is wrapped once and remembered, because measuring text is the slowest thing a canvas does.

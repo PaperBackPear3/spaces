@@ -1,0 +1,14 @@
+# storage/drive
+
+Google Drive as a shared storage, with no server of ours: only the page and Google. Setup is in [docs/google-drive.md](../../../docs/google-drive.md).
+
+- `index.ts` entry · `session.ts` sign-in, token only in memory · `http.ts` requests and retries · `documents.ts` which file is which document · `pack.ts` many pictures in one file · `sharing.ts` invites · `browser.ts` everything that touches the browser or Google's scripts, replaceable in tests · `errors.ts` errors in words.
+
+**Why this way.**
+
+- **Only the `drive.file` permission.** The app sees only its own files. Asking for the whole Drive would scare people and would need a yearly security review.
+- **Two files per space, no more.** With that permission every person must pick every file once, and picking a folder does not include what is inside. One file per picture would mean a pick per picture.
+- **Drive's own page for sharing.** People already know it, and the app never handles addresses.
+- **No conditional writes.** Drive has none, so two people can overwrite each other: `core/store.ts` merges and puts back what is missing.
+
+**Not proven yet.** It passes its tests against a fake Drive written from the documentation. Real accounts, and above all the full-page picker used on iPhone, still have to be tried. When a person loses access to a space, the app keeps their copy and saves it as a private one.

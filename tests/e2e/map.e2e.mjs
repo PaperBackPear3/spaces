@@ -47,3 +47,13 @@ test('map: buttons are big, on screen and never overlap', async ({ hands, page }
     b.forEach((p, i) => b.slice(i + 1).forEach((q) => expect(p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height, 'overlapping buttons').toBe(false)))
   }
 })
+
+test('map: the profile is always in sight, at any depth', async ({ hands, page }) => {
+  const me = hands.button('Profilo e impostazioni'), where = await me.boundingBox()
+  for (const path of ['Vacanza', 'Vacanza / Itinerario']) {
+    await hands.tap(await hands.space(path)); expect((await hands.state()).here).toBe(path)
+    expect(await me.boundingBox(), 'always in the same place').toEqual(where)
+  }
+  hands.count = 0; await hands.tap(me); hands.within(1); await expect(page.getByLabel('Il tuo nome')).toBeVisible()
+  await hands.tap(hands.button('Chiudi le impostazioni')); expect((await hands.state()).here, 'closing it leaves me where I was').toBe('Vacanza / Itinerario')
+})

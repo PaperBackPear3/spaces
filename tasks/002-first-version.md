@@ -15,6 +15,7 @@ Dal prototipo all'app: quello che si crea resta, si può condividere, e ogni par
 - [ ] In uno spazio condiviso si gioca solo il proprio turno → `games: with others I play only my turn`
 - [ ] C'è un calendario in cui segnare i giorni → `calendar: two taps to add it, one to mark a day`
 - [ ] Nome e colore di chi usa l'app → `profile: name and color stay after a reload`
+- [ ] Il profilo si vede sempre, a qualunque profondità → `map: the profile is always in sight, at any depth`
 - [ ] I dati si portano via e si riprendono → `backup: a copy brings everything back on another device`
 - [ ] Un invito fa entrare un'altra persona e i cambiamenti arrivano → `sharing: invite, come in, and see each other's changes`
 - [ ] La condivisione funziona con Google Drive vero → by hand: due account Google, un iPhone e un Android, seguendo `docs/google-drive.md`

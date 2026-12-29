@@ -1,0 +1,10 @@
+# tests/unit
+
+Node's own test runner, straight on the TypeScript files: nothing to install or configure.
+
+- `storage-contract.ts`: what every storage must do. Run on each provider by `storage.test.ts`.
+- `fake-drive.ts`: a Google Drive in memory, with people, permissions given file by file, limits and errors. Written from Google's documentation: it proves our logic, not their service.
+- `games.test.ts`: rules every game must respect, then those of each one.
+- `calendar.test.ts`
+
+**Why a fake at the level of requests.** Everything above it is the real code, so the same fake also serves the browser test with two people.

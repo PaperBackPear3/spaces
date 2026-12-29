@@ -1,0 +1,9 @@
+# For whoever writes code here, person or not
+
+- Read the README of the folder you touch: it says why it is made that way. If your change makes it false, change it too.
+- Code, comments, names, files and commits in English. Text shown in the app, `docs/` and `tasks/` in Italian.
+- Replaceable parts go behind `src/ports` and are named only in `src/composition.ts`.
+- The minimum number of taps, no popups, keyboard only for writing, light look only.
+- No new dependency at runtime without a reason written in a README. Nothing is sent to other sites, except Google when a person connects Drive.
+- Work is delivered as `tests/README.md` says: criteria first, `npm run deliver`, never loosen a test.
+- Public repository: no secrets, no real people's data.

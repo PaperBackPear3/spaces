@@ -1,0 +1,7 @@
+# scripts
+
+- `serve.mjs`: builds and serves the app as people get it, from the disk or from any commit. Used by the browser tests.
+- `deliver.mjs`: tries a task, compares it with the version before, writes a report with pictures.
+- `measure.mjs`: time per frame on a small and on a large map, with a slowed-down processor.
+
+**Why this way.** Tests run on the built app and not on the development server, because that is what people get: the offline part exists only there. Plain Node scripts, so there is no tool to learn.

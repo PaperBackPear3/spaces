@@ -11,7 +11,8 @@
     "build": "tsc && vite build",
     "test": "node --test 'tests/unit/*.test.ts'",
     "e2e": "playwright test",
-    "deliver": "node scripts/deliver.mjs"
+    "deliver": "node scripts/deliver.mjs",
+    "measure": "node scripts/measure.mjs"
   },
   "devDependencies": {
     "@fontsource/figtree": "6.0.0",

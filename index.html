@@ -15,16 +15,18 @@
 <canvas id="map" aria-label="Mappa dei tuoi spazi"></canvas>
 <nav id="nav" aria-label="Vai a uno spazio"></nav>
 
-<div id="chip" class="float" hidden>
+<header id="bar">
+<div id="chip" hidden>
   <button id="exit" aria-label="Esci"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <input id="name" aria-label="Nome dello spazio" placeholder="da nominare" maxlength="40" autocomplete="off" enterkeyhint="done">
 </div>
-<button class="ico" id="me" aria-label="Profilo e impostazioni" title="Profilo e impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span></span></button>
 <div id="corner">
   <button class="ico" id="share" aria-label="Condividi" title="Condividi" hidden><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.500"/><path d="M3 19c.5-3.500 3-5 6-5s5.500 1.500 6 5M18 8v6M15 11h6"/></svg></button>
   <button class="ico" id="cloud" aria-label="Riprendi la sincronizzazione" title="Riprendi la sincronizzazione" hidden><svg viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.5-8 5.500 5.500 0 0 1 10.700 1A3.500 3.500 0 0 1 17 18.500M12 20v-7M9.500 15.500L12 13l2.500 2.500"/></svg></button>
   <button class="ico" id="crayon" aria-label="Colore" title="Colore" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 20l1.500-5.500L15 5l4 4-9.500 9.500zM13 7l4 4M5.500 14.500l4 4"/></svg></button>
+  <button class="ico" id="me" aria-label="Profilo e impostazioni" title="Profilo e impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span></span></button>
 </div>
+</header>
 
 <div class="dock" id="dock">
   <button class="ico" id="paste" aria-label="Incolla dagli appunti" title="Incolla"><svg viewBox="0 0 24 24"><path d="M9 4H6.500A1.500 1.500 0 0 0 5 5.500v14A1.500 1.500 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-14A1.500 1.500 0 0 0 17.500 4H15"/><rect x="9" y="2.500" width="6" height="4" rx="1.200"/><path d="M12 10v7M9 14l3 3 3-3"/></svg></button>

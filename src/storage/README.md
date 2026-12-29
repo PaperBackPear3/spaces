@@ -1,0 +1,12 @@
+# storage
+
+Where data lives. Each provider implements `ports/storage.ts`.
+
+- `local.ts`: IndexedDB, on the device. Always in use.
+- `memory.ts`: forgets everything. For tests.
+- `demo.ts`: an invented map on top of `memory`, opened with `?demo`.
+- `drive/`: Google Drive, optional.
+
+**Why this way.** The app always works on the near storage and never waits for the far one, so it opens instantly and works offline whatever the provider is.
+
+**Adding one** (our own server, OneDrive…): implement the interface, make it pass `tests/unit/storage-contract.ts`, add one line in `composition.ts`. The contract tests are what "drop-in" means here: if they pass, the app does not notice the difference.

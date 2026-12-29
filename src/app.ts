@@ -107,7 +107,7 @@ function showHere(same: boolean): void {
   const s = here!, name = $<HTMLInputElement>('name')
   if (!same && document.activeElement === name) name.blur()
   showFar()
-  $('chip').hidden = !s.parent; $('me').hidden = !!s.parent
+  $('chip').hidden = !s.parent
   $('exit').setAttribute('aria-label', 'Esci da ' + (s.name || UNNAMED))
   if (document.activeElement !== name) { name.value = s.name; name.size = Math.max(s.name.length || 11, 4) }
   if (!$('look').hidden) { if (!same) onlyMe = !!s.mine; paintLook() }
@@ -548,7 +548,6 @@ const failed = (e: unknown): void => { say(e instanceof Error ? e.message : Stri
 function showFar(): void {
   const top = !!here?.parent && !here.parent.parent
   $('share').hidden = !far || !top; $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn()
-  $('chip').classList.toggle('narrow', !$('share').hidden)
 }
 async function connected(): Promise<void> {
   try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
