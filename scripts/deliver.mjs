@@ -39,6 +39,7 @@ async function round(name, ref) {
   for (const d of ['.build', '.source']) rmSync(`.deliveries/${d}-${port}`, { recursive: true, force: true })
   if (!existsSync(results)) quit(`the tests (${name}) did not start`)
   const cases = new Map(), dig = (s) => { s.suites?.forEach(dig); s.specs?.forEach((c) => c.tests.forEach((t) => {
+    if (t.expectedStatus === 'skipped') return // not made for this screen, as the mouse on a phone: it says nothing, good or bad
     const r = t.results.at(-1)
     cases.set(`${c.title}|${t.projectName}`, { test: c.title, screen: t.projectName, ok: r?.status === 'passed', error: (r?.error?.message ?? '').replace(/\u001b\[\d+m/g, '').split('\n')[0], shot: r?.attachments.find((a) => a.contentType === 'image/png')?.path })
   })) }
