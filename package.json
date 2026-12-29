@@ -1,0 +1,21 @@
+{
+  "name": "spaces",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "apri": "node scripts/servi.mjs",
+    "prova": "playwright test",
+    "consegna": "node scripts/consegna.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/figtree": "6.0.0",
+    "@fontsource/playpen-sans": "6.0.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Spaces, prototipo</title>
+<meta name="claude:search" content="Interactive prototype of a full-screen, zoomable map of personal and shared spaces, in light pastel crayon on white paper, shown inside device frames: phone, flip, foldable closed and open, tablet and computer. Pick a device or see all together, then pan, zoom and add things in the map. On a touch device the map opens directly at full screen. Pale lilac stage, white paper maps.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans:wght@600&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--ink:#443f5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#ece4fb;color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:14px 20px 8px}
+h1{font:600 25px/1.1 "Playpen Sans",system-ui,sans-serif;margin:0}
+[hidden]{display:none!important}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+button{font:600 15px/1 Figtree,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:99px;min-height:44px;padding:0 15px;cursor:pointer}
+button:hover{background:#fff7}button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+main{position:relative;overflow:hidden}
+figure{position:absolute;margin:0}
+.dev{position:absolute;left:0;top:0;transform-origin:0 0;background:#c9bbea;box-shadow:0 0 0 1.5px #443f5c1f,0 22px 44px #6a55a02e}
+.dev iframe{display:block;border:0;background:#fffefc}
+.dev.fold::after{content:"";position:absolute;pointer-events:none;background:linear-gradient(90deg,#0000,#443f5c1c,#fff3,#0000)}
+.dev.v::after{top:0;bottom:0;left:50%;width:26px;margin-left:-13px}
+.dev.o::after{left:0;right:0;top:50%;height:26px;margin-top:-13px;background:linear-gradient(#0000,#443f5c1c,#fff3,#0000)}
+figcaption{position:absolute;left:0;right:0;text-align:center;font-weight:600;font-size:14px;white-space:nowrap}
+footer{padding:6px 20px 14px;font-size:14px}
+body.touch{display:block;background:#fffefc}
+body.touch>*{display:none}
+body.touch>iframe{display:block;position:fixed;inset:0;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<header><h1>Spaces, prototipo</h1><nav id="tabs" aria-label="Dispositivo"></nav></header>
+<main id="stage"></main>
+<footer>Rotella o pizzico per entrare, tieni premuto sul foglio per creare uno spazio, il pastello in alto a destra cambia colore. Contenuti d'esempio, misure degli schermi indicative, niente viene salvato.</footer>
+<script>
+{
+const D=[
+ {id:'phone',n:'Telefono',w:390,h:844,r:46},
+ {id:'flip',n:'Flip',w:412,h:990,r:40,f:'o'},
+ {id:'fold-c',n:'Fold chiuso',w:400,h:900,r:36},
+ {id:'fold',n:'Fold aperto',w:780,h:860,r:36,f:'v'},
+ {id:'tab',n:'Tablet',w:820,h:1180,r:38},
+ {id:'pc',n:'Computer',w:1440,h:900,r:18}];
+const stage=document.getElementById('stage'),tabs=document.getElementById('tabs'),PAD=14;
+if(matchMedia('(pointer:coarse)').matches||innerWidth<560){document.body.classList.add('touch');const f=document.createElement('iframe');f.src='mappa.html';f.title='Mappa';document.body.append(f)}
+else{
+let sel=innerWidth>900?'all':'phone',rot=false,figs=[];
+const make=(d,src)=>{const g=document.createElement('figure'),b=document.createElement('div'),f=document.createElement('iframe'),c=document.createElement('figcaption');f.src=src;f.title='Mappa su '+d.n;b.append(f);g.append(b,c);stage.append(g);return{g,b,f,c}};
+function dress(o,d,s,x,y,turn){const w=turn?d.h:d.w,h=turn?d.w:d.h;o.b.className='dev'+(d.f?' fold '+(turn?(d.f==='v'?'o':'v'):d.f):'');Object.assign(o.b.style,{padding:PAD+'px',borderRadius:d.r+PAD+'px',transform:`scale(${s})`});Object.assign(o.f.style,{width:w+'px',height:h+'px',borderRadius:d.r+'px'});const W=(w+2*PAD)*s,H=(h+2*PAD)*s;Object.assign(o.g.style,{left:x+'px',top:y+'px',width:W+'px',height:H+'px'});o.c.textContent=d.n;o.c.style.top=H+7+'px'}
+/* tutti insieme: stessa scala, la più grande che ci sta */
+function pack(rows,W,H){let s=.95,hs;const sum=(r,k)=>r.reduce((a,d)=>a+(d[k]+2*PAD)*s,0);do{s-=.005;hs=rows.map(r=>Math.max(...r.map(d=>(d.h+2*PAD)*s))+34)}while(s>.06&&(hs.reduce((a,b)=>a+b,0)>H||rows.some(r=>sum(r,'w')+34*(r.length-1)>W)));return{s,rows,hs,H:hs.reduce((a,b)=>a+b,0)}}
+function layout(){const W=stage.clientWidth-48,H=stage.clientHeight-14;
+ if(sel==='all'){const sets=[[[D[5],D[4],D[3],D[0],D[1],D[2]]],[[D[5],D[4]],[D[3],D[0],D[1],D[2]]]],p=sets.map(r=>pack(r,W,H)).sort((a,b)=>b.s-a.s)[0],s=p.s;let y=8+(H-p.H)/2;p.rows.forEach((r,i)=>{const tw=r.reduce((a,d)=>a+(d.w+2*PAD)*s,0)+34*(r.length-1);let x=24+(W-tw)/2;r.forEach(d=>{const o=figs[D.indexOf(d)],h=(d.h+2*PAD)*s;dress(o,d,s,x,y+p.hs[i]-34-h,false);x+=(d.w+2*PAD)*s+34});y+=p.hs[i]})}
+ else{const d=D.find(d=>d.id===sel),w=(rot?d.h:d.w)+2*PAD,h=(rot?d.w:d.h)+2*PAD,s=Math.min(1,W/w,(H-34)/h);dress(figs[0],d,s,24+(W-w*s)/2,8+(H-34-h*s)/2,rot)}}
+function show(id){const was=sel;sel=id;if(!figs.length||(was==='all')!==(id==='all')){stage.replaceChildren();figs=id==='all'?D.map((d,i)=>make(d,'mappa.html#s-'+['zitto','0','3','2','zitto','zitto'][i])):[make(D[0],'mappa.html')]}
+ for(const b of tabs.children)if(b.dataset.id)b.setAttribute('aria-pressed',b.dataset.id===id);turn.disabled=id==='all'||id==='pc';if(turn.disabled)rot=false;layout()}
+const btn=(id,n)=>{const b=document.createElement('button');b.textContent=n;b.dataset.id=id;b.onclick=()=>show(id);tabs.append(b)};
+btn('all','Tutti gli schermi');D.forEach(d=>btn(d.id,d.n));
+const turn=document.createElement('button');turn.textContent='Ruota';turn.onclick=()=>{rot=!rot;layout()};tabs.append(turn);
+show(sel);addEventListener('resize',layout);
+}
+}
+</script>
+</body>
+</html>
