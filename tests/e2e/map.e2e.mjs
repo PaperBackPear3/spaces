@@ -1,0 +1,49 @@
+import { test, expect } from './hands.mjs'
+
+// #nav holds the links for people who use a keyboard: they show only when focused
+const BUTTONS = 'button:visible:not(#nav button)'
+
+test('map: opening it shows only the spaces', async ({ hands, page }) => {
+  const s = await hands.state()
+  expect(s.here).toBe('')
+  expect(s.spaces.filter((k) => !k.path.includes(' / ')).every((k) => k.open < 0.5), 'no space is already open').toBe(true)
+  await hands.keyboardNeverOpened()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await page.locator(BUTTONS).count(), 'visible buttons').toBeLessThanOrEqual(5)
+})
+
+test('map: in and out with one tap', async ({ hands, page }) => {
+  await hands.tap(await hands.space('Vacanza'))
+  expect((await hands.state()).here).toBe('Vacanza'); hands.within(1)
+  await hands.tap(await hands.space('Vacanza / Itinerario'))
+  expect((await hands.state()).here).toBe('Vacanza / Itinerario'); hands.within(2)
+  await hands.tap(page.getByRole('button', { name: /^Esci da/ })); expect((await hands.state()).here).toBe('Vacanza')
+  await hands.tap(page.getByRole('button', { name: /^Esci da/ })); expect((await hands.state()).here).toBe('')
+})
+
+test('map: in and out with a pinch', async ({ hands }) => {
+  const v = await hands.space('Vacanza')
+  await hands.pinch(v, 5); expect((await hands.state()).here).toBe('Vacanza'); hands.within(1)
+  await hands.pinch(v, 1 / 5); expect((await hands.state()).here).toBe('')
+})
+
+test('map: opening or closing a foldable keeps the place', async ({ hands, page }) => {
+  await hands.enter('Vacanza')
+  for (const [width, height] of [[400, 900], [780, 860], [860, 780], [594, 368], [400, 900]]) {
+    await page.setViewportSize({ width, height }); await hands.settle()
+    expect((await hands.state()).here).toBe('Vacanza')
+  }
+})
+
+test('map: buttons are big, on screen and never overlap', async ({ hands, page }) => {
+  for (const where of ['', 'Vacanza', '+']) {
+    if (where === '+') await hands.tap(hands.button('Aggiungi')); else if (where) await hands.enter(where)
+    const { width, height } = page.viewportSize(), b = []
+    for (const k of await page.locator(BUTTONS).all()) b.push(await k.boundingBox())
+    for (const k of b) {
+      expect(Math.min(k.width, k.height)).toBeGreaterThanOrEqual(44)
+      expect(k.x >= 0 && k.y >= 0 && k.x + k.width <= width && k.y + k.height <= height).toBe(true)
+    }
+    b.forEach((p, i) => b.slice(i + 1).forEach((q) => expect(p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height, 'overlapping buttons').toBe(false)))
+  }
+})

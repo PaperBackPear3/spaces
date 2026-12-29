@@ -1,14 +1,17 @@
 {
   "name": "spaces",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "apri": "node scripts/servi.mjs",
-    "prova": "playwright test",
-    "consegna": "node scripts/consegna.mjs"
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "node --test 'tests/unit/*.test.ts'",
+    "e2e": "playwright test",
+    "deliver": "node scripts/deliver.mjs"
   },
   "devDependencies": {
     "@fontsource/figtree": "6.0.0",

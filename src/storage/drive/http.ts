@@ -1,0 +1,146 @@
+import type { Browser } from './browser.ts'
+import { DriveError, fromResponse, isBusy, offline } from './errors.ts'
+import type { Session } from './session.ts'
+
+const HOST = 'https://www.googleapis.com'
+/** Above this size Drive only takes resumable uploads. */
+const SMALL = 5 * 1024 * 1024
+const TRIES = 5
+const LONGEST_WAIT = 60_000
+
+export interface DriveFile {
+  readonly id: string
+  readonly mimeType: string
+  readonly createdTime: string
+  readonly modifiedTime?: string
+  readonly headRevisionId?: string
+  readonly ownedByMe?: boolean
+  readonly trashed?: boolean
+  readonly parents?: readonly string[]
+  readonly webViewLink?: string
+  readonly appProperties?: Readonly<Record<string, string>>
+  readonly permissions?: readonly { readonly id: string; readonly displayName?: string; readonly type: string; readonly deleted?: boolean }[]
+}
+const FIELDS = 'id,mimeType,createdTime,modifiedTime,headRevisionId,ownedByMe,trashed,parents,webViewLink,appProperties,permissions(id,displayName,type,deleted)'
+
+interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean }
+
+export type Http = ReturnType<typeof http>
+
+/** The few Drive calls this provider needs. Every refusal comes out as a `DriveError`. */
+export function http(browser: Browser, session: Session) {
+  async function once(path: string, o: Ask = {}): Promise<Response> {
+    const token = session.token()
+    const url = path.startsWith(`${HOST}/`) ? path : `${HOST}${path}?${new URLSearchParams(o.query)}`
+    if (!url.startsWith(`${HOST}/`)) throw new DriveError('Google Drive non ha accettato la richiesta: riprova')
+    let r: Response
+    try {
+      r = await browser.fetch(url, {
+        method: o.method ?? 'GET',
+        headers: { ...o.headers, Authorization: `Bearer ${token}` },
+        ...(o.body !== undefined && { body: o.body }),
+        // without a limit one lost answer would stop every later save
+        signal: AbortSignal.timeout(o.slow ? 300_000 : 30_000),
+      })
+    } catch (e) { throw offline(e) }
+    if (r.ok) return r
+    if (r.status === 401) session.expire(token)
+    const error = await fromResponse(r)
+    throw isBusy(error) ? new Busy(error, retryAfter(r, browser.now())) : error
+  }
+
+  async function patiently<T>(attempt: () => Promise<T>): Promise<T> {
+    for (let n = 1; ; n++) {
+      try { return await attempt() } catch (e) {
+        if (!(e instanceof Busy)) throw e
+        const wait = Math.max(e.after, 500 * 2 ** n * (0.5 + browser.random() / 2))
+        if (n === TRIES || wait > LONGEST_WAIT) throw e.error
+        await browser.wait(wait)
+      }
+    }
+  }
+
+  const call = (path: string, o?: Ask) => patiently(() => once(path, o))
+  const file = async (r: Promise<Response>) => await (await r).json() as DriveFile
+
+  /** With a chosen `id` Drive refuses a second copy, so a create can be tried again without making duplicates. */
+  async function upload(method: 'POST' | 'PATCH', id: string, content: Blob, meta?: object): Promise<DriveFile> {
+    const path = `/upload/drive/v3/files${method === 'PATCH' ? `/${id}` : ''}`
+    if (content.size > SMALL) {
+      return file(patiently(async () => {
+        // starting over is simpler than resuming, and the result is the same
+        const start = await once(path, {
+          method, query: { uploadType: 'resumable', fields: FIELDS },
+          headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': content.type, 'X-Upload-Content-Length': String(content.size) },
+          body: JSON.stringify(meta ?? {}),
+        })
+        const to = start.headers.get('Location')
+        if (!to) throw new DriveError('Google Drive non ha accettato la richiesta: riprova', { cause: new Error('no upload address') })
+        return once(to, { method: 'PUT', body: content, slow: true })
+      }))
+    }
+    if (!meta) return file(call(path, { method, query: { uploadType: 'media', fields: FIELDS }, headers: { 'Content-Type': content.type }, body: content, slow: true }))
+    const edge = `spaces-${crypto.randomUUID()}`
+    const body = new Blob([
+      `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${edge}\r\nContent-Type: ${content.type}\r\n\r\n`,
+      content, `\r\n--${edge}--`,
+    ])
+    return file(call(path, { method, query: { uploadType: 'multipart', fields: FIELDS }, headers: { 'Content-Type': `multipart/related; boundary=${edge}` }, body, slow: true }))
+  }
+
+  const get = (id: string) => file(call(`/drive/v3/files/${id}`, { query: { fields: FIELDS } }))
+
+  return {
+    get,
+    async list(): Promise<DriveFile[]> {
+      const all: DriveFile[] = []
+      let page: string | undefined
+      do {
+        const r = await call('/drive/v3/files', { query: { q: 'trashed=false', spaces: 'drive', pageSize: '1000', fields: `nextPageToken,files(${FIELDS})`, ...(page && { pageToken: page }) } })
+        const b = await r.json() as { files?: DriveFile[]; nextPageToken?: string }
+        all.push(...(b.files ?? []))
+        page = b.nextPageToken
+      } while (page)
+      return all
+    },
+    async create(meta: object, content?: Blob): Promise<DriveFile> {
+      const ids = await (await call('/drive/v3/files/generateIds', { query: { count: '1', space: 'drive', type: 'files' } })).json() as { ids: string[] }
+      const id = ids.ids[0]!
+      try {
+        if (content) return await upload('POST', id, content, { ...meta, id })
+        return await file(call('/drive/v3/files', { method: 'POST', query: { fields: FIELDS }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ ...meta, id }) }))
+      } catch (e) {
+        // the first try had worked and only its answer was lost
+        if (e instanceof DriveError && e.status === 409) return get(id)
+        throw e
+      }
+    },
+    replace: (id: string, content: Blob) => upload('PATCH', id, content),
+    change: (id: string, meta: object, query: Record<string, string> = {}) =>
+      file(call(`/drive/v3/files/${id}`, { method: 'PATCH', query: { ...query, fields: FIELDS }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(meta) })),
+    /** `to` is included. A server that ignores the range sends everything: the caller gets the same bytes. */
+    async download(id: string, from?: number, to?: number): Promise<Blob> {
+      const part = from !== undefined && to !== undefined
+      const r = await call(`/drive/v3/files/${id}`, { query: { alt: 'media' }, slow: true, ...(part && { headers: { Range: `bytes=${from}-${to}` } }) })
+      let b: Blob
+      try { b = await r.blob() } catch (e) { throw offline(e) }
+      return part && r.status === 200 ? b.slice(from, to + 1) : b
+    },
+    /** The id under which this person appears in `permissions`. */
+    me: async () => (await (await call('/drive/v3/about', { query: { fields: 'user(permissionId)' } })).json() as { user: { permissionId: string } }).user.permissionId,
+  }
+}
+
+class Busy extends Error {
+  readonly error: DriveError
+  readonly after: number
+  constructor(error: DriveError, after: number) { super(error.message); this.error = error; this.after = after }
+}
+
+/** Seconds or a date, as HTTP allows. */
+function retryAfter(r: Response, now: number): number {
+  const h = r.headers.get('Retry-After')
+  if (!h) return 0
+  const ms = /^\d+$/.test(h) ? Number(h) * 1000 : Date.parse(h) - now
+  return ms > 0 ? ms : 0
+}

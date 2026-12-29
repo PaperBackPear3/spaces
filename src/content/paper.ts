@@ -1,0 +1,46 @@
+import type { Env } from '../ports/content.ts'
+
+type C = CanvasRenderingContext2D
+export const font = (env: Env, px: number, weight = 600): string => `${weight} ${px}px ${env.theme.textFont},system-ui,sans-serif`
+
+export function card(c: C, w: number, h: number, fill: string, radius = 0.05): void {
+  c.fillStyle = '#443f5c1c'; c.beginPath(); c.roundRect(w * 0.012, w * 0.03, w, h, w * radius); c.fill()
+  c.fillStyle = fill; c.beginPath(); c.roundRect(0, 0, w, h, w * radius); c.fill()
+}
+
+const wrapped = new Map<string, string[]>()
+/** Wraps once: measuring text on every frame is what costs the most. Sizes are relative to the card width. */
+export function wrap(c: C, env: Env, text: string, size: number, width: number, max: number): string[] {
+  const key = `${size}|${width}|${max}|${text}`
+  let out = wrapped.get(key)
+  if (out) return out
+  if (wrapped.size > 2000) wrapped.clear()
+  c.font = font(env, size * 1000)
+  const limit = width * 1000, measure = (s: string) => c.measureText(s).width
+  out = []
+  for (const paragraph of text.split('\n')) {
+    let line = ''
+    for (let word of paragraph.split(' ')) {
+      while (measure(word) > limit && word.length > 1) {
+        let i = word.length
+        while (i > 1 && measure(word.slice(0, i)) > limit) i--
+        if (line) { out.push(line); line = '' }
+        out.push(word.slice(0, i)); word = word.slice(i)
+      }
+      const t = line ? `${line} ${word}` : word
+      if (line && measure(t) > limit) { out.push(line); line = word } else line = t
+    }
+    out.push(line)
+  }
+  if (out.length > max) { out = out.slice(0, max); out[max - 1] += '…' }
+  wrapped.set(key, out)
+  return out
+}
+/** To call when the real fonts arrive. */
+export const forgetWraps = (): void => wrapped.clear()
+
+export function lines(c: C, env: Env, text: readonly string[], w: number, x: number, y: number, size: number, step: number, color = env.theme.palette.ink, weight = 600): void {
+  if (w * size < 3.5) return
+  c.fillStyle = color; c.font = font(env, w * size, weight); c.textAlign = 'left'; c.textBaseline = 'alphabetic'
+  for (let i = 0; i < text.length; i++) c.fillText(text[i]!, w * x, w * (y + i * step))
+}

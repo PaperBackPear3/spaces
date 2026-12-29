@@ -1,0 +1,75 @@
+/** Whatever takes over the finger: a thing being carried, the pen, a space being moved. */
+export interface Grip { move(x: number, y: number): void; drop(x: number, y: number): void; cancel(): void }
+export interface Handlers {
+  touch(x: number, y: number, mouse: boolean): Grip | null
+  hold(x: number, y: number): Grip | null
+  /** A mouse picks things up without waiting. */
+  mouseDrag(x: number, y: number): Grip | null
+  hover(x: number, y: number): void
+  tap(x: number, y: number): void
+  pan(dx: number, dy: number): void
+  glide(vx: number, vy: number): void
+  zoom(f: number, x: number, y: number): void
+}
+
+const HOLD = 430, SLOP = 6
+
+/** Turns pointers into gestures: tap, hold, drag, pan, pinch, wheel. It knows nothing about the map. */
+export function gestures(el: HTMLElement, on: Handlers): void {
+  const pointers = new Map<number, { x: number; y: number }>()
+  let moved = 0, multi = false, grip: Grip | null = null, early = false, timer = 0, start = { x: 0, y: 0 }
+  let pinch: { x: number; y: number; d: number } | null = null, speed: { x: number; y: number; t: number } | null = null
+
+  el.addEventListener('pointerdown', (e) => {
+    try { el.setPointerCapture(e.pointerId) } catch { /* the pointer is already gone */ }
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    clearTimeout(timer)
+    if (pointers.size === 1) {
+      moved = 0; multi = false; speed = null; start = { x: e.clientX, y: e.clientY }
+      grip = on.touch(e.clientX, e.clientY, e.pointerType === 'mouse'); early = !!grip
+      if (!grip) timer = window.setTimeout(() => { if (moved <= SLOP + 2 && pointers.size === 1 && !multi) { grip = on.hold(start.x, start.y); early = false; navigator.vibrate?.(12) } }, HOLD)
+    } else {
+      multi = true; pinch = null
+      // the first finger of a pinch had just started a pen stroke: throw it away
+      if (grip && early && moved < 12) { grip.cancel(); grip = null }
+    }
+  })
+
+  el.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId)
+    if (!p) { if (e.pointerType === 'mouse') on.hover(e.clientX, e.clientY); return }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y
+    p.x = e.clientX; p.y = e.clientY; moved += Math.hypot(dx, dy)
+    if (grip) { if (pointers.size === 1) grip.move(p.x, p.y); return }
+    if (pointers.size === 1 && !multi) {
+      if (moved <= SLOP) return
+      clearTimeout(timer)
+      if (e.pointerType === 'mouse' && !speed && (grip = on.mouseDrag(start.x, start.y))) { grip.move(p.x, p.y); return }
+      on.pan(dx, dy); speed = { x: dx, y: dy, t: performance.now() }
+    } else if (pointers.size > 1) {
+      const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }
+      if (pinch) { on.pan(m.x - pinch.x, m.y - pinch.y); on.zoom(m.d / pinch.d, m.x, m.y) }
+      pinch = m
+    }
+  })
+
+  const end = (e: PointerEvent) => {
+    if (!pointers.delete(e.pointerId)) return
+    clearTimeout(timer); pinch = null
+    if (pointers.size) return
+    // the system can take the finger away at any time (a swipe from the edge, a call): nothing must be lost
+    const ok = e.type === 'pointerup', g = grip
+    grip = null
+    if (g) { if (ok) g.drop(e.clientX, e.clientY); else g.cancel() }
+    else if (ok && !multi) { if (moved <= SLOP) on.tap(e.clientX, e.clientY); else if (speed && performance.now() - speed.t < 60) on.glide(speed.x, speed.y) }
+  }
+  el.addEventListener('pointerup', end)
+  el.addEventListener('pointercancel', end)
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault()
+    const d = e.deltaY * (e.deltaMode ? 18 : 1)
+    on.zoom(Math.exp(-Math.min(120, Math.max(-120, d)) * (e.ctrlKey ? 0.011 : 0.0026)), e.clientX, e.clientY)
+  }, { passive: false })
+  for (const g of ['gesturestart', 'gesturechange', 'contextmenu']) addEventListener(g, (e) => e.preventDefault())
+}

@@ -1,6 +1,8 @@
 node_modules/
-.consegne/
+dist/
+.deliveries/
 .playwright-mcp/
 .DS_Store
+.env*
+!.env.example
 agents results/
-dist/

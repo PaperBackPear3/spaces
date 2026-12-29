@@ -1,0 +1,48 @@
+import type { Doc } from '../core/document.ts'
+
+/** Changes every time the document changes. The app only compares it, never reads meaning into it. */
+export type Version = string
+export interface Person { readonly id: string; readonly name: string; readonly me?: boolean }
+export interface Entry { readonly id: string; readonly version: Version; readonly people?: readonly Person[] }
+
+/**
+ * Where data lives. A provider only reads and writes whole documents and files:
+ * merging, working offline and trying again belong to its caller (core/store.ts).
+ * To add one: implement this interface, pass `tests/unit/storage-contract.ts`,
+ * add one line in `composition.ts`.
+ */
+export interface StorageProvider {
+  readonly id: string
+  /** Called from a tap: it may open the sign-in. Does nothing when already signed in. */
+  signIn(): Promise<void>
+  /** True when reading and writing work right now, without asking anybody anything. */
+  signedIn(): boolean
+  list(): Promise<Entry[]>
+  /** `null` when the document does not exist. */
+  read(id: string): Promise<{ doc: Doc; version: Version } | null>
+  /** Replaces the whole document. The caller has already merged the last version read. */
+  write(doc: Doc): Promise<Version>
+  /** Removing something that is not there is not an error. */
+  remove(id: string): Promise<void>
+  /**
+   * Files of a document. The reference is chosen by the caller and is the same in every storage;
+   * the content behind a reference never changes, so sending it again is harmless.
+   */
+  putFile(doc: string, ref: string, file: Blob): Promise<void>
+  getFile(doc: string, ref: string): Promise<Blob | null>
+  /** References already there: the caller sends again the missing ones. */
+  listFiles(doc: string): Promise<string[]>
+  /** Gets ready to sign in, for example by loading a script: a sign-in window opens only straight from a tap. Called when the button appears. */
+  prepare?(): Promise<void>
+  /** For storages that send people to another page and back: called once on load. `invite` means one more tap is needed. */
+  finishRedirect?(): Promise<{ readonly id: string } | { readonly invite: string } | null>
+  /** Present only when the storage can share. */
+  readonly sharing?: Sharing
+}
+
+export interface Sharing {
+  /** Shows or prepares the sharing and returns the link to send. Called from a tap. */
+  invite(id: string, name: string): Promise<{ link: string }>
+  /** Called from a tap. Whoever received a link comes in: afterwards `read(id)` works. */
+  accept(invite: string): Promise<{ id: string }>
+}

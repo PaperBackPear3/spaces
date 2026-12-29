@@ -1,0 +1,33 @@
+export const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T
+
+export const button = (label: string, onTap: () => void, cls = '', pressed?: boolean): HTMLButtonElement => {
+  const b = document.createElement('button')
+  b.textContent = label; b.className = cls; b.onclick = onTap
+  if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed))
+  return b
+}
+
+const picture = (label: string, inner: string, pressed: boolean, onTap: () => void): HTMLButtonElement => {
+  const b = button('', onTap, '', pressed)
+  b.setAttribute('aria-label', label); b.title = label
+  b.innerHTML = `<svg viewBox="-50 -50 100 100" aria-hidden="true">${inner}</svg>` // only our own shapes and colours, never text from people
+  return b
+}
+const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#cccccc')
+export const crayonButton = (label: string, color: string, pressed: boolean, onTap: () => void): HTMLButtonElement =>
+  picture(label, `<g transform="rotate(17)" fill="${hex(color)}"><path d="M-9-30Q0-48 9-30z"/><rect x="-15" y="-31" width="30" height="74" rx="6"/><path d="M-15-20h30v5h-30zM-15 30h30v5h-30zM-9-30Q0-48 9-30z" fill="#443f5c" opacity=".16"/><rect x="-9" y="-12" width="5" height="38" fill="#fff" opacity=".45"/></g>`, pressed, onTap)
+export const sheetButton = (label: string, color: string, pressed: boolean, onTap: () => void): HTMLButtonElement =>
+  picture(label, `<rect x="-31" y="-39" width="62" height="78" rx="7" fill="${hex(color)}" stroke="#443f5c" stroke-opacity=".25" stroke-width="2.5"/>`, pressed, onTap)
+
+let timer = 0
+export const hush = (): void => $('toast').classList.remove('on')
+/** A line of text that goes away by itself, with at most one thing to do. `stay` keeps it until it is used. */
+export function say(text: string, action?: string, onAction?: () => void, { up = false, stay = false } = {}): void {
+  const t = $('toast'), b = t.querySelector('button')!
+  t.querySelector('span')!.textContent = text
+  b.hidden = !action; b.textContent = action ?? ''; b.onclick = () => { hush(); onAction?.() }
+  t.classList.toggle('up', up); t.classList.add('on')
+  clearTimeout(timer); if (!stay) timer = window.setTimeout(hush, action ? 6000 : 3600)
+}
+
+export const typing = (): boolean => /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName ?? '')

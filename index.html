@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>spaces</title>
+<meta name="description" content="Una mappa di spazi tuoi, da soli o con chi vuoi.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-visual">
+<meta name="theme-color" content="#fffefc">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script type="module" src="/src/app.ts"></script>
+</head>
+<body>
+<canvas id="map" aria-label="Mappa dei tuoi spazi"></canvas>
+<nav id="nav" aria-label="Vai a uno spazio"></nav>
+
+<div id="chip" class="float" hidden>
+  <button id="exit" aria-label="Esci"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <input id="name" aria-label="Nome dello spazio" placeholder="da nominare" maxlength="40" autocomplete="off" enterkeyhint="done">
+</div>
+<button class="ico" id="me" aria-label="Profilo e impostazioni" title="Profilo e impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span></span></button>
+<div id="corner">
+  <button class="ico" id="share" aria-label="Condividi" title="Condividi" hidden><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.500"/><path d="M3 19c.5-3.500 3-5 6-5s5.500 1.500 6 5M18 8v6M15 11h6"/></svg></button>
+  <button class="ico" id="cloud" aria-label="Riprendi la sincronizzazione" title="Riprendi la sincronizzazione" hidden><svg viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.5-8 5.500 5.500 0 0 1 10.700 1A3.500 3.500 0 0 1 17 18.500M12 20v-7M9.500 15.500L12 13l2.500 2.500"/></svg></button>
+  <button class="ico" id="crayon" aria-label="Colore" title="Colore" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 20l1.500-5.500L15 5l4 4-9.500 9.500zM13 7l4 4M5.500 14.500l4 4"/></svg></button>
+</div>
+
+<div class="dock" id="dock">
+  <button class="ico" id="paste" aria-label="Incolla dagli appunti" title="Incolla"><svg viewBox="0 0 24 24"><path d="M9 4H6.500A1.500 1.500 0 0 0 5 5.500v14A1.500 1.500 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-14A1.500 1.500 0 0 0 17.500 4H15"/><rect x="9" y="2.500" width="6" height="4" rx="1.200"/><path d="M12 10v7M9 14l3 3 3-3"/></svg></button>
+  <div class="anchor">
+    <div id="menu" hidden></div>
+    <button class="ico hot" id="plus" aria-label="Aggiungi" aria-expanded="false" title="Aggiungi"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <button class="ico" id="toDump" aria-label="Apri il dump" title="Dump"><svg viewBox="0 0 24 24"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-5a3 3 0 0 1-6 0z"/><path d="M12 3v7M9 7.500l3 3 3-3"/></svg></button>
+</div>
+<div class="dock" id="hand" hidden>
+  <button id="back">Rimetti</button><button id="edit">Modifica</button><a class="button" id="open" target="_blank" rel="noopener noreferrer">Apri</a><button id="delete">Elimina</button>
+</div>
+<button id="deleteSpace" hidden><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5.500M13.500 11v5.500"/></svg><span></span></button>
+<div id="look" role="toolbar" aria-label="Colore" hidden><div id="colors"></div><div id="options"></div></div>
+
+<div id="dump" hidden>
+  <div class="row"><button id="dumpAll"></button><button class="ico" id="dumpClose" aria-label="Chiudi il dump"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <textarea id="dumpText" aria-label="Scrivi nel dump" placeholder="Butta qui."></textarea>
+  <div id="grid"></div>
+  <div class="dock" id="dumpDock"><button class="hot" id="dumpPaste">Incolla</button><button id="dumpFile">Foto o file</button></div>
+</div>
+
+<div id="settings" role="dialog" aria-label="Profilo e impostazioni" hidden>
+  <div class="row"><h2>Tu</h2><button class="ico" id="settingsClose" aria-label="Chiudi le impostazioni"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <input id="profileName" aria-label="Il tuo nome" placeholder="Come ti chiami?" maxlength="30" autocomplete="nickname" enterkeyhint="done">
+  <div id="profileColors"></div>
+  <h2>I tuoi dati</h2><p id="dataText"></p><div class="buttons" id="dataButtons"></div>
+  <h2>App</h2><p id="appText"></p><div class="buttons"><span class="buttons" id="appButtons"></span><a class="button" id="demoLink" href="?demo">Mappa di esempio</a></div>
+  <p id="version"></p>
+</div>
+
+<textarea id="inline" aria-label="Testo della nota" hidden></textarea>
+<div id="toast" role="status"><span></span><button hidden></button></div>
+<input type="file" id="file" hidden multiple>
+</body>
+</html>

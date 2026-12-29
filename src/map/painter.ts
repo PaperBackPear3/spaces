@@ -1,0 +1,95 @@
+import type { Content, Env } from '../ports/content.ts'
+import type { Obj } from '../core/document.ts'
+import { clamp, smooth } from '../core/math.ts'
+import type { Camera } from './camera.ts'
+import { UNNAMED, colorOf, type Space, type Thing } from './scene.ts'
+
+export interface Hit { s: Space; t?: Thing; u?: number; v?: number }
+
+/** Draws the map. It does not know what things are: it asks each content to draw itself, and the theme how a space is coloured. */
+export class Painter {
+  readonly c: CanvasRenderingContext2D
+  readonly cam: Camera
+  readonly env: Env
+  readonly contentOf: (o: Obj) => Content
+  /** What is in the hand, or being written, is not drawn in its place. */
+  hidden: string | null = null
+  raised: string | null = null
+
+  constructor(c: CanvasRenderingContext2D, cam: Camera, env: Env, contentOf: (o: Obj) => Content) { this.c = c; this.cam = cam; this.env = env; this.contentOf = contentOf }
+
+  /** From 0 (closed, shows its name) to 1 (open, shows what is inside), depending on how big it is on screen. */
+  openness(s: Space): number { return s.parent ? smooth(0.45, 0.8, (s.R * this.cam.k) / this.cam.full) : 1 }
+  inside(s: Space, x: number, y: number): boolean { return !s.parent || Math.hypot(x - s.X, y - s.Y) < s.R * this.env.theme.edge(s.seed, Math.atan2(y - s.Y, x - s.X)) }
+  /** The deepest open space at that point. */
+  spaceAt(s: Space, x: number, y: number): Space {
+    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (this.openness(k) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y) }
+    return s
+  }
+  ratio(o: Obj): number { return this.contentOf(o).ratio(this.c, o, this.env) }
+
+  /** What is under the finger: a thing, a closed space, or nothing. */
+  hit(s: Space, x: number, y: number): Hit | null {
+    for (let i = s.things.length - 1; i >= 0; i--) {
+      const t = s.things[i]!, w = t.w * s.R, h = this.ratio(t.o), u = (x - (s.X + t.x * s.R)) / w + 0.5, v = (y - (s.Y + t.y * s.R)) / w + h / 2
+      if (u >= 0 && u <= 1 && v >= 0 && v <= h) return { s, t, u, v }
+    }
+    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
+    return null
+  }
+
+  draw(root: Space): void { this.#inside(root, 1); this.c.globalAlpha = 1 }
+
+  thing(o: Obj, x: number, y: number, w: number): void {
+    const { c } = this, k = this.contentOf(o)
+    c.save(); c.translate(x, y); if (typeof o['rot'] === 'number') c.rotate(o['rot'])
+    c.translate(-w / 2, (-w * k.ratio(c, o, this.env)) / 2)
+    k.draw(c, o, w, this.env)
+    c.restore()
+  }
+
+  #inside(s: Space, A: number): void {
+    for (const k of s.spaces) this.#space(k, A)
+    const { cam } = this, f = s.R * cam.k
+    for (const t of s.things) {
+      if (t.o.id === this.hidden) continue
+      const w = t.w * f, x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
+      if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
+      this.c.globalAlpha = A; this.thing(t.o, x, y, w)
+    }
+  }
+
+  #space(s: Space, A: number): void {
+    const { c, cam } = this, up = s.id === this.raised, x = cam.sx(s.X), y = cam.sy(s.Y), r = s.R * cam.k * (up ? 1.05 : 1)
+    if (r < 3 || x + r * 1.2 < 0 || x - r * 1.2 > cam.W || y + r * 1.2 < 0 || y - r * 1.2 > cam.H) return
+    const open = this.openness(s)
+    c.globalAlpha = A * (up ? 0.85 : 1)
+    this.env.theme.space(c, s.seed, colorOf(s), { x, y, r, open })
+    if (open > 0) this.#inside(s, A * open)
+    if (open < 1) this.#name(s, x, y, r, A * (1 - open))
+  }
+
+  #name(s: Space, x: number, y: number, r: number, A: number): void {
+    const { c } = this, t = this.env.theme, rows = ['']
+    for (const p of (s.name || UNNAMED).split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > 11) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
+    const font = (px: number) => { c.font = `600 ${px}px ${t.titleFont},system-ui,sans-serif` }
+    let px = clamp(r * 0.19, 12, 38), width = 0
+    font(px)
+    for (const l of rows) width = Math.max(width, c.measureText(l).width)
+    if (width > r * 1.6) font(px *= (r * 1.6) / width)
+    if (px < 6) return
+    c.globalAlpha = A * (s.name ? 1 : 0.72); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
+    c.strokeStyle = t.halo(colorOf(s)); c.lineWidth = px * 0.42; c.fillStyle = t.palette.ink
+    const h = px * 1.12, y0 = y - ((rows.length - 1) * h) / 2
+    for (let i = 0; i < rows.length; i++) c.strokeText(rows[i]!, x, y0 + i * h)
+    for (let i = 0; i < rows.length; i++) c.fillText(rows[i]!, x, y0 + i * h)
+    // one face per person, so a shared space is recognised at a glance
+    const d = clamp(px * 0.4, 4, 12), n = Math.min(s.faces.length, 6), y1 = y0 + (rows.length - 0.35) * h + d
+    for (let i = 0; i < n; i++) {
+      const f = s.faces[i]!, X = x + (i - (n - 1) / 2) * d * 1.75
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(X, y1, d * 1.15, 0, 7); c.fill()
+      c.fillStyle = f.color; c.beginPath(); c.arc(X, y1, d * 0.95, 0, 7); c.fill()
+      if (d > 6) { c.fillStyle = t.palette.ink; c.font = `600 ${d}px ${t.textFont},system-ui,sans-serif`; c.fillText(f.letter, X, y1 + d * 0.06) }
+    }
+  }
+}

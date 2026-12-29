@@ -1,0 +1,78 @@
+/**
+ * A document is a set of objects made of fields, and for each field the last write wins.
+ * Merging two copies gives the same result in any order and any number of times:
+ * that is why a storage provider can be dumb (read, write) and two people can still write together.
+ */
+export type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
+/** Time, counter and author, written so that alphabetical order is time order. */
+export type Stamp = string
+export type Field = [value: Json, stamp: Stamp]
+export type Fields = Record<string, Field>
+
+export interface Doc {
+  format: 1
+  id: string
+  objects: Record<string, Fields>
+}
+
+/** An object as the rest of the app reads it: values only. */
+export type Obj = { readonly id: string; readonly type: string } & { readonly [field: string]: Json | undefined }
+
+export const DELETED = '_deleted'
+export const newId = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 20)
+export const newDoc = (id: string): Doc => ({ format: 1, id, objects: {} })
+
+export class Clock {
+  #ms = 0
+  #n = 0
+  readonly author: string
+  readonly now: () => number
+  constructor(author: string, now: () => number = Date.now) { this.author = author; this.now = now }
+
+  tick(): Stamp {
+    const t = this.now()
+    if (t > this.#ms) { this.#ms = t; this.#n = 0 } else this.#n++
+    return `${this.#ms.toString(36).padStart(9, '0')}-${this.#n.toString(36).padStart(4, '0')}-${this.author}`
+  }
+
+  /** A device whose clock is behind must still write "after" what it has just seen. */
+  seen(stamp: Stamp): void {
+    const [ms, n] = stamp.split('-'), t = parseInt(ms ?? '', 36), k = parseInt(n ?? '', 36)
+    if (!(t >= 0 && k >= 0)) return
+    if (t > this.#ms) { this.#ms = t; this.#n = k } else if (t === this.#ms && k > this.#n) this.#n = k
+  }
+}
+
+/** Brings into `a` everything that is newer in `b`. Tells whether anything changed. */
+export function merge(a: Doc, b: Doc): boolean {
+  let changed = false
+  for (const [id, fields] of Object.entries(b.objects)) {
+    const mine = (a.objects[id] ??= {})
+    for (const [k, f] of Object.entries(fields)) {
+      const m = mine[k]
+      if (!m || f[1] > m[1]) { mine[k] = f; changed = true }
+    }
+  }
+  return changed
+}
+
+export function write(d: Doc, clock: Clock, id: string, values: Record<string, Json>): void {
+  const fields = (d.objects[id] ??= {})
+  for (const [k, v] of Object.entries(values)) fields[k] = [v, clock.tick()]
+}
+
+export function read(d: Doc, id: string): Obj | undefined {
+  const fields = d.objects[id]
+  if (!fields || fields[DELETED]?.[0] || typeof fields['type']?.[0] !== 'string') return undefined
+  const o: Record<string, Json> = { id }
+  for (const k in fields) if (k !== 'id') o[k] = fields[k]![0]
+  return o as Obj
+}
+
+export function validate(x: unknown): Doc {
+  const d = x as Doc
+  if (typeof d !== 'object' || d === null || typeof d.id !== 'string' || typeof d.objects !== 'object' || d.objects === null) throw new Error('Documento illeggibile')
+  if (d.format !== 1) throw new Error('Questo spazio è stato scritto da una versione più nuova: aggiorna la pagina')
+  for (const fields of Object.values(d.objects)) for (const f of Object.values(fields)) if (!Array.isArray(f) || typeof f[1] !== 'string') throw new Error('Documento rovinato')
+  return d
+}
