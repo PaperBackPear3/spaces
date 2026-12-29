@@ -39,8 +39,8 @@ export interface StorageProvider {
   prepare?(): Promise<void>
   /** For storages that send people to another page and back: called once on load. `invite` means one more tap is needed. */
   finishRedirect?(): Promise<{ readonly id: string } | { readonly invite: string } | null>
-  /** What the account is called. `undefined` when it has no name, or only an address: that is never shown. */
-  accountName?(): Promise<string | undefined>
+  /** Which account is connected. The address is shown only to its owner; there is no name when all there is is an address. */
+  account?(): Promise<{ readonly name?: string; readonly email?: string }>
   /** How many bytes my documents and files take over there. */
   used?(): Promise<number>
   /** Short labels next to a document, for whoever is in it now (ports/live.ts). Only for storages that can share. */

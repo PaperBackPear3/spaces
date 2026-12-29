@@ -1,32 +1,21 @@
 /**
- * Seeing the others' hands move while they are in the same space, now. Nothing of this is kept.
- * A provider moves positions and nothing else: names, colours and drawing belong to the app.
+ * Who else is in the same shared space, now. Nothing of this is kept.
+ * A provider tells ids and nothing else: names and colours belong to the app.
+ * It must never put two people's devices in touch directly: each would learn the other's internet address.
  */
 export interface Live {
-  /** Never fails: hands are an extra, and without them the space works as before. */
-  join(o: Joining): Room
+  /** Never fails: this is an extra, and without it the space works as before. What it returns is called to go away. */
+  join(o: Joining): () => void
 }
 
 export interface Joining {
-  /** Where the people of this space leave each other the few words needed to connect. */
+  /** Where the people of this space leave each other a few words. */
   readonly board: Board
   /** Me, as the others know me: the id in `Person`. */
   readonly me: string
-  /** Somebody's hand is here. Called up to 20 times a second for each person. */
-  onHand(h: Hand): void
-  /** That hand will not move any more: its person left, or the connection dropped. */
-  onGone(id: string): void
+  /** The others who are here, each once, whenever they change. */
+  onPeople(ids: readonly string[]): void
 }
-
-export interface Room {
-  /** Where my hand is. Call it as often as you like, only while it moves: what is too much is dropped here. */
-  move(x: number, y: number): void
-  /** Afterwards nothing is sent nor reported. */
-  leave(): void
-}
-
-/** `id` is a device, because one person may have two. The position is inside the space, which has centre 0 and radius 1. */
-export interface Hand { readonly id: string; readonly person: string; readonly x: number; readonly y: number }
 
 /**
  * A handful of short labels that everybody in the space can read and write, apart from the document:

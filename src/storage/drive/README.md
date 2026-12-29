@@ -8,8 +8,8 @@ Google Drive as a shared storage, with no server of ours: only the page and Goog
 
 - **Only the `drive.file` permission.** The app sees only its own files. Asking for the whole Drive would scare people and would need a yearly security review.
 - **Two files per space, no more.** With that permission every person must pick every file once, and picking a folder does not include what is inside. One file per picture would mean a pick per picture.
-- **Drive's own page for sharing.** People already know it, and the app never handles addresses.
-- **Labels on the file for who is here now.** The few words needed to see each other's hands (`src/live`) are in the file's `appProperties`: they change one by one and never touch the document. That one person's labels are visible to the others still has to be seen on a real Drive.
+- **Drive's own page for sharing.** People already know it, and the app never handles the others' addresses. Mine is shown to me in the settings, and is not saved.
+- **Labels on the file for who is here now.** The signs of who is in a space (`src/live`) are in the file's `appProperties`: they change one by one and never touch the document. That one person's labels are visible to the others still has to be seen on a real Drive.
 - **No conditional writes.** Drive has none, so two people can overwrite each other: `core/store.ts` merges and puts back what is missing.
 
 **Not proven yet.** It passes its tests against a fake Drive written from the documentation. Real accounts, and above all the full-page picker used on iPhone, still have to be tried. When a person loses access to a space, the app keeps their copy and saves it as a private one.

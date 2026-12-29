@@ -46,7 +46,7 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 - ✓ Lancia [throw: a thing thrown away is deleted] [throw: a space too]
 - ✓ Maniglia e due dita [same: everything can be made bigger, only pictures turn] [shape: two fingers on a picture just touched]
 - ✓ Annulla [same: undo brings back every kind of change]
-- **0.5** Attorno a uno spazio **Fissa** prende il posto di Rinomina: il nome si cambia toccando il titolo, da dentro. *Da confermare.*
+- **0.5** Attorno a uno spazio **Fissa** prende il posto di Rinomina: il nome si cambia toccando il titolo, da dentro.
 
 ## Un punto vuoto
 
@@ -72,6 +72,10 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
+
+**Chi c'è adesso.** In uno spazio condiviso, sotto il titolo si legge il nome di chi altro è lì. È solo da leggere: non risponde ai gesti.
+
+- ✓ [here: in a shared space it says who else is there, elsewhere nobody]
 
 ## Le pagine
 
@@ -113,6 +117,14 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 
 Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde come lo spazio.
 
+**Si capisce guardandolo:**
+- Sotto ogni tondo c'è il nome dello spazio. Su un telefono stretto compare quando lo tieni premuto o ci porti sopra una cosa.
+- Il tondo dello spazio in cui sei ha il bordo colorato.
+- Sulla mappa, uno spazio fissato ha una puntina accanto al nome.
+- La parola è una sola: **Fissa**, e il contrario è **Sgancia**. Ovunque, anche accanto al titolo.
+- La prima volta che fissi uno spazio, una riga dice dove è finito e come toglierlo.
+- Senza spazi fissati la riga non c'è. Compare mentre trascini uno spazio, con scritto "Lascia qui per fissarlo".
+
 **Crearne uno**, tre modi per la stessa cosa: trascina uno spazio sulla riga in basso, scegli Fissa tra le sue azioni, oppure tocca la puntina accanto al titolo. Al massimo cinque.
 
 | Gesto sul tondo | Cosa fa |
@@ -152,6 +164,8 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 ## Mattonelle e aspetti (0.5)
 
 - Una mattonella è uno spazio: stessi gesti e stesse azioni.
+- In uno spazio condiviso le mattonelle stanno nello stesso posto per tutti: chi ne sposta una la sposta per tutti.
+- L'aspetto che un'altra persona ha dato a uno spazio condiviso si vede già dalla mia mappa.
 - Trascinata **al centro** di un'altra ci entra, come ovunque. **Sul bordo** tra due, prende quel posto.
 - Trascinando il vuoto ci si ferma sempre su una mattonella intera.
 - Un aspetto nella barra: un tocco lo applica. Due tocchi, o tieni premuto, per modificarlo.

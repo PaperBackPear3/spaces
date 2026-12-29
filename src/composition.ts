@@ -59,8 +59,8 @@ export const sites = new Registry<Site>('sites').add(
 /** Once, by whoever pastes. It never fails: `null` when there is nothing to show. */
 export const preview = async (url: string): Promise<Preview | null> => { try { return await (await import('./previews/index.ts')).preview(url, sites) } catch { return null } }
 
-/** The others' hands, straight from their browser. In the example map, `guest` is somebody who only pretends to be there. */
-export const live = async (guest?: string): Promise<Live> => (guest ? (await import('./live/demo.ts')).pretend(guest) : (await import('./live/index.ts')).direct())
+/** Who else is in the space. In the example map, `guest` is somebody who only pretends to be there. */
+export const live = async (guest?: string): Promise<Live> => (guest ? (await import('./live/demo.ts')).pretend(guest) : (await import('./live/index.ts')).signs())
 
 /** Built in: changing language must not need the network. */
 export const languages = new Registry<Language>('languages').add(...[it, en].map((l) => ({ id: l.id, name: () => l.name, load: async () => l })))

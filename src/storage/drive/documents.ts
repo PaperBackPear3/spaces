@@ -142,7 +142,7 @@ export function documents(http: Http, session: Session) {
     remember(f: DriveFile, l: Label): void { labels.set(f.id, l); put(l, f) },
 
     /** Google gives the address when there is no name. */
-    async accountName(): Promise<string | undefined> { const n = (await whoami()).displayName?.trim(); return n && !n.includes('@') ? n : undefined },
+    async account() { const { displayName, emailAddress: email } = await whoami(), name = displayName?.trim(); return { ...(name && !name.includes('@') && { name }), ...(email && { email }) } },
 
     /** Only what is mine: the others' files take their own room. */
     async used(): Promise<number> {

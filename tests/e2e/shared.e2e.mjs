@@ -26,14 +26,8 @@ const test = base.extend({
         const a = await drive.fetch(q.url(), { method: q.method(), headers: q.headers(), ...(b && { body: new Blob([b]) }) })
         await r.fulfill({ status: a.status, headers: { ...Object.fromEntries(a.headers), 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }, body: Buffer.from(await a.arrayBuffer()) })
       })
-      // nobody is asked for our address, and the other browser is looked for on this same computer: the rest of the connection is real
-      await context.addInitScript(() => {
-        const Real = RTCPeerConnection; window.__calls = 0
-        window.RTCPeerConnection = class extends Real {
-          constructor(c) { super({ ...c, iceServers: [] }); window.__calls++ }
-          setRemoteDescription(d) { return super.setRemoteDescription({ type: d.type, sdp: d.sdp.replace(/[0-9a-f-]{36}\.local/g, '127.0.0.1') }) }
-        }
-      })
+      // counted, because there must be none: two devices in touch would know each other's address
+      await context.addInitScript(() => { const Real = RTCPeerConnection; window.__calls = 0; window.RTCPeerConnection = class extends Real { constructor(c) { super(c); window.__calls++ } } })
       const page = await context.newPage()
       page.on('pageerror', (e) => problems.push(`${user}: ${e.message}`))
       await page.goto('/' + hash)
@@ -50,7 +44,7 @@ const test = base.extend({
 const sync = (hands) => hands.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); return window.spaces.flush() })
 
 test('sharing: invite, come in, and see each other\'s changes', async ({ person, drive }) => {
-  test.setTimeout(45_000) // two people, and the time their browsers take to find each other
+  test.setTimeout(60_000) // two people, who look at who is there every ten seconds
   const anna = await person('anna')
   await anna.hold(await anna.emptySpot())
   await anna.tap(anna.page.getByLabel('Nome dello spazio')); await anna.page.keyboard.type('Vacanza'); await anna.page.keyboard.press('Enter')
@@ -61,8 +55,9 @@ test('sharing: invite, come in, and see each other\'s changes', async ({ person,
   await expect(anna.page.locator('#dataText')).toContainText('Google Drive'); await sync(anna)
   await anna.tap(anna.button('Chiudi le impostazioni')); await anna.tap(await anna.space('Vacanza'))
 
-  // hands: alone, nothing is sent
-  expect(await anna.page.evaluate(() => window.__calls)).toBe(0); expect([...drive.files.values()].flatMap((f) => Object.keys(f.appProperties)).filter((k) => /^h[0-9a-f]{8}/.test(k))).toEqual([])
+  // here: alone, no sign is left
+  const signs = () => [...drive.files.values()].flatMap((f) => Object.keys(f.appProperties)).filter((k) => /^h[0-9a-f]{8}/.test(k)), direct = (who) => who.page.evaluate(() => window.__calls)
+  expect(signs()).toEqual([])
 
   const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Condividi'))])
   await expect(anna.button('Copia il link')).toBeVisible()
@@ -96,16 +91,14 @@ test('sharing: invite, come in, and see each other\'s changes', async ({ person,
   await expect(async () => { await sync(anna); expect((await anna.thing('porto io le carte'))?.in).toBe('Vacanza') }).toPass({ timeout: 6000 })
   expect((await anna.space('Vacanza')).shared).toBe(true)
 
-  // hands: two people see each other move, straight from one browser to the other
-  const over = async (who, dx, dy) => { const s = await who.space('Vacanza'), at = { x: s.x + dx * s.r, y: s.y + dy * s.r }; await who.page.evaluate(({ x, y }) => document.getElementById('map').dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerId: 9, isPrimary: true })), at); return s }
-  const seen = async (who) => { const s = await who.space('Vacanza'); return (await who.state()).hands.map((h) => [Math.round(((h.x - s.x) / s.r) * 100), Math.round(((h.y - s.y) / s.r) * 100)]) }
-  await expect(async () => { await over(anna, 0.1, 0.1); await over(anna, 0.2, -0.3); await over(bea, -0.4, 0.1); expect(await seen(bea)).toEqual([[20, -30]]); expect(await seen(anna)).toEqual([[-40, 10]]) }).toPass({ timeout: 15000 })
-  expect((await bea.state()).hands[0].name).toBe('ANNA')
-  await expect.poll(() => [...drive.files.values()].flatMap((f) => Object.keys(f.appProperties)).filter((k) => /^h.{17}$/.test(k)), { message: 'the addresses do not stay on Drive', timeout: 8000 }).toEqual([])
+  // here: each sees that the other is there, by name. Their devices never connect: that would tell the internet address
+  const here = (who) => who.page.locator('#here')
+  await expect(here(bea)).toHaveText('ANNA è qui', { timeout: 15000 }); await expect(here(anna)).toHaveText('BEA è qui', { timeout: 15000 })
+  expect(signs().length).toBe(2); expect([await direct(anna), await direct(bea)]).toEqual([0, 0])
 
-  // hands: who leaves is gone
+  // here: who leaves is gone
   await bea.tap(bea.page.getByRole('button', { name: /^Esci da/ })); await bea.settle()
-  await expect.poll(async () => (await anna.state()).hands.length).toBe(0); expect((await bea.state()).hands).toEqual([])
+  await expect(here(bea)).toBeHidden(); await expect(here(anna)).toBeHidden({ timeout: 15000 }); expect(signs().length).toBe(1)
   await bea.hold(await bea.space('Vacanza')); await bea.tap(bea.button('Togli dalla mia mappa')); await sync(bea); await sync(anna)
   expect(await anna.space('Vacanza'), 'leaving does not delete it for the others').toBeDefined()
 })
@@ -160,4 +153,12 @@ test('drive hint: shown until connected, gone afterwards', async ({ person }) =>
   const anna = await person('anna'), hint = anna.page.locator('#connectHint')
   await expect(hint).toBeHidden(); await anna.tap(anna.button('Profilo e impostazioni')); await expect(hint).toContainText('Collega Google Drive per avere spazio condiviso')
   await anna.tap(anna.button('Collega Google Drive')); await expect(anna.page.locator('#sync')).toHaveText('Tutto sincronizzato, ora'); await expect(hint).toBeHidden()
+})
+
+test('account: the settings tell which one is connected', async ({ person }) => {
+  const anna = await person('anna'), line = anna.page.locator('#account')
+  await anna.tap(anna.button('Profilo e impostazioni')); await expect(line).toBeHidden()
+  await anna.tap(anna.button('Collega Google Drive')); await expect(line).toHaveText(/^Collegato come anna@/)
+  // it is for its owner: the others get the name, never the address
+  await sync(anna); expect(await anna.page.evaluate(() => indexedDB.databases().then(async (l) => (await Promise.all(l.map(({ name }) => new Promise((ok) => { const r = indexedDB.open(name); r.onsuccess = async () => { const d = r.result, out = []; for (const s of d.objectStoreNames) out.push(await new Promise((k) => { const q = d.transaction(s).objectStore(s).getAll(); q.onsuccess = () => k(JSON.stringify(q.result)) })); d.close(); ok(out.join()) } })))).join()))).not.toContain('anna@')
 })

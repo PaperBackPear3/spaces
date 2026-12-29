@@ -4,6 +4,7 @@ import { $, button, crayonButton } from './dom.ts'
 
 export type Gesture = 'twice' | 'longPress'
 export type Sync = { readonly state: 'busy' | 'offline' | 'stopped' } | { readonly state: 'done'; readonly at: number } | { readonly state: 'failed'; readonly why: string }
+export interface About { readonly here?: number; readonly far?: number; readonly email?: string }
 export interface SettingsHost {
   profile(): { name: string; color: string }
   setProfile(p: { name?: string; color?: string }): void
@@ -13,8 +14,8 @@ export interface SettingsHost {
   far(): { name: string; connected: boolean; connect(): void } | null
   /** How it is going with the far storage. Null when none has ever been connected. */
   sync(): Sync | null
-  /** Bytes, where they are known. */
-  used(): Promise<{ here?: number; far?: number }>
+  /** Bytes used here and there, and the account that is connected, where they are known. */
+  about(): Promise<About>
   readonly languages: readonly { readonly id: string; readonly name: string }[]
   setLanguage(id: string): void
   /** What a gesture on an empty spot can do, and which one it does. */
@@ -43,7 +44,7 @@ export function openSettings(host: SettingsHost): void {
 
   const far = host.far()
   $('dataText').textContent = host.demo ? words.exampleOnly : far?.connected ? words.savedAlsoOn(far.name) : words.savedHere
-  showSync(host); void showUsed(host)
+  showSync(host); void showAbout(host)
   const hint = $('connectHint'), missing = far && !far.connected && !host.sync()
   hint.hidden = !missing; hint.textContent = missing ? words.connectHint(far.name) : ''
   const pick = document.createElement('input')
@@ -74,19 +75,20 @@ const inWords = (bytes: number): string => {
   return new Intl.NumberFormat(language.id, { style: 'unit', unit, maximumFractionDigits: n < 10 && unit !== 'kilobyte' ? 1 : 0 }).format(n)
 }
 /** The last known, so the page opens already whole: a line that arrives later would move the buttons from under the finger. */
-let known: { here?: number; far?: number } = {}
-function writeUsed(host: SettingsHost): void {
-  const p = $('used'), { here, far } = known, there = host.far()
+let known: About = {}
+function writeAbout(host: SettingsHost): void {
+  const p = $('used'), a = $('account'), { here, far, email } = known, there = host.far()
+  a.hidden = !there?.connected; a.textContent = email ? words.connectedAs(email) : '\u00a0'
   p.hidden = host.demo
   // short lines, one for each place, so they never wrap; what cannot be known is not said, but keeps its place
   p.style.visibility = here === undefined ? 'hidden' : ''
   p.textContent = (here === undefined ? '\u00a0' : words.usedHere(inWords(here))) + (there?.connected ? `\n${far === undefined ? '\u00a0' : words.usedAlsoOn(inWords(far), there.name)}` : '')
 }
 /** Called also while the page is closed, whenever the number may have changed. */
-export async function showUsed(host: SettingsHost): Promise<void> {
-  writeUsed(host)
-  known = await host.used().catch(() => ({}))
-  writeUsed(host)
+export async function showAbout(host: SettingsHost): Promise<void> {
+  writeAbout(host)
+  known = await host.about().catch(() => ({}))
+  writeAbout(host)
 }
 
 /** "now", "2 minutes ago", in the language in use. */

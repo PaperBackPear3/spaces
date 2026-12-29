@@ -10,7 +10,6 @@ import { Clock, DELETED, newId, read, type Json, type Obj } from './core/documen
 import { clamp } from './core/math.ts'
 import { Store } from './core/store.ts'
 import { choose, language, speak, words } from './core/words.ts'
-import { Hands } from './live/hands.ts'
 import { Camera } from './map/camera.ts'
 import { gestures, type Grip, type Twist } from './map/gestures.ts'
 import { Images, shrink } from './map/images.ts'
@@ -20,16 +19,14 @@ import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, ty
 import { transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
-import type { Room } from './ports/live.ts'
 import type { StorageProvider } from './ports/storage.ts'
 import { copied } from './previews/clipboard.ts'
 import { exportAll, importAll } from './core/backup.ts'
 import { bars, hideAround, placeAround, showAround, showMenu, type Action, type Box, type Point } from './ui/around.ts'
-import { drawHand } from './ui/hand.ts'
 import { icons } from './ui/icons.ts'
 import { pick } from './ui/pick.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
-import { avatar, openSettings, showSync, showUsed, type Gesture, type SettingsHost } from './ui/settings.ts'
+import { avatar, openSettings, showAbout, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
@@ -105,17 +102,15 @@ function keepHeads(): void {
 
 /* ---------- redrawing: only when something changed ---------- */
 
-let dirty = false, scheduled = false, D = 1, fading: ReturnType<typeof setTimeout> | undefined
+let dirty = false, scheduled = false, D = 1
 function redraw(): void { dirty = true; if (!scheduled) { scheduled = true; requestAnimationFrame(frame) } }
 function frame(t: number): void {
   scheduled = false
   if (cam.step(t)) dirty = true
   if (carrying) hover(t)
   if (flying.length || painter.popping) dirty = true
-  const now = performance.now(), moving = hands.next(now) === 0
-  if (dirty || moving) { dirty = false; paint() }
-  clearTimeout(fading); const rest = hands.next(now); if (rest > 0 && rest < Infinity) fading = setTimeout(redraw, rest)
-  if (!cam.still || carrying || flying.length || painter.popping || moving) { scheduled = true; requestAnimationFrame(frame) }
+  if (dirty) { dirty = false; paint() }
+  if (!cam.still || carrying || flying.length || painter.popping) { scheduled = true; requestAnimationFrame(frame) }
 }
 
 function refresh(): void {
@@ -163,7 +158,6 @@ function compose(): void {
   ctx.setTransform(D, 0, 0, D, 0, 0)
   ctx.globalAlpha = 1; ctx.fillStyle = sheet(); ctx.fillRect(0, 0, cam.W, cam.H)
   painter.draw(root)
-  drawHands()
   if (carried) drawCarried()
   if (strokes) {
     ctx.lineWidth = PEN; ctx.lineCap = ctx.lineJoin = 'round'
@@ -940,10 +934,11 @@ const settings: SettingsHost = {
     if (error !== null) return { state: 'failed', why: error instanceof Error ? error.message : String(error) }
     return at === null || (busy && store.pending) ? { state: 'busy' } : { state: 'done', at }
   },
-  async used() {
+  async about() {
     if (demo) return {}
-    const [here, there] = await Promise.all([navigator.storage?.estimate?.().then((e) => e.usage, () => undefined), store.far?.signedIn() ? store.far.used?.().catch(() => undefined) : undefined])
-    return { ...(here !== undefined && { here }), ...(there !== undefined && { far: there }) }
+    const there = store.far?.signedIn() ? store.far : undefined
+    const [here, used, account] = await Promise.all([navigator.storage?.estimate?.().then((e) => e.usage, () => undefined), there?.used?.().catch(() => undefined), there?.account?.().catch(() => undefined)])
+    return { ...(here !== undefined && { here }), ...(used !== undefined && { far: used }), ...(account?.email && { email: account.email }) }
   },
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
   gesture(g) { const on = gestureOf(g); return [{ id: 'ask', name: words.askMe }, ...entries().map((e) => ({ id: e.id, name: e.full ?? e.label }))].map((c) => ({ ...c, on: c.id === on })) },
@@ -999,7 +994,7 @@ async function connected(): Promise<void> {
 /** After the first round: my map, from another device, may already have the name I chose. */
 async function takeName(): Promise<void> {
   if (settings.profile().name) return
-  const name = await far!.accountName?.().catch(() => undefined)
+  const name = (await far!.account?.().catch(() => undefined))?.name
   if (!name || settings.profile().name) return
   change(MAP, 'me', { name: [...name].slice(0, 30).join('') }); avatar(settings)
   if (!$('settings').hidden) openSettings(settings)
@@ -1044,46 +1039,31 @@ async function startFar(): Promise<void> {
 }
 const POLL = 15_000
 setInterval(() => { if (!document.hidden && store.far) { showFar(); void store.sync(); tellSync() } }, POLL)
-function tellSync(): void { if (!$('settings').hidden) showSync(settings); if (!store.syncState.busy) void showUsed(settings) }
+function tellSync(): void { if (!$('settings').hidden) showSync(settings); if (!store.syncState.busy) void showAbout(settings) }
 store.onSync = tellSync
 for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSync(); if (navigator.onLine) void store.sync() })
 
-/* ---------- the others' hands, while we are in the same space ---------- */
+/* ---------- who else is here, while we are in the same space ---------- */
 
-const hands = new Hands()
 /** The shared space I am in, seen from the map: what is inside belongs to the same people. */
-let company: { readonly id: string; room: Room | null } | null = null
-let guests: { name: string; x: number; y: number }[] = []
+let company: { readonly id: string; leave(): void } | null = null
 /** Called in every frame: it does something only when I come in or go out. */
 function meet(): void {
   const s = here && pathOf(here)[0], people = s ? store.people(s.id) : [], me = people.find((p) => p.me), id = s?.ready && me && people.length > 1 && !document.hidden ? s.id : null
   if (id === (company?.id ?? null)) return
-  company?.room?.leave(); hands.clear(); company = null
-  // only to come in: once connected the storage is not needed, and its sign-in lasts an hour
+  company?.leave(); company = null; showCompany([])
   if (!id || !me || !(demo || store.far?.signedIn())) return
   const board = demo ? { read: async () => ({}), write: async () => {} } : store.far?.board?.(id)
   if (!board) return
-  const c = (company = { id, room: null as Room | null })
+  const c = (company = { id, leave() {} })
   live(demo ? people.find((p) => !p.me)!.id : undefined).then((l) => {
-    if (company !== c) return
-    c.room = l.join({ board, me: me.id, onHand(h) { if (company !== c) return; hands.put(h, performance.now()); redraw() }, onGone(id) { hands.drop(id); redraw() } })
+    if (company === c) c.leave = l.join({ board, me: me.id, onPeople(ids) { if (company === c) showCompany(ids) } })
   }).catch(() => { /* an extra: without it everything else works */ })
 }
-/** Where my hand is, when it is on the map. */
-for (const kind of ['pointermove', 'pointerdown'] as const) canvas.addEventListener(kind, (e) => {
-  if (!e.isPrimary) return // with two fingers it would jump from one to the other
-  const s = company?.room && findSpace(root, company.id)
-  if (s) company!.room!.move((cam.wx(e.clientX) - s.X) / s.R, (cam.wy(e.clientY) - s.Y) / s.R)
-})
-function drawHands(): void {
-  guests = []
-  const s = company && findSpace(root, company.id)
-  if (!s) return
-  for (const h of hands.at(performance.now())) {
-    const who = s.who.get(h.person), x = cam.sx(s.X + h.x * s.R), y = cam.sy(s.Y + h.y * s.R)
-    if (!who) continue // not one of the people of this space
-    drawHand(ctx, theme, x, y, who.name, who.color, h.alpha); guests.push({ name: who.name, x, y })
-  }
+function showCompany(ids: readonly string[]): void {
+  const known = company && findSpace(root, company.id)?.who, l = ids.flatMap((id) => known?.get(id) ?? []), box = $('here') // only the people of this space
+  box.hidden = !l.length
+  box.replaceChildren(...l.map((p) => { const dot = document.createElement('i'); dot.style.background = p.color; return dot }), l.length ? words.areHere(new Intl.ListFormat(language.id).format(l.map((p) => p.name)), l.length > 1) : '')
 }
 
 /* ---------- keyboard ---------- */
@@ -1127,7 +1107,7 @@ if (!demo && 'BroadcastChannel' in globalThis) {
   tabs.onmessage = (e) => { if (typeof e.data === 'string') store.reload(e.data).catch(store.onError) }
 }
 document.addEventListener('visibilitychange', () => { meet(); void (document.hidden ? store.flush() : store.sync()) })
-addEventListener('pagehide', () => { company?.room?.leave(); company = null; void store.flush() })
+addEventListener('pagehide', () => { company?.leave(); company = null; void store.flush() })
 addEventListener('resize', resize)
 resize()
 // the last one is for the pages of words: arriving when they open, it would move every line
@@ -1137,7 +1117,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !demo) {
 }
 
 startFar().catch(failed)
-void showUsed(settings)
+void showAbout(settings)
 
 /** Read only: what a test, or a curious person in the console, can know about the map. */
 const state = () => {
@@ -1148,7 +1128,7 @@ const state = () => {
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s) })
     for (const t of s.things) if (t.o.id !== held?.o.id) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || flying.length > 0 || painter.popping || performance.now() < still, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, hands: guests, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || flying.length > 0 || painter.popping || performance.now() < still, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

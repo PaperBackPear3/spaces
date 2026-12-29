@@ -129,8 +129,8 @@ export function http(browser: Browser, session: Session) {
       try { b = await r.blob() } catch (e) { throw offline(e) }
       return part && r.status === 200 ? b.slice(from, to + 1) : b
     },
-    /** The id under which this person appears in `permissions`, and the name of their account. */
-    me: async () => (await (await call('/drive/v3/about', { query: { fields: 'user(permissionId,displayName)' } })).json() as { user: { permissionId: string; displayName?: string } }).user,
+    /** The id under which this person appears in `permissions`, and the name and address of their account. */
+    me: async () => (await (await call('/drive/v3/about', { query: { fields: 'user(permissionId,displayName,emailAddress)' } })).json() as { user: { permissionId: string; displayName?: string; emailAddress?: string } }).user,
   }
 }
 

@@ -111,7 +111,9 @@ export default {
 
     myColor: (n) => `My color ${n}`,
     exampleOnly: 'This is an example map: nothing is saved here.',
-    savedAlsoOn: (storage) => `Saved on this device and on ${storage}. In shared spaces hands move live: devices connect directly, so whoever is in the space can learn your internet address.`,
+    savedAlsoOn: (storage) => `Saved on this device and on ${storage}.`,
+    connectedAs: (email) => `Connected as ${email}`,
+    areHere: (names, many) => `${names} ${many ? 'are' : 'is'} here`,
     savedHere: 'Saved only on this device. If you clear the browser’s data it is lost: download a copy now and then.',
     usedHere: (size) => `Space used here: ${size}`,
     usedAlsoOn: (size, storage) => `On ${storage}: ${size}`,

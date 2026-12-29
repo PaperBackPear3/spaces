@@ -1,4 +1,4 @@
-# 007 Cartoline per i link, manine dal vivo
+# 007 Cartoline per i link, chi c'è adesso
 
 ## Perché
 
@@ -28,13 +28,15 @@ Un indirizzo incollato non dice niente: una foto e un titolo sì. E quando siamo
 - [ ] Nelle impostazioni si legge se è tutto sincronizzato, da quando, e se qualcosa non va che cosa → `sync: the settings tell how it is going`
 - [ ] Chi non ha collegato niente non vede niente in più → `sync: with nothing connected there is nothing to tell`
 
-### Manine
+### Chi c'è adesso
 
-- [ ] In due nello stesso spazio, ognuno vede la mano dell'altro muoversi, con nome e colore → `sharing: invite, come in, and see each other's changes`
-- [ ] Chi esce dallo spazio sparisce
-- [ ] In uno spazio solo mio non parte niente, e nessun indirizzo resta su Drive
-- [ ] Se il collegamento non riesce, tutto il resto funziona e non compare nessun avviso → unit: `live.test.ts`
-- [ ] Il movimento sembra vero, non a scatti → by hand: due persone, due reti diverse, un telefono e un computer
+Le manine dal vivo sono state tolte prima di andare online: collegavano i dispositivi tra loro, e così ognuno poteva conoscere l'indirizzo internet degli altri. Al loro posto si vede il nome.
+
+- [ ] In due nello stesso spazio, ognuno legge il nome dell'altro, e i dispositivi non si collegano mai tra loro → `sharing: invite, come in, and see each other's changes`
+- [ ] Chi esce dallo spazio sparisce → `sharing: invite, come in, and see each other's changes`
+- [ ] In uno spazio solo mio non compare niente → `here: in a shared space it says who else is there, elsewhere nobody`
+- [ ] Su Drive restano solo chi e quando, e solo finché si è lì → unit: `live.test.ts`
+- [ ] Con due account Google veri ognuno vede il nome dell'altro → by hand
 
 ## Fuori
 

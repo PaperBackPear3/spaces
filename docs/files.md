@@ -110,7 +110,6 @@ In `src` ci sono circa 6.000 righe, più 3.000 di prove. Nessuna libreria estern
 | Mappa e gesti | 610 | Konva, PixiJS, tldraw | **Tenere.** È ciò che rende spaces diversa, e tldraw ha una licenza sua |
 | Documenti e unione | 390 | Yjs, Automerge | **Tenere.** Risolvono un problema che non abbiamo: due persone nella stessa frase |
 | Google Drive | 850 | Nessuna che faccia questo | **Tenere, ma provarlo.** È il pezzo più grosso e finora ha visto solo un Drive finto |
-| Manine dal vivo | 480 | Trystero (78 KB), PeerJS | **Da tenere d'occhio.** È il più fragile: dipende da reti e browser. Le librerie però si appoggiano a server di altri, contro la nostra regola |
 | Cartoline dei link | 290 | Nessuna senza un server | **Tenere.** Piccolo, ma si rompe quando un sito cambia |
 | Giochi, calendario, card | 680 | - | **Tenere.** È il contenuto |
 | Tasti e pannelli | 430 | Preact (4 KB) | **Tenere.** Rivedere se i pannelli crescono |
@@ -122,7 +121,7 @@ In `src` ci sono circa 6.000 righe, più 3.000 di prove. Nessuna libreria estern
 I due rischi veri non sono librerie mancanti:
 
 - **`src/app.ts` ha più di 1.000 righe**, quasi un quinto del codice. Il visualizzatore deve nascere fuori da lì.
-- **Drive e manine non sono mai stati provati con account e reti veri.** Se le manine non reggono la prova, meglio toglierle che aggiungere rattoppi.
+- **Drive non è mai stato provato con account veri.**
 
 ## In che ordine
 

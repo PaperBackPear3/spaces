@@ -6,6 +6,7 @@ Chi collega Drive ha già detto a Google come si chiama: non deve riscriverlo. E
 
 ## Criteri
 
+- [ ] Nelle impostazioni si legge l'email dell'account collegato. La vede solo chi lo ha collegato → `account: the settings tell which one is connected`
 - [ ] Collegando Drive, un profilo senza nome prende quello dell'account Google → `name: it comes from the account`
 - [ ] Un nome già scritto non viene mai cambiato → `name: the one I wrote stays`
 - [ ] Se Google dà un indirizzo email al posto del nome, non viene usato → `name: an address is never taken`

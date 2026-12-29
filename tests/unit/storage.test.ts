@@ -127,10 +127,10 @@ test('people have names, never addresses', async () => {
 
 test('the account has a name, never an address, and says how much room is mine', async () => {
   const { d, anna, bruno, id } = await together()
-  assert.equal(await anna.s.accountName!(), 'ANNA')
+  assert.equal((await anna.s.account!()).name, 'ANNA'); assert.match((await anna.s.account!()).email!, /^anna@/)
   d.share(kindOf(d, 'doc')[0]!.id, 'nameless')
   const nameless = await seat(d, 'nameless')
-  assert.equal(await nameless.s.accountName!(), undefined)
+  assert.equal((await nameless.s.account!()).name, undefined)
   const before = await anna.s.used!(), mine = [...d.files.values()].filter((f) => f.owner === 'anna').reduce((n, f) => n + f.content.length, 0)
   assert.equal(before, mine); assert.ok(before > 0)
   await anna.s.putFile(id, 'r1', new Blob(['x'.repeat(5000)])); assert.ok(await anna.s.used!() >= before + 5000)

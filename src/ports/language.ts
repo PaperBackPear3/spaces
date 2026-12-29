@@ -126,6 +126,9 @@ export interface Words {
   readonly exampleOnly: string
   savedAlsoOn(storage: string): string
   readonly savedHere: string
+  connectedAs(email: string): string
+  /** Who else is in the shared space now. `names` is already joined. */
+  areHere(names: string, many: boolean): string
   usedHere(size: string): string
   usedAlsoOn(size: string, storage: string): string
   /** An invitation, not a warning: shown until the storage is connected. */

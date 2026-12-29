@@ -25,6 +25,9 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #bar > * { pointer-events: auto }
 #chip { display: flex; align-items: center; background: #fff; border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); padding-right: 16px }
 #chip button { box-shadow: none; width: 44px; height: 50px; padding: 0; flex: none }
+#here { position: fixed; top: calc(72px + var(--t)); left: 14px; max-width: calc(100vw - 28px); display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); padding: 5px 14px 5px 10px; font-size: 14px; pointer-events: none }
+#here i { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px #443f5c33 }
+#account { overflow-wrap: anywhere }
 #name { font: 600 18px/1.2 var(--title); color: var(--ink); border: 0; background: none; padding: 8px 0; outline: 0; field-sizing: content; min-width: 60px; max-width: 100%; text-overflow: ellipsis; -webkit-user-select: text; user-select: text }
 #name::placeholder { color: var(--soft); opacity: 1 }
 #name:focus { box-shadow: 0 2px 0 var(--hot) }

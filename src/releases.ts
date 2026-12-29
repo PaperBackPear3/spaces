@@ -9,19 +9,19 @@ export const releases: readonly Release[] = [
     version: '0.4.0', date: '2026-12-29',
     notes: {
       it: [
-        'Negli spazi condivisi vedi le mani degli altri muoversi dal vivo, con il loro nome e il loro colore',
+        'Negli spazi condivisi vedi chi altro è lì in quel momento, con il suo nome',
         'I link di YouTube, Spotify, Wikipedia, GitHub, Vimeo e SoundCloud diventano cartoline con foto e titolo. Quando incolli, il tuo dispositivo li chiede a quel sito, una volta sola',
         'Un pezzo di pagina copiato da un altro sito non perde più il suo link',
-        'Nelle impostazioni vedi se è tutto sincronizzato, da quando, e quanto spazio usi',
+        'Nelle impostazioni vedi se è tutto sincronizzato, da quando, quanto spazio usi e con quale account Drive',
         'Collegando Google Drive, un profilo senza nome prende quello dell\'account',
         'Al computer basta iniziare a scrivere, o incollare: succede dove hai il mouse, senza premere tasti',
         'Chi riceve il link di spaces in una chat vede un\'anteprima',
       ],
       en: [
-        'In shared spaces you see the others\' hands move live, with their name and their colour',
+        'In shared spaces you see who else is there at that moment, with their name',
         'Links to YouTube, Spotify, Wikipedia, GitHub, Vimeo and SoundCloud become postcards with picture and title. When you paste, your device asks that site for them, only once',
         'A piece of a page copied from another site no longer loses its link',
-        'The settings tell whether everything is in sync, since when, and how much space you use',
+        'The settings tell whether everything is in sync, since when, how much space you use and with which Drive account',
         'When you connect Google Drive, a profile with no name takes the one of the account',
         'On a computer just start typing, or paste: it happens where the mouse is, with no button to press',
         'Whoever receives the link to spaces in a chat sees a preview',
