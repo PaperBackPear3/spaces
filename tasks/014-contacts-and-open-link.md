@@ -14,7 +14,13 @@ Per invitare qualcuno oggi si scrive la sua email. Chi invita sempre le stesse p
 
 ## Un link che basta da solo
 
-Drive permette di aprire una cartella a "chiunque abbia il link". Da provare con account veri: non sappiamo se il selettore di Google mostra quei file a chi non li ha mai aperti. E ha un prezzo: chiunque riceva il link, anche inoltrato, può entrare e modificare.
+**Come lo vuole il proprietario (29 dicembre 2026):** io creo il link, e il link dà accesso al mio spazio. Chi lo riceve lo apre e lo vede tra i suoi, senza dare permessi su nessun file e, per guardare, senza nemmeno collegare Drive. Se collega il suo Drive, può condividere anche i suoi spazi con me.
+
+**Guardare.** Drive permette di aprire una cartella a "chiunque abbia il link", solo in lettura. La pagina la leggerebbe con la chiave del sito, senza accesso. La documentazione di Google lo descrive in generale, non per ogni chiamata: lo dice il pulsante 3 di `tests/real/drive.html`. Serve che la chiave del progetto possa usare Google Drive API.
+
+**Modificare.** Qui Google mette un limite: con il permesso che chiede spaces, l'app tocca solo i file che ha creato o che la persona sceglie nella finestra di Google. Chi vuole anche scrivere passa da lì una volta, oppure scrive in un file suo che l'altra persona legge. Da decidere dopo la prova.
+
+**Il prezzo.** Chiunque riceva il link, anche inoltrato, vede lo spazio, finché non lo si chiude. Deve quindi esserci un modo per chiuderlo.
 
 ## Condividere una cosa sola
 

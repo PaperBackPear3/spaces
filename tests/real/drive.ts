@@ -14,7 +14,7 @@ import { memory } from '../../src/storage/memory.ts'
 
 speak(it)
 const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId } = import.meta.env
-const $ = (id: string) => document.getElementById(id)!, one = $('one') as HTMLButtonElement, two = $('two') as HTMLButtonElement
+const $ = (id: string) => document.getElementById(id)!, one = $('one') as HTMLButtonElement, two = $('two') as HTMLButtonElement, three = $('three') as HTMLButtonElement
 const later = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 /** The order of the keys means nothing, and Google changes it. */
 const flat = (x: unknown) => JSON.stringify(x, (_k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)
@@ -145,9 +145,43 @@ async function together(): Promise<void> {
   })
 }
 
+/* ---------- a link that is enough by itself: nobody signs in, nobody chooses files ---------- */
+
+async function openly(): Promise<void> {
+  const id = start(anna), A = anna.d, HOST = 'https://www.googleapis.com/drive/v3/files'
+  let doc = '', pack = '', folder = '', permission = '', keys = ''
+  /** As a person who has only the link: no token, only the key of the site. */
+  const stranger = async (path: string, query: Record<string, string>) => {
+    const r = await fetch(`${HOST}${path}?${new URLSearchParams({ ...query, key: apiKey! })}`, { cache: 'no-store', credentials: 'omit', ...(keys && { headers: { 'X-Goog-Drive-Resource-Keys': keys } }) })
+    if (!r.ok) { const e = ((await r.json().catch(() => ({}))) as { error?: { message?: string; errors?: { reason?: string }[] } }).error; throw new Error(`${r.status} ${e?.errors?.[0]?.reason ?? ''} ${(e?.message ?? '').replaceAll(apiKey!, '<key>').slice(0, 160)}`) }
+    return r
+  }
+  const owner = (path: string, method: string, body?: object) => fetch(`${HOST}${path}`, { method, headers: { Authorization: `Bearer ${anna.s.token()}`, 'Content-Type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) })
+  const reads = async () => (await stranger(`/${doc}`, { alt: 'media' })).json()
+
+  await check('Prepara lo spazio, un file e la cartella', async () => {
+    await A.write(sample(id, 'ciao')); await A.putFile(id, 'foto', new Blob([noise(2e5)])); await anna.share.link(id, 'Prova di spaces')
+    const g = (await A.lookup(id))!; doc = g.doc!.id; pack = g.pack!.id; folder = g.folder!.id
+  })
+  await check('Prima di aprirlo, con il solo link non si legge', async () => { const r = await reads().then(() => true, () => false); yes(!r, 'si legge già') })
+  await check('Apre la cartella a chi ha il link, solo per guardare', async () => {
+    const r = await owner(`/${folder}/permissions?fields=id`, 'POST', { type: 'anyone', role: 'reader', allowFileDiscovery: false }); yes(r.ok, `${r.status} ${(await r.clone().text()).slice(0, 160)}`)
+    permission = ((await r.json()) as { id: string }).id
+    const k = await Promise.all([doc, pack, folder].map(async (f) => [f, ((await (await owner(`/${f}?fields=resourceKey`, 'GET')).json()) as { resourceKey?: string }).resourceKey] as const))
+    keys = k.filter(([, v]) => v).map(([f, v]) => `${f}/${v}`).join(); return keys ? 'serve anche una chiave per file' : 'nessuna chiave in più'
+  })
+  await check('Senza accesso: legge lo spazio', async () => { const t = await until('lettura', () => reads().then(() => true, (e: Error) => { if (/service|SERVICE|not been used|disabled/.test(e.message)) throw e; return false })); same(await reads(), (await A.read(id))?.doc, 'spazio'); return t })
+  await check('Senza accesso: legge le foto', async () => same(await print(await (await stranger(`/${pack}`, { alt: 'media' })).blob()), await print(await anna.h.download(pack)), 'file'))
+  await check('Senza accesso: sa quando cambia', async () => { const r = await (await stranger(`/${doc}`, { fields: 'id,headRevisionId,modifiedTime,size' })).json() as { headRevisionId?: string; modifiedTime?: string }; yes(r.headRevisionId || r.modifiedTime, 'non dice niente'); return r.headRevisionId ? 'versione' : 'solo la data' })
+  await check('Senza accesso: elenca la cartella', async () => { const r = await (await stranger('', { q: `'${folder}' in parents and trashed=false`, fields: 'files(id)' })).json() as { files: unknown[] }; same(r.files.length, 2, 'file') })
+  await check('Senza accesso: vede una modifica', async () => { await A.write(sample(id, 'cambiato')); return until('modifica', async () => JSON.stringify(await reads()).includes('cambiato')) })
+  if (bea.s.signedIn()) await check('Con un secondo account collegato, senza scegliere file', async () => { const can = async (f: () => Promise<unknown>) => f().then(() => 'sì', () => 'no'); return `legge: ${await can(() => bea.h.get(doc))}` })
+  await check('Chiudendo il link non si legge più', async () => { const r = await owner(`/${folder}/permissions/${permission}`, 'DELETE'); yes(r.ok, String(r.status)); return until('chiusura', () => reads().then(() => false, () => true)) })
+}
+
 const run = (b: HTMLButtonElement, who: Someone, checks: () => Promise<void>, people: Someone[]) => async () => {
-  one.disabled = two.disabled = true
-  try { await who.s.signIn() } catch (e) { $('now').textContent = clean((e as Error).message); await report(`sign-in failed: ${clean((e as Error).message)}`); b.disabled = false; return }
+  one.disabled = two.disabled = three.disabled = true
+  try { await who.s.signIn() } catch (e) { $('now').textContent = clean((e as Error).message); await report(`sign-in failed: ${clean((e as Error).message)}`); b.disabled = three.disabled = false; return }
   try { await checks() } finally {
     // only what each one owns: a guest removes nothing of the other person
     await check('Pulizia: i file di prova vanno nel cestino', async () => { for (const p of people) await tidy(p); return until('elenco', async () => (await anna.only.list()).length === 0) })
@@ -155,13 +189,14 @@ const run = (b: HTMLButtonElement, who: Someone, checks: () => Promise<void>, pe
   }
   const bad = lines.filter((l) => !l.ok).length
   $('now').textContent = bad ? `Finito: ${bad} da guardare. I risultati sono già sul computer.` : 'Finito, tutto bene. I risultati sono già sul computer.'
-  two.disabled = false; await report('done')
+  two.disabled = three.disabled = false; await report('done')
 }
 if (!clientId || !apiKey || !appId) { $('now').textContent = 'Mancano i valori di Google in .env.local.'; one.disabled = true } else {
   // the script has to be there before the tap, or the browser blocks the window
   one.disabled = true
-  void Promise.all([anna.s.prepare(), bea.s.prepare()]).then(() => { one.disabled = two.disabled = false; void report('ready') }, (e) => { $('now').textContent = String(e); void report(`not ready: ${e}`) })
-  one.onclick = run(one, anna, alone, [anna]); 
+  void Promise.all([anna.s.prepare(), bea.s.prepare()]).then(() => { one.disabled = two.disabled = three.disabled = false; void report('ready') }, (e) => { $('now').textContent = String(e); void report(`not ready: ${e}`) })
+  one.onclick = run(one, anna, alone, [anna])
+  three.onclick = run(three, anna, openly, [anna])
   const pair = run(two, bea, together, [anna])
   // one window for each tap: a browser blocks the second one
   two.onclick = () => anna.s.signedIn() ? void pair() : void anna.s.signIn().then(() => { two.textContent = '2. Adesso scegli il secondo account'; $('now').textContent = 'Primo account collegato. Premi ancora il pulsante 2.' }, (e) => { $('now').textContent = clean((e as Error).message) })
