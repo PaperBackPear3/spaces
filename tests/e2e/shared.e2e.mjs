@@ -52,7 +52,8 @@ test('sharing: invite, come in, and see each other\'s changes', async ({ person,
   await anna.tap(anna.button('Chiudi le impostazioni')); await anna.tap(await anna.space('Vacanza'))
 
   const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Condividi'))])
-  await expect(anna.button('Copia il link')).toBeVisible(); await tab.close()
+  await expect(anna.button('Copia il link')).toBeVisible()
+  await tab.waitForURL('https://drive.google.com/**'); await tab.close() // closed while still opening, the browser hangs now and then
   const files = [...drive.files.values()], folder = files.find((f) => f.mimeType.includes('folder')), inside = files.filter((f) => f.parents.includes(folder.id))
   expect(inside.length, 'the document and its pack, nothing else').toBe(2)
   drive.share(folder.id, 'bea') // what Anna does in Drive's own page
