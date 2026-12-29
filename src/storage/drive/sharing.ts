@@ -81,6 +81,12 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
         return folderFor(id, name).then((r) => { tab.go(r.page); return r }, (e) => { tab.close(); throw e })
       },
 
+      async link(id, name) {
+        if (id === PERSONAL) throw new DriveError(words.mapIsYours)
+        if (!session.signedIn()) throw signInAgain()
+        return (await folderFor(id, name)).link
+      },
+
       async add(id, name, email, text) {
         if (id === PERSONAL) throw new DriveError(words.mapIsYours)
         if (!session.signedIn()) throw signInAgain()

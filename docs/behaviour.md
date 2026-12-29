@@ -10,7 +10,7 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 |---|---|
 | **Un tocco** | La usa: uno spazio si apre, a un gioco si gioca. Se non c'è niente da usare, mostra le azioni attorno |
 | **Due tocchi** | La prima delle sue azioni |
-| **Tieni premuto**, o tasto destro | Le azioni attorno: quattro al massimo, la prima è la principale, l'ultima la toglie |
+| **Tieni premuto**, o tasto destro | Le azioni attorno: quattro, cinque per uno spazio che si può condividere. La prima è la principale, l'ultima la toglie |
 | **Trascina** (con il dito dopo aver tenuto premuto, con il mouse subito) | La sposta |
 | **Lasciala sopra** qualcosa | Ci entra. Fermandosi sopra senza lasciare, si apre |
 | **Lancia** fuori dallo schermo | La toglie |
@@ -28,7 +28,7 @@ Due conseguenze:
 
 | Cosa | Un tocco | Due tocchi | Azioni attorno, in ordine |
 |---|---|---|---|
-| **Spazio** | Entra | Entra | Apri · Rinomina · Colora · Elimina (se è di altri: Togli) |
+| **Spazio** | Entra | Entra | Apri · Rinomina · Colora · Condividi · Elimina (se è di altri: Togli) |
 | **Nota** | Azioni | Scrive | Scrivi · Colora · Copia · Elimina |
 | **Link** | Azioni | Apre il sito | Apri · Copia · Elimina |
 | **Foto** | Azioni | Avvicina | Avvicina · Salva · Elimina |
@@ -36,6 +36,8 @@ Due conseguenze:
 | **File** | Azioni | Salva | Salva · Elimina |
 | **Gioco** | Fa la mossa. Se è piccolo, prima si avvicina | Due mosse | Rigioca · Elimina |
 | **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Elimina |
+
+**Condividi** c'è solo sugli spazi della mappa, con Drive collegabile: quelli dentro seguono lo spazio che li contiene [share: also from around a space of the map].
 
 Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 

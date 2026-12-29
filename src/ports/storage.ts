@@ -54,6 +54,8 @@ export interface StorageProvider {
 export interface Sharing {
   /** Shows or prepares the sharing and returns the link to send. Called from a tap. */
   invite(id: string, name: string): Promise<{ link: string }>
+  /** The link alone, for people who are already in. */
+  link(id: string, name: string): Promise<string>
   /**
    * Lets one person in, by address, and has the storage write to them. `text` gets the link and gives the words of that message.
    * `mailed` is false when they are in but the message did not leave: somebody has to send the link.

@@ -417,6 +417,7 @@ function spaceActions(s: Space): Action[] {
     { label: words.open, icon: icons.open, act: () => act(() => enter(s)) },
     { label: words.rename, icon: icons.name, act: () => act(() => renameSpace(s)) },
     { label: words.recolor, icon: icons.color, act: () => act(() => openLook(s.id)) },
+    ...(shareable(s) ? [{ label: words.share, icon: icons.share, act: () => act(() => share(s)) }] : []),
     { label: leave ? words.takeOff : words.remove, icon: icons.remove, danger: true, act: () => act(() => deleteSpace(s)), ...(leave && { full: words.takeOffMyMap }) },
   ]
 }
@@ -994,8 +995,8 @@ const failed = (e: unknown): void => { say(e instanceof Error ? e.message : Stri
 function showFar(): void {
   const top = !!here?.parent && !here.parent.parent
   // in the example it comes with the practice storage: before, there is nobody to invite
-  $('share').hidden = !far?.sharing || !top || (demo && !store.far)
-  if (inviting && inviting.id !== here?.id) closeInvite()
+  $('share').hidden = !here || !shareable(here)
+  if (inviting && here?.parent && inviting.id !== here.id) closeInvite()
   $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn()
 }
 async function connected(): Promise<void> {
@@ -1015,14 +1016,16 @@ async function takeName(): Promise<void> {
 // signIn first, with nothing before it: Google's window opens only straight from the tap
 function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), failed) }
 $('cloud').onclick = connect
-$('share').onclick = () => {
-  const s = current()
+$('share').onclick = () => share(current())
+/** A space of the map: what is inside follows it. */
+const shareable = (s: Space): boolean => !!far?.sharing && !!s.parent && !s.parent.parent && !(demo && !store.far)
+function share(s: Space): void {
   if (!far?.sharing) return
   if (!far.signedIn()) return void far.signIn().then(connected).then(() => say(words.connectedTapAgain), failed)
-  if (inviting) return closeInvite()
+  if (inviting?.id === s.id) return closeInvite()
   closeMenu(); closeLook(); press(null); hush()
   inviting = { id: s.id, name: s.name || words.unnamed }
-  $('inviteText').textContent = demo ? words.practiceOnly : words.inviteWhat; $('inviteDrive').hidden = demo
+  $('inviteText').textContent = demo ? words.practiceOnly : words.inviteWhat(s.name || words.unnamed); $('inviteDrive').hidden = demo
   $('invite').hidden = false; $('inviteEmail').focus()
 }
 let inviting: { readonly id: string; readonly name: string } | null = null
@@ -1030,6 +1033,15 @@ function closeInvite(): void { if (!inviting) return; inviting = null; $('invite
 const sendLink = (name: string, link: string): void => {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: name, url: link }).catch(() => {})
   else navigator.clipboard.writeText(link).then(() => say(words.linkCopied), () => say(link, undefined, undefined, { stay: true }))
+}
+$('inviteLink').onclick = () => {
+  const { id, name } = inviting!, b = $<HTMLButtonElement>('inviteLink')
+  b.disabled = true
+  far!.sharing!.link(id, name).then((link) => {
+    closeInvite()
+    // after a long wait the browser may want a new tap before it copies
+    navigator.clipboard.writeText(link).then(() => say(words.linkCopiedFor), () => say(words.linkReady, words.copyLink, () => sendLink(name, link), { stay: true }))
+  }, (e: unknown) => { $('inviteText').textContent = e instanceof Error ? e.message : String(e) }).finally(() => { b.disabled = false })
 }
 // Drive's page opens only straight from the tap
 $('inviteDrive').onclick = () => {

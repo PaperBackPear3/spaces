@@ -14,6 +14,11 @@ Oggi "Condividi" apre la pagina di Drive: lì si aggiunge la persona, poi si tor
 - [ ] La pagina di Drive resta a un tocco, per vedere o togliere le persone → `sharing: invite, come in, and see each other's changes`
 - [ ] Solo chi ha creato lo spazio può invitare, e agli altri l'app lo dice → `invite by email: only who made the space invites`
 - [ ] Nella mappa di esempio si può provare, senza mandare niente → `invite by email: in the example nothing leaves`
+- [ ] Condividi c'è anche tra le azioni attorno a uno spazio, senza doverci entrare → `share: also from around a space of the map`
+- [ ] Il pannello dice quale spazio sto condividendo → `share: also from around a space of the map`
+- [ ] Un tasto copia il link da mandare, e dice per chi funziona → `share: the link, without going to Drive`
+- [ ] Le azioni attorno restano tutte visibili e staccate, anche con Condividi → `share: also from around a space of the map`
+- [ ] Uno spazio dentro un altro non ha Condividi: segue quello che lo contiene → `share: also from around a space of the map`
 - [ ] L'indirizzo non viene salvato da spaces → `invite by email: the folder is shared and the other comes in`
 - [ ] L'email arriva davvero, e la cartella compare in "Condivisi con me" nel Drive dell'altra persona → by hand: due account Google veri
 

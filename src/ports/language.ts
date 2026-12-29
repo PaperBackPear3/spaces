@@ -136,7 +136,7 @@ export interface Words {
   readonly inviteSend: string
   readonly inviteSending: string
   /** Before writing: what will happen. */
-  readonly inviteWhat: string
+  inviteWhat(space: string): string
   /** To see who is in, or to take somebody out. */
   readonly inviteOnDrive: string
   readonly addressWrong: string
@@ -144,6 +144,8 @@ export interface Words {
   readonly thatIsYou: string
   invitedByMail(email: string): string
   readonly invitedNoMail: string
+  readonly linkCopiedFor: string
+  readonly linkReady: string
   /** Inside the mail Google sends. Plain text. */
   inviteMail(space: string, link: string): string
   readonly practiceOnly: string

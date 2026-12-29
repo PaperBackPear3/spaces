@@ -245,3 +245,22 @@ test('invite by email: only who made the space invites', async ({ person, drive 
   const bea = await person('bea', await share(anna, drive, 'Orto')); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
   await bea.tap(bea.button('Condividi')); await bea.page.keyboard.type('carla@example.com'); await bea.tap(bea.button('Invita')); await expect(bea.page.locator('#inviteText')).toContainText(/chi ha creato/i); expect(drive.mails).toEqual([])
 })
+
+test('share: also from around a space of the map', async ({ person, drive }) => {
+  const anna = await person('anna'), { page } = anna; await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni')); anna.count = 0
+  await anna.hold(await anna.space('Orto')); await page.waitForTimeout(400)
+  const b = await page.locator('#around button:visible, #shape').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, l: r.left, t: r.top, r: r.right, b: r.bottom } })), { width, height } = page.viewportSize()
+  expect(b.length).toBe(6); for (const k of b) { expect(k.l).toBeGreaterThanOrEqual(0); expect(k.t).toBeGreaterThanOrEqual(0); expect(k.r).toBeLessThanOrEqual(width); expect(k.b).toBeLessThanOrEqual(height) }
+  for (const [i, p] of b.entries()) for (const q of b.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.y - q.y), 'one never covers another').toBeGreaterThanOrEqual((p.w + q.w) / 2 - 1)
+  await anna.tap(page.locator('#around').getByRole('button', { name: 'Condividi' })); anna.within(2); await expect(page.locator('#inviteText')).toContainText('"Orto"'); await page.keyboard.type('bea@example.com'); await page.keyboard.press('Enter')
+  await expect(page.locator('#toast')).toContainText('Invito mandato'); expect(drive.mails.length).toBe(1); expect((await anna.state()).here, 'I stay on the map').toBe('')
+
+  await anna.tap(await anna.space('Orto')); await anna.hold(await anna.emptySpot({ inside: true })); await anna.tap(page.getByLabel('Nome dello spazio')); await page.keyboard.type('Semi'); await page.keyboard.press('Enter'); await anna.tap(page.getByRole('button', { name: /^Esci da/ }))
+  await anna.hold(await anna.space('Orto / Semi')); await expect(page.locator('#around').getByRole('button', { name: 'Apri' })).toBeVisible(); await expect(page.locator('#around').getByRole('button', { name: 'Condividi' })).toHaveCount(0)
+})
+
+test('share: the link, without going to Drive', async ({ person, drive }) => {
+  const anna = await ownSpace(person), { page } = anna; await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await anna.tap(anna.button('Condividi')); await anna.tap(anna.button('Copia il link')); await expect(page.locator('#toast')).toContainText('Funziona per chi hai invitato'); expect(page.context().pages().length).toBe(1)
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/#invite=drive\.\w+\.\w+$/); expect([...[...drive.files.values()].find((f) => f.mimeType.includes('folder')).shared]).toEqual([])
+})
