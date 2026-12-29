@@ -63,3 +63,13 @@ test('what only flies past is shown if it is there, and not prepared', async () 
   i.get('d', 'r', 100); await settle()
   assert.ok(i.get('d', 'r', 0))
 })
+
+test('looked for only on this device, it is asked for elsewhere as soon as it may be', async () => {
+  const asks: boolean[] = [], i = new Images(async (_d, _r, far) => { asks.push(far); return far ? new Blob(['x']) : null }, () => {})
+  for (let k = 0; k < 4; k++) { i.frame(); i.get('d', 'r', 100, false); await settle() }
+  assert.deepEqual(asks, [false], 'once, and nobody else is asked')
+  i.frame(); i.get('d', 'r', 100); await settle(); assert.ok(i.get('d', 'r', 100)); assert.deepEqual(asks, [false, true])
+  // and when it is opened while the device is still looking
+  const slow: (() => void)[] = [], j = new Images((_d, _r, far) => new Promise((ok) => slow.push(() => ok(far ? new Blob(['x']) : null))), () => {})
+  j.frame(); j.get('d', 'r', 100, false); j.get('d', 'r', 100); slow.shift()!(); await settle(); slow.shift()!(); await settle(); assert.ok(j.get('d', 'r', 100))
+})

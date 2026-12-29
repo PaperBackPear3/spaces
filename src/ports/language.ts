@@ -132,6 +132,7 @@ export interface Words {
   readonly anyLook: string
   readonly shape: string
   readonly layout: string
+  readonly closed: string
   readonly paperAndEdge: string
   readonly colors: string
   readonly letters: string

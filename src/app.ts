@@ -19,7 +19,8 @@ import { body } from './map/outline.ts'
 import { Painter, turned } from './map/painter.ts'
 import { Throw, type Speed } from './map/throw.ts'
 import { Tiles, byOrder, orders, type Border, type Setting } from './map/tiles.ts'
-import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
+import { summary } from './map/glimpse.ts'
+import { DUMP, MAP, all, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
@@ -59,7 +60,7 @@ const canvas = $<HTMLCanvasElement>('map'), ctx = canvas.getContext('2d', { alph
 const cam = new Camera()
 let root: Space, stale = true, here: Space | null = null
 
-const images = new Images((doc, ref) => store.getFile(doc, ref), () => { redraw(); if (dumpOpen) paintDump() })
+const images = new Images((doc, ref, far) => (far ? store : store.near).getFile(doc, ref), () => { redraw(); if (dumpOpen) paintDump() })
 const env: Env = {
   get theme() { return theme },
   /** The same on all my devices once the map is shared between them. */
@@ -68,8 +69,12 @@ const env: Env = {
   image(id, ref, w) {
     // what is in the hand does not grow with the map
     if (held && inHand(id)) return images.get(whole(id)?.doc ?? held.doc, ref, w * D)
-    const f = findThing(root, id), stays = !f || cam.meets(f.s.table.X + f.t.x * f.s.table.R, f.s.table.Y + f.t.y * f.s.table.R, f.t.w * f.s.table.R)
-    return images.get(f?.t.doc ?? MAP, ref, stays ? (w * D * cam.aim.k) / cam.k : 0)
+    const f = findThing(root, id), far = f ? undefined : findBrief(root, id)
+    // a space seen from outside shows what is already here: looking at the map asks nothing of anybody
+    if (far) return images.get(far.doc, ref, w * D, false)
+    const top = f && findSpace(root, f.t.doc)
+    const stays = !f || cam.meets(f.s.table.X + f.t.x * f.s.table.R, f.s.table.Y + f.t.y * f.s.table.R, f.t.w * f.s.table.R)
+    return images.get(f?.t.doc ?? MAP, ref, stays ? (w * D * cam.aim.k) / cam.k : 0, !top || painter.openness(top) > 0)
   },
   notify: (text) => say(text),
   edit: (id) => edit(id),
@@ -97,18 +102,38 @@ painter.bars = bars
 
 /* ---------- spaces are read when one gets near them: until then, their name and colour are enough ---------- */
 
-const HEADS = 'spaces.heads', heads = new Map<string, Head>(), unreadable = new Set<string>()
+const HEADS = 'spaces.heads', heads = new Map<string, Head>(), unreadable = new Set<string>(), summed = new Map<string, string>()
 if (!demo) try { for (const [id, h] of Object.entries(JSON.parse(localStorage.getItem(HEADS) ?? '{}') as Record<string, Head>)) heads.set(id, h) } catch { /* only a shortcut: they come from the spaces */ }
 function need(id: string): void {
   if (store.loaded(id) || unreadable.has(id)) return
   store.load(id).catch((e) => { if (unreadable.has(id)) return; unreadable.add(id); console.error(id, e); failed(words.cannotOpen(heads.get(id)?.name ?? '')) })
 }
+/** Read once only to know what shows from outside, one after the other. One that cannot be read shows its name, and says why when somebody goes there. */
+const looking = new Set<string>()
+let inTurn: Promise<unknown> = Promise.resolve()
+function lookInto(id: string): void {
+  if (looking.has(id) || unreadable.has(id)) return
+  looking.add(id); inTurn = inTurn.then(async () => { if (theme.inside) await store.load(id); else looking.delete(id) }).catch((e) => console.error(id, e))
+}
 function keepHeads(): void {
   let news = false
-  for (const { id, ready, name, color } of root.spaces) {
-    const h = heads.get(id)
-    if (!ready) { if (!h) need(id) } else if (h?.name !== name || h.color !== color) { heads.set(id, { name, color }); news = true }
+  const there = new Set(root.spaces.map((s) => s.id))
+  for (const s of root.spaces) {
+    const { id, ready, name, color } = s, h = heads.get(id), shows = theme.inside && !s.shut
+    if (!ready) {
+      if (!h) need(id)
+      else if (!shows && h.inside) { heads.set(id, { name: h.name, color: h.color }); news = true }
+      else if (shows && !h.inside) lookInto(id)
+      continue
+    }
+    const now = `${store.rev(id)} ${shows}`
+    if (summed.get(id) === now && h) continue
+    // what is not seen from outside is not written outside either
+    const head: Head = { name, color, ...(shows && { inside: summary(s, (o) => painter.ratio(o), (o) => painter.contentOf(o).brief?.(o) ?? o) }) }
+    summed.set(id, now)
+    if (JSON.stringify(head) !== JSON.stringify(h)) { heads.set(id, head); news = true }
   }
+  for (const id of heads.keys()) if (!there.has(id)) { heads.delete(id); summed.delete(id); news = true }
   if (news && !demo) try { localStorage.setItem(HEADS, JSON.stringify(Object.fromEntries(heads))) } catch { /* they will be read from the spaces */ }
 }
 
@@ -1245,11 +1270,11 @@ function paintLook(): void {
   if (coloring && !note && !findSpace(root, coloring)) return closeLook()
   const s = (coloring && findSpace(root, coloring)) || current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
   // buttons replaced under a finger lose the tap: they change only when what they show does
-  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, onlyMe, !!strokes, penColor, sheet(), theme.id, look.changing, own()])
+  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, s.shut, onlyMe, !!strokes, penColor, sheet(), theme.id, look.changing, own()])
   if (now === painted && $('look').querySelector('button')) return
   painted = now
   const choice = (act: () => void) => () => { act(); paintLook(); redraw() }
-  options.hidden = !strokes && (!!note || !s.parent || s.people < 2)
+  options.hidden = !strokes && (!!note || !s.parent || (s.people < 2 && !theme.inside))
   // the look is that of the whole map: it is chosen from there
   if (s.parent || note) look.changing = false
   if (strokes || s.parent || note) $('looks').replaceChildren(); else look.paint($('looks'))
@@ -1263,7 +1288,7 @@ function paintLook(): void {
     options.replaceChildren()
   } else {
     colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), theme.tint(c), colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
-    options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []))
+    options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []), ...(theme.inside ? [text(words.ingredients.closed.name, () => revise(MAP, `mine_${s.id}`, { type: 'mine', closed: s.shut ? null : 'name' }), s.shut)] : []))
   }
   colors.scrollLeft = keep
   // the panel can be tall: what undoes the last choice stays in sight, just above it
@@ -1677,7 +1702,7 @@ const state = () => {
   const spaces = [], items = []
   for (const s of all(root)) {
     const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
-    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
+    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shows: painter.seen.get(s.id) ?? [], shut: s.shut, shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
     for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
   return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || tiles.moving || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }

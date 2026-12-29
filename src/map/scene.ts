@@ -1,6 +1,7 @@
 import type { Store } from '../core/store.ts'
 import { read, type Doc, type Obj } from '../core/document.ts'
 import { seedOf } from '../core/math.ts'
+import type { Inside } from './glimpse.ts'
 
 /**
  * Two kinds of document. "map" is mine: where I keep each space, the colours only I see, the dump, the sheet.
@@ -22,6 +23,12 @@ export interface Space extends Frame {
   readonly color: string
   readonly mine: string | null
   readonly seed: number
+  /** The first identifier it had, when it is another one now: the seed comes from there. */
+  readonly look: string
+  /** Only its name is seen from outside: chosen by me, for me. */
+  readonly shut: boolean
+  /** The biggest of what is inside, while the rest has not been read. */
+  readonly brief: Inside | null
   readonly parent: Space | null
   readonly spaces: Space[]
   readonly things: Thing[]
@@ -56,7 +63,7 @@ const orderOf = (o: Obj, x: number, y: number, unit: number): number => num(o['o
 const sizeOf = (o: Obj, r: number, unit: number): number => { const v = o['size']; return v === 1 || v === 2 || v === 4 ? v : r < unit * 0.7 ? 1 : r < unit * 1.4 ? 2 : 4 }
 
 /** What a closed space shows. Kept aside, so the map can be drawn without reading what is inside. */
-export interface Head { readonly name: string; readonly color: string }
+export interface Head { readonly name: string; readonly color: string; /** The biggest of what is inside, when it is seen from outside too. */ readonly inside?: { readonly things: readonly Obj[]; readonly spaces: readonly Obj[] } }
 
 /** The objects of a document, by parent. Worked out again only when that document changes: the others keep theirs. */
 interface Parsed { readonly rev: number; readonly base: Obj | undefined; readonly children: ReadonlyMap<string, readonly Obj[]> }
@@ -75,23 +82,23 @@ function parse(d: Doc, rev: number): Parsed {
 
 /** Builds the tree of spaces from the documents. Cheap, and done again only when something changes. */
 export function build(store: Store, colors: readonly string[], heads: ReadonlyMap<string, Head> = new Map()): Space {
-  const root: Space = { id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1, order: 0, size: 1, tile: null, table: { X: 0, Y: 0, R: 1 } }
+  const root: Space = { id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, look: '', shut: false, brief: null, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1, order: 0, size: 1, tile: null, table: { X: 0, Y: 0, R: 1 } }
   const map = store.doc(MAP)
   if (!map) return root
   /** `at` is where its place is written. */
-  const add = (o: Obj, at: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
-    const s: Space = {
-      id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(read(map, `mine_${o.id}`)?.['color']) ?? null,
+  const make = (o: Obj, at: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
+    const me = read(map, `mine_${o.id}`), s: Space = {
+      id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(me?.['color']) ?? null, shut: me?.['closed'] === 'name', look: str(o['look']) || o.id, brief: null,
       // one that has changed document has a new id, and keeps its shape
       seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, who, faces: [...who.values()].map(({ name, color }) => ({ letter: ([...name][0] ?? '?').toUpperCase(), color })), ready, x, y, r, X: 0, Y: 0, R: 0,
       order: orderOf(at, x, y, parent.parent ? 0.22 : 150), size: sizeOf(at, r, parent.parent ? 0.22 : 150), tile: null, table: NOWHERE,
     }
     s.table = s
-    parent.spaces.push(s)
     place(s)
     return s
   }
-  const put = (o: Obj, doc: string, s: Space) => s.things.push({ o, doc, x: num(o['x'], 0), y: num(o['y'], 0), w: size(o['w'], 0.3) })
+  const add = (...a: Parameters<typeof make>): Space => { const s = make(...a); a[3].spaces.push(s); return s }
+  const thing = (o: Obj, doc: string): Thing => ({ o, doc, x: num(o['x'], 0), y: num(o['y'], 0), w: size(o['w'], 0.3) }), put = (o: Obj, doc: string, s: Space) => s.things.push(thing(o, doc))
 
   for (const id in map.objects) {
     const o = read(map, id)
@@ -99,7 +106,10 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
     if (o['parent'] === MAP) put(o, MAP, root)
     if (o.type !== 'place') continue
     const at = [num(o['x'], 0), num(o['y'], 0), size(o['r'], 150)] as const
-    if (store.has(id) && !store.loaded(id)) { add({ id, type: 'space', look: o['look'] ?? '', ...heads.get(id) }, o, id, root, ...at, Math.max(1, store.people(id).length), NOBODY, false); continue }
+    if (store.has(id) && !store.loaded(id)) { const h = heads.get(id), s = add({ id, type: 'space', look: o['look'] ?? '', name: h?.name ?? '', color: h?.color ?? null }, o, id, root, ...at, Math.max(1, store.people(id).length), NOBODY, false)
+      if (h?.inside) (s as { brief: Inside }).brief = { things: h.inside.things.map((t) => thing(t, id)), spaces: h.inside.spaces.map((k) => make(k, k, id, s, num(k['x'], 0), num(k['y'], 0), size(k['r'], 0.22), 1, NOBODY, false)) }
+      continue
+    }
     const d = store.doc(id), { base, children } = d ? parse(d, store.rev(id)) : NOTHING
     if (!d || !base) continue
     const inside = store.people(id), people = Math.max(1, inside.length), me = read(map, 'me')
@@ -138,15 +148,17 @@ export const colorOf = (s: Space): string => s.mine ?? s.color
 export const pathOf = (s: Space): Space[] => { const p: Space[] = []; for (let k: Space | null = s; k?.parent; k = k.parent) p.unshift(k); return p }
 export function* all(s: Space): Generator<Space> { yield s; for (const k of s.spaces) yield* all(k) }
 /** Where everything is, by id. Built the first time somebody asks: while drawing, looking through the whole map for each photo would cost more than the photo. */
-const indexes = new WeakMap<Space, { spaces: Map<string, Space>; things: Map<string, { s: Space; t: Thing }> }>()
+const indexes = new WeakMap<Space, { spaces: Map<string, Space>; things: Map<string, { s: Space; t: Thing }>; briefs: Map<string, Thing> }>()
 function indexOf(root: Space) {
   let i = indexes.get(root)
   if (!i) {
-    i = { spaces: new Map(), things: new Map() }
-    for (const s of all(root)) { if (!i.spaces.has(s.id)) i.spaces.set(s.id, s); for (const t of s.things) if (!i.things.has(t.o.id)) i.things.set(t.o.id, { s, t }) }
+    i = { spaces: new Map(), things: new Map(), briefs: new Map() }
+    for (const s of all(root)) { if (!i.spaces.has(s.id)) i.spaces.set(s.id, s); for (const t of s.things) if (!i.things.has(t.o.id)) i.things.set(t.o.id, { s, t }); for (const t of s.brief?.things ?? []) i.briefs.set(t.o.id, t) }
     indexes.set(root, i)
   }
   return i
 }
 export const findSpace = (root: Space, id: string): Space | undefined => indexOf(root).spaces.get(id)
 export const findThing = (root: Space, id: string): { s: Space; t: Thing } | undefined => indexOf(root).things.get(id)
+/** One of those that are only seen from outside: there is nothing one can do with it. */
+export const findBrief = (root: Space, id: string): Thing | undefined => indexOf(root).briefs.get(id)

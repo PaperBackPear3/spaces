@@ -1,31 +1,7 @@
 // Spaces are read only when one gets near them, and what breaks stops nothing but itself.
-import { test as base, expect } from '@playwright/test'
 import { Hands } from './hands.mjs'
+import { doc, expect, fields, NAMES, nine, test } from './saved.mjs'
 
-const S = '000000001-0000-test', fields = (v) => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, [x, S]]))
-const doc = (id, objects) => ({ format: 1, id, objects: Object.fromEntries(Object.entries(objects).map(([k, v]) => [k, fields(v)])) })
-const NAMES = ['Uno', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove']
-const nine = () => [
-  doc('map', { me: { type: 'me', who: 'test' }, ...Object.fromEntries(NAMES.map((n, i) => [n, { type: 'place', x: (i % 3) * 320, y: Math.floor(i / 3) * 320, r: 140 }])) }),
-  ...NAMES.map((n) => doc(n, { [n]: { type: 'space', name: n, color: '#b3def5' }, [`${n}-note`]: { type: 'note', parent: n, x: 0.15, y: 0.2, w: 0.3, z: 5, bg: 1, text: `nota ${n}` } })),
-]
-
-const test = base.extend({
-  /** Opens the app on these documents. The first visit learns names and colours, the second is the one of every day. */
-  visit: async ({ page, hasTouch }, use) => {
-    await use(async (docs, visits = 2) => {
-      await page.goto('/'); await page.waitForFunction(() => window.spaces)
-      await page.evaluate(async (docs) => {
-        const db = await new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => ok(r.result) }), t = db.transaction('docs', 'readwrite')
-        for (const d of docs) t.objectStore('docs').put({ doc: d, v: 1 }, d.id)
-        await new Promise((ok) => { t.oncomplete = ok }); db.close()
-      }, docs)
-      const hands = new Hands(page, await page.context().newCDPSession(page), !!hasTouch)
-      for (let i = 0; i < visits; i++) { await page.reload(); await hands.settle(); await page.waitForTimeout(150) }
-      return hands
-    })
-  },
-})
 const names = async (hands) => (await hands.state()).spaces.map((s) => s.name)
 
 test('spaces: opening the map reads none of them, going in reads that one', async ({ visit }) => {

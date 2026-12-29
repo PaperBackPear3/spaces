@@ -3,7 +3,7 @@ const WIDTHS = [256, 640, Infinity]
 /** Prepared together: more than this and the first one to be seen waits for the others. */
 const TOGETHER = 3
 
-interface Picture { readonly doc: string; bitmap?: ImageBitmap; width: number; wanted: number; asked: number; busy: boolean; failed: boolean }
+interface Picture { readonly doc: string; bitmap?: ImageBitmap; width: number; wanted: number; asked: number; busy: boolean; failed: boolean; /** Whether it may be asked for elsewhere, or only looked for on this device. */ far: boolean }
 
 /**
  * Pictures ready to be drawn, only the ones on screen and only as big as they are seen: a full one takes eight megabytes.
@@ -13,18 +13,19 @@ export class Images {
   #all = new Map<string, Picture>()
   #frame = 0
   #busy = 0
-  readonly fetchBlob: (doc: string, ref: string) => Promise<Blob | null>
+  readonly fetchBlob: (doc: string, ref: string, far: boolean) => Promise<Blob | null>
   readonly onReady: () => void
   readonly budget: number
-  constructor(fetchBlob: (doc: string, ref: string) => Promise<Blob | null>, onReady: () => void, budget = 64e6) { this.fetchBlob = fetchBlob; this.onReady = onReady; this.budget = budget }
+  constructor(fetchBlob: (doc: string, ref: string, far: boolean) => Promise<Blob | null>, onReady: () => void, budget = 64e6) { this.fetchBlob = fetchBlob; this.onReady = onReady; this.budget = budget }
 
   /** To call before drawing: what is asked for from here on is what is on screen. */
   frame(): void { this.#frame++ }
 
-  /** The picture, if there is one, even smaller than `px`: the right one replaces it when it is ready. With 0, only what is there already. */
-  get(doc: string, ref: string, px = Infinity): ImageBitmap | undefined {
+  /** The picture, if there is one, even smaller than `px`: the right one replaces it when it is ready. With 0, only what is there already. Without `far` nothing is asked of anybody, and not having found it here does not count when it may be asked for. */
+  get(doc: string, ref: string, px = Infinity, far = true): ImageBitmap | undefined {
     let p = this.#all.get(ref)
-    if (!p) this.#all.set(ref, (p = { doc, width: 0, wanted: 0, asked: 0, busy: false, failed: false }))
+    if (!p) this.#all.set(ref, (p = { doc, width: 0, wanted: 0, asked: 0, busy: false, failed: false, far }))
+    if (far && !p.far) { p.far = true; p.failed = false }
     p.asked = this.#frame
     // a little stretching cannot be seen
     p.wanted = px > 0 ? WIDTHS.find((w) => px <= w * 1.2)! : 0
@@ -44,16 +45,16 @@ export class Images {
   }
 
   async #prepare(ref: string, p: Picture): Promise<void> {
-    const width = p.wanted
+    const width = p.wanted, { far } = p
     p.busy = true; this.#busy++
     try {
-      const blob = await this.fetchBlob(p.doc, ref)
+      const blob = await this.fetchBlob(p.doc, ref, far)
       if (!blob) throw new Error('not here')
       const bitmap = await (width === Infinity ? createImageBitmap(blob) : createImageBitmap(blob, { resizeWidth: width, resizeQuality: 'medium' }).catch(() => createImageBitmap(blob)))
       p.bitmap?.close()
       p.bitmap = bitmap; p.width = width
       this.#tidy()
-    } catch { p.failed = true }
+    } catch { p.failed = far === p.far }
     p.busy = false; this.#busy--
     // even after a failure: the others are waiting
     this.onReady(); this.#next()

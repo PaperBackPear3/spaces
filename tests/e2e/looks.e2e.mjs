@@ -115,7 +115,8 @@ for (const name of ['Ritagli', 'Mattonelle', 'Quaderno']) test.describe(name, ()
   await wear(hands, name); const { buttons, ...rest } = await tour()
   // the tiles show more of what is inside: what was in sight before has to be there, the same
   expect(buttons.filter((b) => b !== 'Annulla')).toEqual(before); expect(Object.keys(rest)).toEqual(expect.arrayContaining(Object.keys(others)))
-  for (const k in others) expect(rest[k].filter((b) => b !== 'Annulla'), k).toEqual(others[k].filter((b) => b !== 'Annulla'))
+  // these looks let one see inside: with the colours of a space there is one more, to show only its name
+  for (const k in others) expect(rest[k].filter((b) => b !== 'Annulla'), k).toEqual([...others[k].filter((b) => b !== 'Annulla'), ...(k.startsWith('colours ') ? ['Solo il nome'] : [])])
   // a match goes on with the same moves
   await hands.enter('Spazio con Marco'); const g = (await hands.state()).items.find((i) => i.type === 'game'); await hands.tap(g); await hands.tap((await hands.state()).items.find((i) => i.id === g.id)); await expect(hands.button('Annulla')).toBeVisible()
 }) })
@@ -198,7 +199,7 @@ for (const [name, look] of Object.entries(LOOKS)) test.describe(name, () => {
     await hands.tap(page.locator('#exit')); await expect.poll(async () => (await hands.state()).here).toBe(''); await hands.settle()
     // a big one, then smaller and smaller, down to a finger wide
     for (let i = 0; i < 4; i++) {
-      const s = await hands.space(word), rows = (await said()).filter((l) => Math.hypot(l.x - s.x, l.y - s.y) < s.r && word.includes(l.t.replace('…', '')) && l.t.length > 1), all = rows.map((l) => l.t).join('')
+      const s = await hands.space(word), inside = (l) => s.shows.some((i) => Math.abs(l.x + l.w / 2 - i.x) < i.w / 2 + 2 && Math.abs(l.y - i.y) < i.h / 2 + 2), rows = (await said()).filter((l) => Math.hypot(l.x - s.x, l.y - s.y) < s.r && word.includes(l.t.replace('…', '')) && l.t.length > 1 && !inside(l)), all = rows.map((l) => l.t).join('')
       expect(rows.length, `${Math.round(s.r)} wide`).toBeGreaterThan(1); expect(all === word || (all.endsWith('…') && word.startsWith(all.slice(0, -1))), all).toBe(true); if (s.r > 45) expect(all).toBe(word)
       for (const l of rows) { expect(l.px, `${Math.round(s.r)} wide: letters`).toBeGreaterThan(7); expect(l.w).toBeLessThan(s.r * 1.65) }
       if (s.r < 32) break

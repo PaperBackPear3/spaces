@@ -26,6 +26,15 @@ export const note: Content = {
     card(c, env, w, w * this.ratio(c, o, env), noteColor(o, env.theme))
     lines(c, env, wrap(c, env, str(o['text']), NOTE.size, NOTE.width, 14), w, NOTE.x, 0.185, NOTE.size, NOTE.step)
   },
+  /** The first words, in bigger letters. */
+  glimpse(c, o, w, env) {
+    const text = str(o['text']), h = this.ratio(c, o, env), said = new Set(text.split(/\s+/))
+    const at = (k: number): readonly string[] => wrap(c, env, text, NOTE.size * k, NOTE.width, Math.max(1, Math.floor((h - 0.1) / (NOTE.step * k))))
+    // not so big as to break a word
+    const k = [1.75, 1.4].find((k) => at(k).every((l) => l.endsWith('…') || said.has(l.split(' ').at(-1)!))) ?? 1.15, size = NOTE.size * k
+    card(c, env, w, w * h, noteColor(o, env.theme))
+    lines(c, env, at(k), w, NOTE.x, 0.09 + size * 0.9, size, NOTE.step * k)
+  },
   choices: (o, env) => [
     { label: words.edit, icon: 'edit', onMap: true, changes: true, act: () => env.edit(o.id) }, { label: words.recolor, icon: 'color', changes: true, act: () => env.recolor(o.id) },
     { label: words.copy, icon: 'copy', act: () => env.copy(str(o['text'])) },
@@ -119,6 +128,11 @@ export const drawing: Content = {
     }
   },
   turns: true,
+  /** Fewer points: at that size nobody could tell. */
+  brief(o) {
+    const l = Array.isArray(o['strokes']) ? (o['strokes'] as Stroke[]).slice(0, 40) : [], n = l.reduce((t, s) => t + s.length / 2, 0), each = Math.max(1, Math.ceil(n / 130))
+    return { ...o, strokes: l.map(([color, ...p]): Stroke => [color, ...p.filter((_, i) => (i >> 1) % each === 0 || i >= p.length - 2).map((v) => Math.round(v * 100) / 100)]) }
+  },
   choices: (o, env) => [{ label: words.closer, icon: 'closer', onMap: true, act: () => env.closer(o.id) }],
   describe: () => words.drawing,
 }

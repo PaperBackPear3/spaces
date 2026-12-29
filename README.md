@@ -21,7 +21,8 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | C'è                                                                  | Non c'è ancora                                       |
 | -------------------------------------------------------------------- | ---------------------------------------------------- |
 | Spazi dentro spazi, colore per tutti o solo per me                   | Spazi fissati, e più spazi insieme sullo schermo     |
-| Aspetti per la mappa: Pastello, Mattonelle, Ritagli, Quaderno, o uno fatto da te | Vedere l'interno di uno spazio già da fuori |
+| Aspetti per la mappa: Pastello, Mattonelle, Ritagli, Quaderno, o uno fatto da te | Aspetti prestati da un'altra persona |
+| L'interno di uno spazio si vede già da fuori                         |                                                      |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
 | Tris, Forza 4, Quadretti, in due, anche a distanza di giorni         | [Giochi in più di due](src/games/README.md), carte   |
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |

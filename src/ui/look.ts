@@ -93,6 +93,7 @@ export function lookMenu(host: LookHost) {
     ]))
     if (!changing) return out
     const { parts } = looks, has = full(), name = <K extends Part>(k: K, v: Ingredients[K]): string => (words.ingredients[k] as Record<Ingredients[K], string>)[v]
+    const said = <K extends 'layout' | 'closed'>(k: K): HTMLElement => line(words[k], parts[k].map((v) => named(pick(name(k, v), '', now[k] === v, () => make({ [k]: v }), 'text'), name(k, v))))
     const one = <K extends Part>(k: K, v: Ingredients[K], inside: Element): HTMLButtonElement => pick(name(k, v), inside, now[k] === v, () => make({ [k]: v }))
     const dots = (v: Ingredients['palette']): Element => {
       const t = looks.of({ ...has, palette: v }), g = document.createElement('i')
@@ -102,7 +103,7 @@ export function lookMenu(host: LookHost) {
     const bar = document.createElement('b')
     out.push(
       line(words.shape, [...parts.shape.filter((v) => v !== 'mine' || has.radii).map((v) => one('shape', v, sample('shape', { ...has, shape: v }, 5))), named(pick(words.drawYours, icon(icons.color), undefined, host.draw, 'text'), words.drawYours)]),
-      line(words.layout, parts.layout.map((v) => named(pick(name('layout', v), '', now.layout === v, () => make({ layout: v }), 'text'), name('layout', v)))),
+      said('layout'), said('closed'),
       line(words.paperAndEdge, [
         ...parts.fill.map((v) => one('fill', v, sample('fill', { ...has, fill: v, shape: 'pebble', edge: 'none' }, 0))), bar,
         ...parts.edge.map((v) => one('edge', v, sample('edge', { ...has, edge: v, fill: 'tempera', palette: 'sand', shape: 'cloud' }, 9)))]),

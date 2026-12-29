@@ -20,6 +20,8 @@ What the map looks like. A look is a **recipe**: a few words, each the name of a
 
 **How the spaces are laid out is part of the look** (`layout`): free, one against the other, or with some air between. The look only says how wide the gap is (`tiles`); where each goes is up to `map/tiles.ts`. A recipe without it, saved before tiles existed, is free. The dice puts only squares in tiles: a cloud in a tile leaves holes at the corners.
 
+**Whether one sees into a closed space is part of the look too** (`closed`): `inside` or `name`. A recipe without it shows only the name, as the map always did, and so does `pastel`. A single space can be told to show only its name, whatever the look: that is written on one's own map (`mine_<id>`), next to the colour one gave it.
+
 **What a person draws or photographs becomes numbers.** The line drawn with a finger is kept as 72 distances from its middle, with the area of a circle: spaces keep their size, and touching, handle and outline work as with any shape. Of the photo only ten colours, the ink and the sheet are kept; the picture itself is not saved and goes nowhere. Both stay in the recipe while something else is in use, so that trying another shape does not lose them.
 
 **What does not change with the look:** buttons, panels and boards of the games. Only the paper and the letters of the cards do, through `card`, `titleFont` and `textFont`.

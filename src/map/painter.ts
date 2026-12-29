@@ -4,7 +4,9 @@ import { broken } from '../content/basic.ts'
 import { clamp, smooth } from '../core/math.ts'
 import { words } from '../core/words.ts'
 import type { Camera } from './camera.ts'
-import { body, contains, reach, trace } from './outline.ts'
+import { arrange, biggest, type Item } from './glimpse.ts'
+import { body, contains, reach, room, trace } from './outline.ts'
+import type { Rect } from './pack.ts'
 import { colorOf, type Space, type Thing } from './scene.ts'
 
 /** How big, compared with the space one is inside of, a space is when it gets read: before it starts to open. */
@@ -44,6 +46,10 @@ export class Painter {
   readonly #fits = new Map<string, { readonly rows: readonly string[]; readonly px: number }>()
   /** The font set last by the names, or nothing when somebody else may have changed it. */
   #font = ''
+
+  /** What each closed space is letting one see, and where: for the tests. */
+  readonly seen = new Map<string, readonly { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }[]>()
+  readonly #items = new WeakMap<Space, { readonly n: number; readonly hidden: ReadonlySet<string>; readonly l: readonly Item[] }>()
 
   constructor(c: CanvasRenderingContext2D, cam: Camera, env: Env, contentOf: (o: Obj) => Content) { this.c = c; this.cam = cam; this.env = env; this.#contentOf = contentOf }
 
@@ -115,7 +121,7 @@ export class Painter {
   /** The letters have changed: a font has arrived. */
   forget(): void { this.#fits.clear() }
 
-  draw(root: Space): void { this.#font = ''; this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
+  draw(root: Space): void { this.seen.clear(); this.#font = ''; this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
   /** One that is in the hand: over everything else, wherever it says it is. */
   carried(s: Space): void { this.#font = ''; this.#space(s, 0.85); this.c.globalAlpha = 1 }
 
@@ -130,12 +136,12 @@ export class Painter {
     c.restore()
   }
 
-  thing(o: Obj, x: number, y: number, w: number): void {
+  thing(o: Obj, x: number, y: number, w: number, small = false): void {
     const { c } = this
     this.#safe(o, (k) => {
       c.save(); c.translate(x, y); c.rotate(turned(o))
       c.translate(-w / 2, (-w * k.ratio(c, o, this.env)) / 2)
-      k.draw(c, o, w, this.env)
+      if (small && k.glimpse) k.glimpse(c, o, w, this.env); else k.draw(c, o, w, this.env)
       c.restore()
     })
   }
@@ -151,13 +157,51 @@ export class Painter {
     return r > cam.full && this.openness(s) === 1 && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.985 * reach(this.env.theme, s.seed).least
   }
 
-  #inside(s: Space, A: number): void {
+  /** What a space lets one see while it is closed: a few things, and fewer where there is less room. */
+  #window(s: Space): readonly Item[] {
+    if (!this.env.theme.inside || s.shut) return []
+    const n = (this.cam.W > 700 ? 3 : 2) + (this.env.theme.tiles === null ? 0 : 1), was = this.#items.get(s)
+    if (was?.n === n && was.hidden === this.hidden) return was.l
+    const l = biggest(s.ready ? s : s.brief ?? { things: [], spaces: [] }, n, (o) => this.ratio(o), this.hidden)
+    this.#items.set(s, { n, hidden: this.hidden, l })
+    return l
+  }
+  /** They are in `box` as they are inside, only closer. While the space opens (`e` from 0 to 1) each flies to its real place: there is no jump between what was seen and what is there. */
+  #glimpse(s: Space, l: readonly Item[], box: Rect, A: number, e: number): void {
+    const { c, cam } = this, { theme } = this.env, T = s.table, k = cam.k, gap = Math.min(8, box.w * 0.05), mix = (a: number, b: number): number => a + (b - a) * e, at = arrange(l, box)
+    const seen: { id: string; x: number; y: number; w: number; h: number }[] = []; this.seen.set(s.id, seen)
+    l.forEach((i, n) => {
+      const q = at[n]!, w = Math.max(q.w - gap, 1), h = Math.max(q.h - gap, 1), x = q.x + q.w / 2, y = q.y + q.h / 2, X = cam.sx(T.X + i.x * T.R), Y = cam.sy(T.Y + i.y * T.R)
+      if (i.s) {
+        // one inside another: only its name, there is no end otherwise
+        const o = i.s, m = Math.min(w, h) / 2, b = s.ready ? body(theme, o) : { x: T.X + i.x * T.R, y: T.Y + i.y * T.R, rx: o.r * T.R, ry: o.r * T.R }, tile = theme.tiles !== null, f = tile ? 1 / theme.edge(o.seed, 0) : 1
+        const a = { x: mix(x, cam.sx(b.x)), y: mix(y, cam.sy(b.y)), rx: mix(tile ? (w / 2) * f : m, b.rx * k), ry: mix(tile ? (h / 2) * f : m, b.ry * k) }
+        seen.push({ id: i.id, x: a.x, y: a.y, w: (2 * a.rx) / f, h: (2 * a.ry) / f }); c.globalAlpha = A; theme.space(c, o.seed, colorOf(o), { ...a, r: Math.min(a.rx, a.ry), open: 0 })
+        return void this.#name(o, a.x, a.y, Math.min(a.rx, a.ry * 1.4), A, 0, 0, false)
+      }
+      const ratio = this.ratio(i.t.o), W0 = Math.min(w, h / ratio), W = mix(W0, i.t.w * T.R * k), full = W0 >= 100 ? 1 : smooth(0.2, 0.8, e)
+      seen.push({ id: i.id, x: mix(x, X), y: mix(y, Y), w: W, h: W * ratio })
+      if (full < 1) { c.globalAlpha = A; this.thing(i.t.o, mix(x, X), mix(y, Y), W, true) }
+      if (full > 0) { c.globalAlpha = A * full; this.thing(i.t.o, mix(x, X), mix(y, Y), W) }
+      this.#font = ''
+    })
+  }
+  /** How big the name is when it is over what shows of the inside, and how much of the space it takes. */
+  #over(s: Space, r: number): { readonly px: number; readonly tall: number } { const { rows, px } = this.#fit(s.name || words.unnamed, r, 16), p = Math.min(px * 0.72, 24); return { px: p, tall: rows.length * p * 1.12 } }
+  /** Name and, where there is room, what is inside. A name that would be too small to read, or would leave no room, stays alone. `area`: where the space is on the screen, `top` and `low` how much of it no button covers. */
+  #front(s: Space, area: { readonly x: number; readonly y: number; readonly rx: number; readonly ry: number }, l: readonly Item[], x: number, y: number, r: number, A: number, open: number, top = -Infinity, low = Infinity): void {
+    const q = room(this.env.theme, s.seed), w = q.w * area.rx * 0.95, h = q.h * area.ry * 0.95, X = area.x + q.x * area.rx, Y = area.y + q.y * area.ry, y0 = Math.max(Y - h, top), y1 = Math.min(Y + h, low)
+    const over = this.#over(s, r), up = l.length && over.px > 8.5 && over.tall < (y1 - y0) * 0.45 ? smooth(40, 40.6, Math.min(w, (y1 - y0) / 2)) : 0, under = this.#name(s, x, y, r, A * (1 - open), up, y0)
+    if (up) this.#glimpse(s, l, { x: X - w, y: under, w: 2 * w, h: Math.max(8, y1 - under) }, A * up, smooth(0, 0.8, open))
+  }
+
+  #inside(s: Space, A: number, but: ReadonlySet<string> | null = null): void {
     // from the one that hides the others onwards
     const l = this.#stack(s), from = Math.max(0, l.findLastIndex((k) => this.#covers(k)))
-    for (let i = from; i < l.length; i++) if (!this.hidden.has(l[i]!.id)) this.#space(l[i]!, A)
+    for (let i = from; i < l.length; i++) if (!this.hidden.has(l[i]!.id) && !but?.has(l[i]!.id)) this.#space(l[i]!, A)
     const { cam } = this, { X, Y, R } = s.table, f = R * cam.k
     for (const t of s.things) {
-      if (this.hidden.has(t.o.id)) continue
+      if (this.hidden.has(t.o.id) || but?.has(t.o.id)) continue
       const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R)
       if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
       const o = now?.rot === undefined ? t.o : { ...t.o, rot: now.rot }
@@ -179,8 +223,9 @@ export class Painter {
     c.globalAlpha = A
     if (!s.ready && s.R * cam.aim.k > cam.full * NEAR && cam.meets(s.X, s.Y, s.R * 1.15)) this.onNear(s)
     if (!s.spaces.some((k) => this.#covers(k))) this.env.theme.space(c, s.seed, colorOf(s), { x, y, r, open })
-    if (open > 0) this.#inside(s, A * open)
-    if (open < 1) this.#name(s, x, y, r, A * (1 - open))
+    const l = open < 1 ? this.#window(s) : []
+    if (open > 0) this.#inside(s, A * open, l.length ? new Set(l.map((i) => i.id)) : null)
+    if (open < 1) if (l.length) this.#front(s, { x, y, rx: r, ry: r }, l, x, y, r, A, open); else this.#name(s, x, y, r, A * (1 - open))
     if (pop) {
       c.globalAlpha = A
       this.#outline(pop, (g) => trace(this.env.theme, s.seed, x, y, r, g, (x, y) => c.lineTo(x, y)))
@@ -196,11 +241,13 @@ export class Painter {
     if (!s.ready && s.R * cam.aim.k > cam.full * Math.max(NEAR, rest * 1.04) && Math.abs(cam.aim.x - s.X) < hw && Math.abs(cam.aim.y - s.Y) < hh) this.onNear(s)
     const at = { x: cam.sx(b.x), y: cam.sy(b.y), rx: b.rx * k, ry: b.ry * k }
     if (!s.spaces.some((k) => this.#covers(k))) theme.space(c, s.seed, colorOf(s), { ...at, r: Math.min(at.rx, at.ry), open })
-    if (open > 0) this.#inside(s, A * open)
+    const l = open < 1 ? this.#window(s) : []
+    if (open > 0) this.#inside(s, A * open, l.length ? new Set(l.map((i) => i.id)) : null)
     if (open < 1) {
       // under the bars there would be a name nobody can read: it goes in the middle of what is left
       const top = Math.max(y - h, this.bars.top * smooth(0, 40, 40 - (y - h))), low = Math.min(y + h, cam.H - this.bars.bottom * smooth(0, 60, y + h - cam.H + 60)), free = low - top > 26
-      this.#name(s, x, free ? (top + low) / 2 : y, Math.min(w * 1.07, (free ? (low - top) / 2 : h) * 1.5), A * (1 - open))
+      const Y = free ? (top + low) / 2 : y, r = Math.min(w * 1.07, (free ? (low - top) / 2 : h) * 1.5), b0 = body(theme, s)
+      if (l.length) this.#front(s, { x: cam.sx(b0.x), y: cam.sy(b0.y), rx: b0.rx * k, ry: b0.ry * k }, l, x, Y, r, A, open, ...(free ? [top + 8, low - 8] : [])); else this.#name(s, x, Y, r, A * (1 - open))
     }
     if (pop) {
       c.globalAlpha = A
@@ -212,11 +259,11 @@ export class Painter {
 
   #setFont(font: string): void { if (font !== this.#font) this.c.font = this.#font = font }
 
-  #fit(name: string, r: number): { readonly rows: readonly string[]; readonly px: number } {
-    const { c } = this, key = `${r}|${this.env.theme.titleFont}|${name}`, known = this.#fits.get(key)
+  #fit(name: string, r: number, long = 11): { readonly rows: readonly string[]; readonly px: number } {
+    const { c } = this, key = `${r}|${long}|${this.env.theme.titleFont}|${name}`, known = this.#fits.get(key)
     if (known) return known
     let rows = ['']
-    for (const p of name.split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > 11) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
+    for (const p of name.split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > long) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
     const font = (px: number) => this.#setFont(this.#title(px))
     let px = clamp(r * 0.19, 12, 38), width = 0
     font(px)
@@ -239,22 +286,24 @@ export class Painter {
   }
   #title(px: number): string { return `600 ${px}px ${this.env.theme.titleFont},system-ui,sans-serif` }
 
-  #name(s: Space, x: number, y: number, r: number, A: number): void {
-    const { c } = this, t = this.env.theme, { rows, px } = this.#fit(s.name || words.unnamed, r)
-    if (px < 6) return
+  /** In the middle, or more and more at the top (`up` from 0 to 1), smaller, when what is inside shows too. It says where it ends. */
+  #name(s: Space, x: number, y: number, r: number, A: number, up = 0, top = 0, faces = true): number {
+    const { c } = this, t = this.env.theme, fit = this.#fit(s.name || words.unnamed, r, up > 0.5 ? 16 : 11), px = up ? Math.min(fit.px * (1 - 0.28 * up), 38 - 14 * up) : fit.px, { rows } = fit
+    if (px < 6) return y
     this.#setFont(this.#title(px))
     c.globalAlpha = A * (s.name ? 1 : 0.72); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
     c.strokeStyle = t.halo(colorOf(s)); c.lineWidth = px * 0.42; c.fillStyle = t.palette.ink
-    const h = px * 1.12, y0 = y - ((rows.length - 1) * h) / 2
+    const h = px * 1.12, mid = y - ((rows.length - 1) * h) / 2, y0 = mid + (top + h * 0.6 - mid) * up
     for (let i = 0; i < rows.length; i++) c.strokeText(rows[i]!, x, y0 + i * h)
     for (let i = 0; i < rows.length; i++) c.fillText(rows[i]!, x, y0 + i * h)
     // one face per person, so a shared space is recognised at a glance
-    const d = clamp(px * 0.4, 4, 12), n = Math.min(s.faces.length, 6), y1 = y0 + (rows.length - 0.35) * h + d
+    const d = clamp(px * 0.4, 4, 12), n = faces ? Math.min(s.faces.length, 6) : 0, y1 = y0 + (rows.length - 0.35) * h + d
     for (let i = 0; i < n; i++) {
       const f = s.faces[i]!, X = x + (i - (n - 1) / 2) * d * 1.75
       c.fillStyle = '#fff'; c.beginPath(); c.arc(X, y1, d * 1.15, 0, 7); c.fill()
       c.fillStyle = f.color; c.beginPath(); c.arc(X, y1, d * 0.95, 0, 7); c.fill()
       if (d > 6) { c.fillStyle = t.palette.ink; this.#font = ''; c.font = `600 ${d}px ${t.textFont},system-ui,sans-serif`; c.fillText(f.letter, X, y1 + d * 0.06) }
     }
+    return n ? y1 + d * 1.5 : y0 + (rows.length - 0.4) * h + px * 0.1
   }
 }

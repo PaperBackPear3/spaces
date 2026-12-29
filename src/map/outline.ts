@@ -42,6 +42,21 @@ function growth(t: Edge, seed: number): number {
   }
   return g
 }
+/** How much there is to write on: the biggest box, with the proportions of the whole, that stays inside the edge. From the middle, with radius 1. */
+const rooms = new WeakMap<Edge, Map<number, { readonly x: number; readonly y: number; readonly w: number; readonly h: number }>>()
+export function room(t: Edge, seed: number): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } {
+  let all = rooms.get(t)
+  if (!all) rooms.set(t, (all = new Map()))
+  let r = all.get(seed)
+  if (!r) {
+    const [x0, x1, y0, y1] = box(t, seed), x = (x0 + x1) / 2, y = (y0 + y1) / 2, w = (x1 - x0) / 2, h = (y1 - y0) / 2
+    let k = 1
+    const fits = (k: number): boolean => { for (let i = -4; i <= 4; i++) for (const [u, v] of [[i / 4, 1], [i / 4, -1], [1, i / 4], [-1, i / 4]] as const) if (!contains(t, seed, 1.001, x + u * w * k, y + v * h * k)) return false; return true }
+    while (k > 0.3 && !fits(k)) k -= 0.02
+    all.set(seed, (r = { x, y, w: w * k, h: h * k }))
+  }
+  return r
+}
 /** Where the shape is and how much it is stretched: as a circle, or to fill its tile exactly. */
 export interface Body { readonly x: number; readonly y: number; readonly rx: number; readonly ry: number }
 export function body(t: Edge, s: Space, open = 0): Body {

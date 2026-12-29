@@ -26,6 +26,8 @@ export interface Ingredients {
   readonly letters: 'hand' | 'round' | 'book' | 'typewriter'
   /** Where the spaces are: where people put them, or as tiles that fill the screen, with room between them or not. */
   readonly layout: 'free' | 'tiles' | 'spaced'
+  /** What a closed space shows: also the biggest of what it has, or its name and nothing else. */
+  readonly closed: 'inside' | 'name'
 }
 export type Part = keyof Ingredients
 /** Taken from a photo. */
@@ -49,6 +51,8 @@ export interface Theme {
   readonly textFont: string
   /** When the spaces are tiles: how many pixels are left between one and the next. */
   readonly tiles: number | null
+  /** A closed space lets one see something of what is in it. */
+  readonly inside: boolean
   /** How this look shows a colour that has been saved: its own version of the crayons and of the sheets, any other colour as it is. */
   tint(color: string): string
   /** The sheets of paper that lie on the map: how round their corners are, compared with their width, the colour of their shadow, and of the line around them when there is one. */

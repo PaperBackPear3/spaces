@@ -37,6 +37,7 @@ test('looks: a broken recipe becomes pastel, value by value', () => {
   const mixed = themeOf({ ...cutouts, shape: 'from the future', extra: { a: 1 } })
   assert.equal(mixed.edge(1, 2), usual.edge(1, 2)); assert.equal(mixed.palette.ink, themeOf(cutouts).palette.ink); assert.equal(mixed.titleFont, themeOf(cutouts).titleFont)
   const { layout, ...before } = cutouts; assert.equal(themeOf(before), themeOf(cutouts), `a look saved before the tiles is ${layout}`); assert.equal(themeOf({ ...pastel, layout: 'piled' }).tiles, null)
+  const { closed, ...older } = pastel; assert.equal(themeOf(older), usual, `one saved before spaces could be seen into shows only the ${closed}`)
   assert.equal(themeOf({ ...cutouts }), themeOf(cutouts), 'the same recipe is the same look, whoever wrote it')
 })
 

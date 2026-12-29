@@ -222,10 +222,14 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 - Trascinata **al centro** di un'altra ci entra, come ovunque. **Sul bordo** tra due, prende quel posto: una riga lo mostra prima di lasciare.
 - Trascinando il vuoto ci si ferma sempre su una mattonella intera: una spinta decisa porta a quella accanto.
 - Passare a un aspetto libero e tornare non sposta niente: il posto sulla mappa libera e l'ordine delle mattonelle sono due cose diverse.
+- Di uno spazio chiuso si vedono il nome e, se l'aspetto lo prevede, le sue cose più grandi, messe come sono dentro: per far vedere una cosa la si ingrandisce. Se è troppo piccolo si vede solo il nome.
+- Quello che si intravede non si tocca: un tocco entra nello spazio, scegliere prende lo spazio.
+- "Solo il nome" vale per tutta la mappa quando si sceglie l'aspetto, oppure per uno spazio solo, dalla matita quando ci si è dentro. Lo vedo solo io.
 - Un aspetto nella barra: un tocco lo applica. Due tocchi, o tieni premuto, per modificarlo.
 
 - ✓ [tiles: they fill the screen] [tiles: inside too, and the things have one of their own] [tiles: on the middle it goes in] [tiles: on the edge it takes that place] [tiles: it stops on a whole one]
 - ✓ [tiles: undo puts all of them back] [tiles: changing look moves nothing] [tiles: the gap counts as empty] [tiles: a shared one does not go in] [tiles: a space to look at moves only on my map]
+- ✓ [glimpse: a closed space shows its biggest things] [glimpse: making something bigger shows it] [glimpse: a tap on it goes in] [glimpse: choosing takes the space, not what shows] [glimpse: only the name, when asked]
 - ✓ [recipe: two taps or holding a look open it to be changed]
 
 ## Eccezioni, con il motivo

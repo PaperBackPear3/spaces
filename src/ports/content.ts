@@ -50,6 +50,10 @@ export interface Content {
   ratio(c: CanvasRenderingContext2D, o: Obj, env: Env): number
   /** Draws in a box `w` wide with the origin at the top left. */
   draw(c: CanvasRenderingContext2D, o: Obj, w: number, env: Env): void
+  /** The same, a few dozen pixels wide, for who looks at a space from outside: only when there is something to read that would be lost. In the same box as `draw`. */
+  glimpse?(c: CanvasRenderingContext2D, o: Obj, w: number, env: Env): void
+  /** The same thing with less in it, still good to be drawn small: what is seen from outside is written aside for every space. */
+  brief?(o: Obj): Obj
   /** Tap, with u from 0 to 1 and v from 0 to `ratio`. True when the tap was used here; otherwise the object is picked up. */
   tap?(o: Obj, u: number, v: number, env: Env): boolean
   /**

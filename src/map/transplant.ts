@@ -35,7 +35,7 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
     store.change(target, ids.get(old)!, { ...o, parent: ids.get(String(o['parent']))!, ...(typeof o['ref'] === 'string' && { ref: refs.get(o['ref']) ?? null }), ...(typeof o['cover'] === 'string' && { cover: refs.get(o['cover']) ?? null }) })
   }
   if (!to) store.change(MAP, root, { type: 'place', look, ...at })
-  // the colours only I see
-  for (const [old, now] of ids) { const mine = store.object(MAP, `mine_${old}`)?.['color']; if (mine) store.change(MAP, `mine_${now}`, { type: 'mine', color: mine }) }
+  // the colours only I see, and which ones show only their name
+  for (const [old, now] of ids) { const mine = store.object(MAP, `mine_${old}`); if (mine?.['color'] || mine?.['closed']) store.change(MAP, `mine_${now}`, { type: 'mine', color: mine['color'] ?? null, closed: mine['closed'] ?? null }) }
   return root
 }

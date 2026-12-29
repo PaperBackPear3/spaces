@@ -7,6 +7,7 @@ The infinite map.
 - `painter.ts`: draws, and says what is under the finger.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
 - `tiles.ts`: where the spaces are when they fit one against the other: their order, how they move, which edge is under the finger. `pack.ts` is the arithmetic of it, from sizes to rectangles.
+- `glimpse.ts`: what of a closed space shows from outside: which things, where, and the short summary kept for when it has not been read.
 - `throw.ts`: whether what was in the hand has been put down or thrown away.
 - `outline.ts`: the shape of a space, in one place: what is drawn around it, what is touched and what it hides start from the same edge, which the theme gives.
 - `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
@@ -17,7 +18,7 @@ The infinite map.
 
 It redraws only when something changed, so a still map costs no battery. What is off screen is skipped, whole spaces at a time, and so is what is hidden behind the space one is in.
 
-**Only what is needed.** A closed space shows a name and a colour, so that is all the map knows at the start (`Head`, kept in `localStorage`). What is inside is read when the space is about to open. While flying somewhere, what to read and which pictures to prepare is decided from where the camera will stop (`camera.aim`), not from what passes by. A change rebuilds the objects of its own document only.
+**Only what is needed.** A closed space shows its name, its colour and, in the looks that let one see inside, its few biggest things: that is all the map knows at the start (`Head`, kept in `localStorage`). What is inside is read when the space is about to open. While flying somewhere, what to read and which pictures to prepare is decided from where the camera will stop (`camera.aim`), not from what passes by. A change rebuilds the objects of its own document only.
 
 **The view belongs to the space one is in.** If that space is moved or changes size, by somebody else or by going back, the view goes with it (`camera.follow`): otherwise one would be left looking at the empty map.
 
@@ -26,6 +27,8 @@ It redraws only when something changed, so a still map costs no battery. What is
 **Tiles do not touch where things are.** Order and size are two fields of their own, next to the place and the radius of the free map, so going from one look to the other and back moves nothing. Who never had them gets them from the place on the free map. Notes, pictures and games keep their places too: beside tiles they are seen together, smaller, in a tile of their own (`Space.table`).
 
 **In tiles the camera stops on a whole one**, and only the one it is in opens: the ones beside it are neither read nor drawn inside, though part of them may pass on the screen.
+
+**Seen from outside.** Of a closed space a few things show, the biggest ones, with at least one space and one thing when there are both: making something bigger is how one chooses it. They stay on the same side of each other as they are inside, only closer, and while the space opens each goes to its real place. The name comes first: one so long that it would be too small to read over the things stays alone. The summary has long texts cut and drawings with fewer points, so it stays small whatever is inside; it is written on the device only while it is shown, and goes away with the space. A space without one yet is read once, quietly, one after the other. From outside nothing is asked of any storage: a picture that is not on the device stays a blank sheet until one goes in (`far` in `images.ts`).
 
 **Long names.** A name goes on more lines at its spaces, and shrinks if it has to. Only a word longer than 16 letters, when it would become too small to read, is broken in even pieces.
 

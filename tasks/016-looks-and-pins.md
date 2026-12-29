@@ -49,7 +49,7 @@ Niente di nuovo da vedere: serve ai passi dopo.
 
 ### Il menu degli aspetti (era il passo 7, viene prima delle mattonelle)
 
-Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito. Quello che non funziona ancora non si mostra: "A incastro", "Con aria", Mattonelle e Quaderno arrivano con il passo 3, "Si vede dentro" e "Solo il nome" con il passo 4.
+Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito. "A incastro", "Con aria", Mattonelle e Quaderno sono arrivati con il passo 3, "Si vede dentro" e "Solo il nome" con il passo 4.
 
 - [ ] Ogni aspetto è una piccola figura con il nome sotto; un tocco lo mette → `recipe: each look is a picture with its name`
 - [ ] Cambialo mostra forma, carta e bordo, colori e lettere: un tocco per ciascuno, e la mappa dietro cambia subito → `recipe: one tap on an ingredient, and the map changes at once`
@@ -113,6 +113,12 @@ Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito.
 - [ ] "Solo il nome" lo spegne per uno spazio, e quello che c'è dentro non resta scritto nel riassunto → `glimpse: only the name, when asked`
 - [ ] Uno spazio piccolo mostra solo il nome → `glimpse: too small, only the name`
 - [ ] Uno spazio che non si riesce a leggere mostra il nome, e gli altri funzionano → `glimpse: one that cannot be read shows its name`
+- [ ] Nel menu la riga "Da chiuso": Si vede dentro, Solo il nome. Pastello parte da Solo il nome, perché resta quello della 0.4.2; gli altri tre da Si vede dentro → `recipe: one tap on an ingredient, and the map changes at once`
+- [ ] Le cose stanno come dentro, solo più vicine, senza coprirsi e senza uscire → `glimpse: as they are inside, only closer`
+- [ ] Aprendo, ognuna va al suo posto vero senza saltare → `glimpse: opening it, each flies to its place`
+- [ ] Il riassunto di uno spazio è piccolo, anche se dentro c'è una nota lunghissima o un disegno enorme → `glimpse: the summary is small, whatever is inside`
+- [ ] Uno spazio tolto non lascia niente nel riassunto → `glimpse: one taken away leaves nothing written`
+- [ ] Guardare la mappa non chiede niente a Drive → `glimpse: looking at the map asks nothing of Drive`
 - [ ] Con 40 spazi la mappa si apre in fretta come nella 0.4 → by hand: su un telefono, mappa vera, prima e dopo
 
 ### Passo 5: i fissati

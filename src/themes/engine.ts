@@ -9,7 +9,7 @@ import { colorsIn, colorsOf } from './photo.ts'
 import { SHAPES, byHand, type Shape } from './shapes.ts'
 
 const keys = <T extends object>(o: T): (keyof T)[] => Object.keys(o) as (keyof T)[]
-const parts: Looks['parts'] = { shape: [...keys(SHAPES), 'mine'], fill: keys(FILLS), edge: keys(EDGES), palette: [...keys(PALETTES), 'photo'], letters: keys(LETTERS), layout: ['free', 'tiles', 'spaced'] }
+const parts: Looks['parts'] = { shape: [...keys(SHAPES), 'mine'], fill: keys(FILLS), edge: keys(EDGES), palette: [...keys(PALETTES), 'photo'], letters: keys(LETTERS), layout: ['free', 'tiles', 'spaced'], closed: ['inside', 'name'] }
 
 /**
  * Whatever was saved, also by a newer version or by somebody else: a value it does not know becomes the one of pastel,
@@ -19,7 +19,7 @@ function read(saved: unknown): Recipe {
   const r = (saved && typeof saved === 'object' ? saved : {}) as Readonly<Record<string, unknown>>
   const radii = isShape(r['radii']) ? r['radii'] : undefined, colors = colorsIn(r['colors'])
   const one = <K extends Part>(k: K): Ingredients[K] => { const v = r[k] as Ingredients[K]; return parts[k].includes(v) && (v !== 'mine' || radii) && (v !== 'photo' || colors) ? v : (pastel as Ingredients)[k] }
-  return { shape: one('shape'), fill: one('fill'), edge: one('edge'), palette: one('palette'), letters: one('letters'), layout: one('layout'), ...(r['ground'] === 'squared' && { ground: 'squared' }), ...(radii && { radii }), ...(colors && { colors }) }
+  return { shape: one('shape'), fill: one('fill'), edge: one('edge'), palette: one('palette'), letters: one('letters'), layout: one('layout'), closed: one('closed'), ...(r['ground'] === 'squared' && { ground: 'squared' }), ...(radii && { radii }), ...(colors && { colors }) }
 }
 /** What a photo does not say, in the same key. */
 const complete = ({ sheet, ink, crayons }: Colors): Inks => ({ ...PALETTES.highlighter, ink, muted: lighten(ink, 0.3), crayons, sheets: [sheet, ...[0, 2, 4, 5, 7].map((i) => lighten(crayons[i]!, 0.8))], shadow: ink + '20' })
@@ -27,14 +27,14 @@ const complete = ({ sheet, ink, crayons }: Colors): Inks => ({ ...PALETTES.highl
 const made = new Map<string, Theme>()
 /** From a recipe to something that draws. The same recipe is always the same object. */
 export function themeOf(saved: unknown): Theme {
-  const r = read(saved), id = [r.shape, r.fill, r.edge, r.palette, r.letters, ...(r.layout === 'free' ? [] : [r.layout]), ...(r.ground ? [r.ground] : []), ...(r.shape === 'mine' ? r.radii! : []), ...(r.palette === 'photo' ? [r.colors!.sheet, r.colors!.ink, ...r.colors!.crayons] : [])].join(' ')
+  const r = read(saved), id = [r.shape, r.fill, r.edge, r.palette, r.letters, ...(r.layout === 'free' ? [] : [r.layout]), ...(r.closed === 'name' ? [] : [r.closed]), ...(r.ground ? [r.ground] : []), ...(r.shape === 'mine' ? r.radii! : []), ...(r.palette === 'photo' ? [r.colors!.sheet, r.colors!.ink, ...r.colors!.crayons] : [])].join(' ')
   let t = made.get(id)
-  if (!t) made.set(id, (t = make(id, r.shape === 'mine' ? byHand(r.radii!) : SHAPES[r.shape], FILLS[r.fill], EDGES[r.edge], r.palette === 'photo' ? complete(r.colors!) : PALETTES[r.palette], LETTERS[r.letters], { free: null, tiles: 0, spaced: 12 }[r.layout], r.ground === 'squared')))
+  if (!t) made.set(id, (t = make(id, r.shape === 'mine' ? byHand(r.radii!) : SHAPES[r.shape], FILLS[r.fill], EDGES[r.edge], r.palette === 'photo' ? complete(r.colors!) : PALETTES[r.palette], LETTERS[r.letters], { free: null, tiles: 0, spaced: 12 }[r.layout], r.ground === 'squared', r.closed === 'inside')))
   return t
 }
 
 type Of<T> = T[keyof T]
-function make(id: string, shape: Shape, fill: Of<typeof FILLS>, edge: Of<typeof EDGES>, colors: Inks, letters: Of<typeof LETTERS>, tiles: number | null, squared: boolean): Theme {
+function make(id: string, shape: Shape, fill: Of<typeof FILLS>, edge: Of<typeof EDGES>, colors: Inks, letters: Of<typeof LETTERS>, tiles: number | null, squared: boolean, inside: boolean): Theme {
   const tints = new Map([...CRAYONS.map((c, i) => [c, colors.crayons[i]!] as const), ...SHEETS.map((c, i) => [c, colors.sheets[i]!] as const), ['#ffffff', colors.paper] as const])
   const tint = (c: string): string => tints.get(c.toLowerCase()) ?? c
   // only for the colours of the palette: any other is drawn as it always was
@@ -42,7 +42,7 @@ function make(id: string, shape: Shape, fill: Of<typeof FILLS>, edge: Of<typeof 
   return {
     id, tint,
     palette: { ...colors, crayons: CRAYONS, sheets: SHEETS },
-    titleFont: letters.title, textFont: letters.text, tiles,
+    titleFont: letters.title, textFont: letters.text, tiles, inside,
     // the buttons are the same in every look; the last three are for writing on the map, where the letters are those of the look
     css: {
       '--ink': '#443f5c', '--soft': '#756f8c', '--hot': '#ffc4b8', '--dump': '#fff7dc', '--shadow': '#443f5c24',
@@ -93,7 +93,7 @@ function random(from: Recipe): Recipe {
   const { radii, colors } = from, fill = any(parts.fill) // what was drawn or came from a photo is only put aside
   const shape = any(keys(SHAPES))
   // only squares fit one against the other: with other shapes the tiles would leave holes
-  const next: Recipe = { shape, layout: shape === 'square' ? any(['tiles', 'spaced'] as const) : 'free', fill, edge: any(SUITS[fill]), palette: any(keys(PALETTES)), letters: any(parts.letters), ...(radii && { radii }), ...(colors && { colors }) }
+  const next: Recipe = { shape, layout: shape === 'square' ? any(['tiles', 'spaced'] as const) : 'free', fill, edge: any(SUITS[fill]), palette: any(keys(PALETTES)), letters: any(parts.letters), closed: from.closed, ...(radii && { radii }), ...(colors && { colors }) }
   return themeOf(next) === themeOf(from) ? random(from) : next // the same again would look as if nothing had happened
 }
 

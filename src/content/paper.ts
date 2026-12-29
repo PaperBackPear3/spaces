@@ -35,7 +35,7 @@ export function wrap(c: C, env: Env, text: string, size: number, width: number, 
     }
     out.push(line)
   }
-  if (out.length > max) { out = out.slice(0, max); out[max - 1] += '…' }
+  if (out.length > max) { out = out.slice(0, max); let l = out[max - 1]!; while (l.length > 1 && measure(l + '…') > limit) l = l.slice(0, -1).trimEnd(); out[max - 1] = l + '…' }
   wrapped.set(key, out)
   return out
 }

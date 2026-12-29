@@ -304,3 +304,13 @@ test('tiles: a space to look at moves only on my map', async ({ person }) => {
   await bea.drag(await bea.space('Orto / Viole'), [async () => near(await bea.space('Orto / Rose'), -1)]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect(await at()).toEqual(inside)
   await bea.hold(await bea.space('Orto / Rose')); await expect(page.locator('#shape')).toBeHidden()
 })
+
+test('glimpse: looking at the map asks nothing of Drive', async ({ person, drive }) => {
+  const anna = await ownSpace(person), { page } = anna; await wrote(anna, 'pomodori'); await page.locator('#file').setInputFiles({ name: 'orto.png', mimeType: 'image/png', buffer: await page.screenshot() }); await expect.poll(async () => (await anna.thing('orto.png'))?.in).toBe('Orto'); await sync(anna); await anna.tap(page.locator('#exit'))
+  await anna.tap(page.locator('#crayon')); await anna.tap(anna.button('Ritagli')); await anna.tap(page.locator('#crayon')); await sync(anna); expect((await anna.space('Orto')).shows.length).toBe(2)
+  // the picture is no longer on this device, as on a new one: it is asked for when one goes in, not to look from outside
+  await page.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => ok(r.result) }), t = db.transaction('files', 'readwrite'); t.objectStore('files').clear(); await new Promise((ok) => { t.oncomplete = ok }); db.close() })
+  const files = [...drive.files.values()].filter((f) => ['pack', 'file'].includes(f.appProperties?.kind)).map((f) => `GET /drive/v3/files/${f.id}`), pictures = () => drive.log.filter((l) => files.includes(l)).length; expect(files.length).toBeGreaterThan(0); const before = pictures()
+  await page.reload(); await anna.settle(); await sync(anna); await anna.pinch({ x: 200, y: 400 }, 0.9); await page.waitForTimeout(1200); expect((await anna.state()).spaces[0].shows.length).toBe(2); expect(pictures()).toBe(before)
+  await anna.tap(await anna.space('Orto')); await expect.poll(pictures).toBeGreaterThan(before)
+})
