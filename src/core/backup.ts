@@ -10,7 +10,7 @@ const fromBase64 = (s: string, type: string): Blob => new Blob([Uint8Array.from(
 /** Everything in one file, readable by any version of the app and by any storage. */
 export async function exportAll(store: Store): Promise<Blob> {
   await store.flush()
-  const docs = [...store.docs()], files: Backup['files'] = []
+  const docs = await store.loadAll(), files: Backup['files'] = []
   for (const d of docs) for (const ref of await store.near.listFiles(d.id)) { const b = await store.near.getFile(d.id, ref); if (b) files.push({ doc: d.id, ref, type: b.type, data: await toBase64(b) }) }
   return new Blob([JSON.stringify({ app: 'spaces', format: 1, docs, files } satisfies Backup)], { type: 'application/json' })
 }

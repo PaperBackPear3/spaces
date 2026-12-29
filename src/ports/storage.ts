@@ -18,6 +18,8 @@ export interface StorageProvider {
   /** True when reading and writing work right now, without asking anybody anything. */
   signedIn(): boolean
   list(): Promise<Entry[]>
+  /** Only which documents there are: for storages where knowing the versions means reading everything. */
+  ids?(): Promise<string[]>
   /** `null` when the document does not exist. */
   read(id: string): Promise<{ doc: Doc; version: Version } | null>
   /** Replaces the whole document. The caller has already merged the last version read. */

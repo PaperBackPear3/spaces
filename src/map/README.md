@@ -6,8 +6,16 @@ The infinite map.
 - `camera.ts`: where one is looking, and movement.
 - `painter.ts`: draws, and says what is under the finger.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
-- `images.ts`: pictures in memory, and making them lighter.
+- `images.ts`: pictures as big as they are seen, within a memory budget; and making them lighter before they travel.
 
 **Why this way.** Existing canvas libraries are made for flat whiteboards, while here spaces live inside spaces and open while zooming; they also weigh from 100 to 700 KB, and some need a licence. What we need is a few hundred lines of Canvas 2D, supported everywhere.
 
-It redraws only when something changed, so a still map costs no battery. What is off screen is skipped, whole spaces at a time. `npm run measure` gives the time per frame: if our code stays under 6 ms but frames still take more than 16 on real phones, the next step is WebGL (PixiJS), and only `painter.ts` and the themes would change.
+It redraws only when something changed, so a still map costs no battery. What is off screen is skipped, whole spaces at a time, and so is what is hidden behind the space one is in.
+
+**Only what is needed.** A closed space shows a name and a colour, so that is all the map knows at the start (`Head`, kept in `localStorage`). What is inside is read when the space is about to open. While flying somewhere, what to read and which pictures to prepare is decided from where the camera will stop (`camera.aim`), not from what passes by. A change rebuilds the objects of its own document only.
+
+**Each on its own.** What fails while being drawn becomes a small "broken" card that can still be moved or deleted, and it is not tried again until it changes. A space that cannot be read stays closed on the map. `scene.ts` checks sizes and colours, because other people's documents may hold anything.
+
+**Not cached: the look of the spaces.** Keeping them as bitmaps was considered; with a graphics card the frames are already on time without it, and it would cost memory.
+
+`npm run measure` gives the time per frame: if our code stays under 6 ms but frames still take more than 16 on real phones, the next step is WebGL (PixiJS), and only `painter.ts` and the themes would change.

@@ -38,7 +38,7 @@ export const photo: Content = {
   type: 'photo',
   ratio: (_c, o) => num(o['aspect'], 0.75) * 0.9 + 0.1,
   draw(c, o, w, env) {
-    const h = w * this.ratio(c, o, env), m = w * 0.05, im = env.image(o.id, str(o['ref']))
+    const h = w * this.ratio(c, o, env), m = w * 0.05, im = env.image(o.id, str(o['ref']), w)
     card(c, w, h, env.theme.palette.paper, 0.025)
     if (im) c.drawImage(im, m, m, w - 2 * m, h - 2 * m)
     else { c.fillStyle = env.theme.palette.line; c.fillRect(m, m, w - 2 * m, h - 2 * m) }
@@ -82,6 +82,17 @@ export const unknown: Content = {
     lines(c, env, words.needsNewer, w, 0.09, 0.22, 0.085, 0.13, env.theme.palette.muted)
   },
   describe: (o: Obj) => words.unknownThing(o.type),
+}
+
+/** Something went wrong while drawing it: the rest of the map goes on, and this can still be moved or deleted. */
+export const broken: Content = {
+  type: '!',
+  ratio: () => 0.5,
+  draw(c, _o, w, env) {
+    card(c, w, w * 0.5, env.theme.palette.paper)
+    lines(c, env, words.cannotShow, w, 0.09, 0.22, 0.085, 0.13, env.theme.palette.muted)
+  },
+  describe: () => words.brokenThing,
 }
 
 /** While the code of a content type is on its way. */

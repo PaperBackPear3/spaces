@@ -1,16 +1,25 @@
 import type { Person, StorageProvider, Version } from '../ports/storage.ts'
 import { DELETED, merge, newDoc, newId, read, write, type Clock, type Doc, type Json, type Obj } from './document.ts'
 
+const NOTE = 'spaces.known.', STAMP = /^[0-9a-z]{9}-[0-9a-z]{4,}-/
+
 /**
  * Keeps documents in memory, saves them on the device at once and, when there is one, aligns them with a far storage.
  * The app never waits for the network: it reads and writes here, the rest happens later.
+ * Documents are read one by one, when somebody needs them, and one that cannot be read stops nothing but itself.
  */
 export class Store {
   #docs = new Map<string, Doc>()
+  /** On this device, but not read yet. What is changed meanwhile is merged when it arrives. */
+  #away = new Set<string>()
+  #loading = new Map<string, Promise<Doc | undefined>>()
+  #revs = new Map<string, number>()
   #people = new Map<string, readonly Person[]>()
   #dirty = new Set<string>()
   #known = new Map<string, Version>()
   #timer: ReturnType<typeof setTimeout> | undefined
+  /** Two queues, so that a slow network never delays saving on the device. */
+  #saving: Promise<void> = Promise.resolve()
   #queue: Promise<void> = Promise.resolve()
   readonly near: StorageProvider
   readonly clock: Clock
@@ -22,19 +31,45 @@ export class Store {
   onError: (e: unknown) => void = () => {}
   /** Thrown away: never downloaded again and, when only mine, removed from the far storage too. */
   trashed: ReadonlySet<string> = new Set()
+  /** Where to remember, between visits, what is already aligned with the far storage. Without it everything is checked again. */
+  notes: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = null
 
   constructor(near: StorageProvider, clock: Clock) { this.near = near; this.clock = clock }
 
-  async open(): Promise<void> {
+  /** Learns which documents there are, and reads only `first`. */
+  async open(first?: string): Promise<void> {
     await this.near.signIn()
-    await Promise.all((await this.near.list()).map(async (e) => {
-      if (e.people) this.#people.set(e.id, e.people)
-      const r = await this.near.read(e.id)
-      if (r) this.#absorb(r.doc)
-    }))
+    if (this.near.ids) for (const id of await this.near.ids()) this.#away.add(id)
+    else for (const e of await this.near.list()) { this.#away.add(e.id); if (e.people) this.#people.set(e.id, e.people) }
+    if (first !== undefined) await this.load(first)
   }
 
-  docs(): IterableIterator<Doc> { return this.#docs.values() }
+  /** Reads a document from the device, once. Fails when it is there but cannot be read. */
+  load(id: string): Promise<Doc | undefined> {
+    if (!this.#away.has(id)) return Promise.resolve(this.#docs.get(id))
+    let p = this.#loading.get(id)
+    if (!p) {
+      p = this.near.read(id).then((r) => {
+        if (r) this.#absorb(r.doc)
+        this.#away.delete(id)
+        this.onChange()
+        return this.#docs.get(id)
+      }).finally(() => this.#loading.delete(id))
+      this.#loading.set(id, p)
+    }
+    return p
+  }
+  /** Everything that can be read, for whoever needs it all: a backup. What cannot be read is reported and skipped. */
+  async loadAll(): Promise<Doc[]> {
+    await Promise.all([...this.#away].map((id) => this.load(id).catch((e) => this.onError(e))))
+    return [...this.#docs].filter(([id]) => !this.#away.has(id)).map(([, d]) => d)
+  }
+
+  ids(): Set<string> { return new Set([...this.#docs.keys(), ...this.#away]) }
+  has(id: string): boolean { return this.#docs.has(id) || this.#away.has(id) }
+  loaded(id: string): boolean { return this.#docs.has(id) && !this.#away.has(id) }
+  /** Grows every time the document changes, so that what was worked out from it can be kept. */
+  rev(id: string): number { return this.#revs.get(id) ?? 0 }
   doc(id: string): Doc | undefined { return this.#docs.get(id) }
   people(id: string): readonly Person[] { return this.#people.get(id) ?? [] }
   object(doc: string, id: string): Obj | undefined { const d = this.#docs.get(doc); return d && read(d, id) }
@@ -43,7 +78,9 @@ export class Store {
     let d = this.#docs.get(doc)
     if (!d) this.#docs.set(doc, (d = newDoc(doc)))
     write(d, this.clock, id, fields)
+    this.#touch(doc)
     this.#dirty.add(doc)
+    this.#fetch(doc)
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => void this.flush(), 200)
     this.onChange()
@@ -56,9 +93,14 @@ export class Store {
     clearTimeout(this.#timer)
     const ids = [...this.#dirty]
     this.#dirty.clear()
-    this.#queue = this.#queue.then(async () => {
-      for (const id of ids) try { await this.#align(this.near, id); this.onSaved(id) } catch (e) { this.#dirty.add(id); this.onError(e) }
-      if (this.far?.signedIn()) for (const id of ids) try { await this.#align(this.far, id) } catch (e) { this.#known.delete(id); this.onError(e) }
+    // forgotten before saving: if the page closes halfway, next time these are checked again
+    for (const id of ids) this.#know(id, null)
+    const saved = (this.#saving = this.#saving.catch(() => {}).then(async () => {
+      for (const id of ids) try { await this.#align(this.near, id); this.#away.delete(id); this.onSaved(id) } catch (e) { this.#dirty.add(id); this.onError(e) }
+    }))
+    this.#queue = this.#queue.catch(() => {}).then(async () => {
+      await saved
+      if (this.far?.signedIn()) for (const id of ids) try { await this.#align(this.far, id) } catch (e) { this.#know(id, null); this.onError(e) }
     })
     return this.#queue
   }
@@ -66,23 +108,45 @@ export class Store {
   /** Another tab saved this document. */
   async reload(id: string): Promise<void> {
     const r = await this.near.read(id)
-    if (r && this.#absorb(r.doc)) this.onChange()
+    if (!r) return
+    // the other tab may not be connected: whoever is has to send this
+    const news = this.#absorb(r.doc)
+    if (this.#away.delete(id) || news) { this.#know(id, null); this.onChange() }
   }
 
   connect(far: StorageProvider | null): void { this.far = far; this.#known.clear() }
+
+  /** The version of the far storage that holds the same things as this device. */
+  #same(id: string): Version | undefined {
+    if (!this.#known.has(id) && this.far) try {
+      const v = this.notes?.getItem(NOTE + id), who = `${this.far.id}:`
+      if (v?.startsWith(who)) this.#known.set(id, v.slice(who.length))
+    } catch { /* it will be checked again */ }
+    return this.#known.get(id)
+  }
+  #know(id: string, v: Version | null): void {
+    if (v === null) this.#known.delete(id); else this.#known.set(id, v)
+    try { if (v === null) this.notes?.removeItem(NOTE + id); else this.notes?.setItem(NOTE + id, `${this.far!.id}:${v}`) } catch { /* it will be checked again */ }
+  }
 
   /** Brings news down and what is missing up. Cheap to call often: when nothing changed it costs one list. */
   sync(): Promise<void> {
     const far = this.far
     if (!far?.signedIn()) return Promise.resolve()
-    this.#queue = this.#queue.then(async () => {
+    this.#queue = this.#queue.catch(() => {}).then(async () => {
       const entries = new Map((await far.list()).map((e) => [e.id, e]))
       for (const e of entries.values()) if (e.people) this.#people.set(e.id, e.people)
-      for (const id of new Set([...entries.keys(), ...this.#docs.keys()])) {
+      let failed = 0
+      for (const id of new Set([...entries.keys(), ...this.ids()])) try {
         const e = entries.get(id)
         if (this.trashed.has(id)) { if (e && (e.people?.length ?? 1) < 2) await far.remove(id); continue }
-        if (e && this.#known.get(id) === e.version) continue
-        if (await this.#align(far, id)) await this.near.write(this.#docs.get(id)!)
+        if (e && this.has(id) && this.#same(id) === e.version) continue
+        await this.#align(far, id)
+        failed = 0
+      } catch (e) {
+        this.#know(id, null); this.onError(e)
+        // one is that document's problem, three in a row are the network's
+        if (++failed > 2 || !far.signedIn()) break
       }
       this.onChange()
     }).catch((e) => this.onError(e))
@@ -101,20 +165,30 @@ export class Store {
   }
 
   /** Takes in a document that comes from outside, for example from a backup. */
-  absorb(d: Doc): void { this.#absorb(d); this.#dirty.add(d.id); this.onChange() }
+  absorb(d: Doc): void { this.#absorb(d); this.#dirty.add(d.id); this.#fetch(d.id); this.onChange() }
+  #fetch(id: string): void { if (this.#away.has(id)) this.load(id).catch((e) => this.onError(e)) }
 
   /** Gone for good from this device. */
-  async forget(id: string): Promise<void> { this.#docs.delete(id); this.#dirty.delete(id); await this.near.remove(id) }
+  async forget(id: string): Promise<void> { this.#docs.delete(id); this.#away.delete(id); this.#dirty.delete(id); this.#know(id, null); await this.near.remove(id) }
 
   /** Reads, merges, writes back only when something is missing over there. Tells whether there was news. */
   async #align(s: StorageProvider, id: string): Promise<boolean> {
+    const far = s === this.far
+    if (far) await this.load(id)
     const r = await s.read(id)
     const news = r ? this.#absorb(r.doc) : false
     const mine = this.#docs.get(id)
     if (!mine) return news
+    // here first: if sending fails, what has just arrived is already safe
+    if (far && news) await this.near.write(mine)
+    const rev = this.rev(id)
     let version = r?.version
     if (!r || merge(r.doc, mine)) version = await s.write(mine)
-    if (s === this.far && version !== undefined) { await this.#sendFiles(s, mine); this.#known.set(id, version) }
+    if (far) {
+      await this.#sendFiles(s, mine)
+      // changed meanwhile, or not connected any more: the next round will say
+      if (version !== undefined && rev === this.rev(id) && s === this.far) this.#know(id, version)
+    }
     if (news) this.onChange()
     return news
   }
@@ -128,10 +202,15 @@ export class Store {
   }
 
   #absorb(d: Doc): boolean {
-    for (const fields of Object.values(d.objects)) for (const f of Object.values(fields)) this.clock.seen(f[1])
+    // alphabetical order is time order: the last one is enough
+    let last = ''
+    for (const id in d.objects) for (const k in d.objects[id]) { const t = d.objects[id]![k]![1]; if (t > last && STAMP.test(t)) last = t }
+    if (last) this.clock.seen(last)
     const mine = this.#docs.get(d.id)
-    if (mine) return merge(mine, d)
-    this.#docs.set(d.id, structuredClone(d))
+    if (mine && !merge(mine, d)) return false
+    if (!mine) this.#docs.set(d.id, d)
+    this.#touch(d.id)
     return true
   }
+  #touch(id: string): void { this.#revs.set(id, this.rev(id) + 1) }
 }

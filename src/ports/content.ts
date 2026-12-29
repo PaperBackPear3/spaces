@@ -8,8 +8,8 @@ export interface Env {
   readonly me: string
   /** Changes some fields of the object: saving is automatic. */
   change(id: string, fields: Record<string, Json>): void
-  /** The picture behind a file reference, or `undefined` until it is ready: the app redraws by itself. */
-  image(id: string, ref: string): (CanvasImageSource & { width: number; height: number }) | undefined
+  /** The picture behind a file reference, or `undefined` until it is ready: the app redraws by itself. `w` is the width it is drawn with: only that much is prepared. */
+  image(id: string, ref: string, w: number): (CanvasImageSource & { width: number; height: number }) | undefined
   notify(text: string): void
 }
 

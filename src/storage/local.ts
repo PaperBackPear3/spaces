@@ -25,6 +25,7 @@ export function local(name = 'spaces'): StorageProvider {
     },
     signedIn: () => !!db,
     async list() { return (await ask<Saved[]>(table('docs', 'readonly').getAll())).map((s) => ({ id: s.doc.id, version: String(s.v) })) },
+    async ids() { return (await ask(table('docs', 'readonly').getAllKeys())).map(String) },
     async read(id) { const s = await ask<Saved | undefined>(table('docs', 'readonly').get(id)); return s ? { doc: validate(s.doc), version: String(s.v) } : null },
     async write(doc) {
       const t = table('docs', 'readwrite'), v = ((await ask<Saved | undefined>(t.get(doc.id)))?.v ?? 0) + 1

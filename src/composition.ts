@@ -12,6 +12,9 @@ import { drawing, file, link, note, photo } from './content/basic.ts'
 import { language, words } from './core/words.ts'
 import en from './languages/en.ts'
 import it from './languages/it.ts'
+import { local } from './storage/local.ts'
+import { memory } from './storage/memory.ts'
+import pastel from './themes/pastel.ts'
 
 export const games = new Registry<Game>('games').add(
   { id: 'tictactoe', name: () => words.tictactoe, load: async () => (await import('./games/tictactoe.ts')).default as Game },
@@ -25,8 +28,10 @@ export const contents = new Registry<Content>('contents').add(
   { id: 'calendar', name: () => words.calendar, load: async () => (await import('./content/calendar.ts')).default as Content },
 )
 
+/** Always needed, so built in: one file less that may not arrive. */
 export const storages = new Registry<StorageProvider>('storages').add(
-  { id: 'local', load: async () => (await import('./storage/local.ts')).local() },
+  { id: 'local', load: async () => local() },
+  { id: 'memory', load: async () => memory() },
   { id: 'demo', load: async () => (await import('./storage/demo.ts')).demo(await language.example()) },
 )
 
@@ -35,7 +40,7 @@ const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGL
 if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google Drive', load: async () => (await import('./storage/drive/index.ts')).drive({ clientId, apiKey, appId }) })
 
 export const themes = new Registry<Theme>('themes').add(
-  { id: 'pastel', load: async () => (await import('./themes/pastel.ts')).default },
+  { id: 'pastel', load: async () => pastel },
 )
 
 /** Built in: changing language must not need the network. */

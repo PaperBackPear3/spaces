@@ -14,7 +14,7 @@ import { Camera } from './map/camera.ts'
 import { gestures, type Grip } from './map/gestures.ts'
 import { Images, shrink } from './map/images.ts'
 import { Painter } from './map/painter.ts'
-import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, type Space } from './map/scene.ts'
+import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, type Head, type Space } from './map/scene.ts'
 import type { Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
@@ -24,14 +24,17 @@ import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } fro
 
 /* ---------- what the app is made of ---------- */
 
-const demo = new URLSearchParams(location.search).has('demo')
+const demo = new URLSearchParams(location.search).has('demo') || 'demo' in document.documentElement.dataset // the preview is a page that can only be the demo
 const device = (() => { try { const k = localStorage.getItem('spaces.device') ?? newId().slice(0, 8); localStorage.setItem('spaces.device', k); return k } catch { return newId().slice(0, 8) } })()
 /** The one chosen in the settings, otherwise the browser's. It comes before everything else: what follows may already have something to say. */
 const LANGUAGE = 'spaces.language'
 const chosen = (() => { try { return localStorage.getItem(LANGUAGE) } catch { return null } })()
 speak(await languages.get(choose([...(chosen ? [chosen] : []), ...navigator.languages], languages.list().map((l) => l.id), using.language)))
 fillPage()
-const [near, theme] = await Promise.all([storages.get(demo ? 'demo' : using.near), themes.get(using.theme)])
+/** Without the device storage (private windows, a full disk) the app still works, until it is closed. */
+let unsaved = false
+const nearest = async (): Promise<StorageProvider> => { try { const s = await storages.get(demo ? 'demo' : using.near); await s.signIn(); return s } catch (e) { console.error(e); unsaved = true; return storages.get('memory') } }
+const [near, theme] = await Promise.all([nearest(), themes.get(using.theme)])
 const P = theme.palette
 for (const [k, v] of Object.entries(theme.css)) document.documentElement.style.setProperty(k, v)
 
@@ -40,13 +43,18 @@ const canvas = $<HTMLCanvasElement>('map'), ctx = canvas.getContext('2d', { alph
 const cam = new Camera()
 let root: Space, stale = true, here: Space | null = null
 
-const images = new Images((doc, ref) => store.getFile(doc, ref), () => redraw())
+const images = new Images((doc, ref) => store.getFile(doc, ref), () => { redraw(); if (dumpOpen) paintDump() })
 const env: Env = {
   theme,
   /** The same on all my devices once the map is shared between them. */
   get me() { return String(store.object(MAP, 'me')?.['who'] ?? device) },
   change(id, fields) { const f = findThing(root, id); if (f) store.change(f.t.doc, id, fields) },
-  image(id, ref) { const f = findThing(root, id); return images.get(f?.t.doc ?? MAP, ref) },
+  image(id, ref, w) {
+    // what is in the hand does not grow with the map
+    if (held?.o.id === id) return images.get(held.doc, ref, w * D)
+    const f = findThing(root, id), stays = !f || cam.meets(f.s.X + f.t.x * f.s.R, f.s.Y + f.t.y * f.s.R, f.t.w * f.s.R)
+    return images.get(f?.t.doc ?? MAP, ref, stays ? (w * D * cam.aim.k) / cam.k : 0)
+  },
   notify: (text) => say(text),
 }
 contents.add({ id: 'game', load: async () => gameCard(games, () => redraw(), (o) => findThing(root, o.id)?.s.people ?? 1) })
@@ -59,6 +67,26 @@ const contentOf = (o: Obj): Content => {
 }
 await Promise.all(['note', 'link', 'photo', 'file', 'drawing', 'game'].map((t) => contents.get(t)))
 const painter = new Painter(ctx, cam, env, contentOf)
+let untidy = false
+painter.onBroken = (o, e) => { console.error(`${o.type} ${o.id}`, e); untidy = true; redraw() }
+painter.onNear = (s) => need(s.id)
+
+/* ---------- spaces are read when one gets near them: until then, their name and colour are enough ---------- */
+
+const HEADS = 'spaces.heads', heads = new Map<string, Head>(), unreadable = new Set<string>()
+if (!demo) try { for (const [id, h] of Object.entries(JSON.parse(localStorage.getItem(HEADS) ?? '{}') as Record<string, Head>)) heads.set(id, h) } catch { /* only a shortcut: they come from the spaces */ }
+function need(id: string): void {
+  if (store.loaded(id) || unreadable.has(id)) return
+  store.load(id).catch((e) => { if (unreadable.has(id)) return; unreadable.add(id); console.error(id, e); say(words.cannotOpen(heads.get(id)?.name ?? '')) })
+}
+function keepHeads(): void {
+  let news = false
+  for (const { id, ready, name, color } of root.spaces) {
+    const h = heads.get(id)
+    if (!ready) { if (!h) need(id) } else if (h?.name !== name || h.color !== color) { heads.set(id, { name, color }); news = true }
+  }
+  if (news && !demo) try { localStorage.setItem(HEADS, JSON.stringify(Object.fromEntries(heads))) } catch { /* they will be read from the spaces */ }
+}
 
 /* ---------- redrawing: only when something changed ---------- */
 
@@ -75,20 +103,31 @@ function frame(t: number): void {
 function refresh(): void {
   if (!stale) return
   stale = false
-  root = build(store, P.crayons)
+  root = build(store, P.crayons, heads)
+  keepHeads()
   if (moving) { const s = findSpace(root, moving.id); if (s) { s.x = moving.x; s.y = moving.y; place(s) } }
   if (pressed && !findSpace(root, pressed)) press(null)
   avatar(settings)
   document.body.classList.toggle('empty', !root.spaces.length && !root.things.length)
-  $('nav').replaceChildren(...root.spaces.map((s) => button(s.name || words.unnamed, () => { cam.enter(s); redraw(); $('nav').querySelector<HTMLElement>(':focus')?.blur() })))
+  const names = JSON.stringify(root.spaces.map((s) => [s.id, s.name]))
+  if (names === listed) return
+  listed = names
+  $('nav').replaceChildren(...root.spaces.map(({ id, name }) => button(name || words.unnamed, () => { const s = findSpace(root, id); if (s) enter(s); $('nav').querySelector<HTMLElement>(':focus')?.blur() })))
 }
+let listed = ''
 store.onChange = () => { stale = true; redraw() }
 const change = (doc: string, id: string, fields: Record<string, Json>): void => {
   if (!store.object(MAP, 'me')) { store.change(MAP, 'me', { type: 'me', who: device }); void navigator.storage?.persist?.() }
   store.change(doc, id, fields)
 }
 
+/** Whatever goes wrong in a frame, the next one starts from scratch. */
 function paint(): void {
+  if (untidy) { untidy = false; canvas.width = canvas.width }
+  images.frame()
+  try { compose() } catch (e) { untidy = true; console.error(e) }
+}
+function compose(): void {
   refresh()
   ctx.setTransform(D, 0, 0, D, 0, 0)
   ctx.globalAlpha = 1; ctx.fillStyle = sheet(); ctx.fillRect(0, 0, cam.W, cam.H)
@@ -120,7 +159,7 @@ function showHere(same: boolean): void {
   if (!$('look').hidden) { if (!same) onlyMe = !!s.mine; paintLook() }
 }
 const current = (): Space => { refresh(); return painter.spaceAt(root, cam.x, cam.y) }
-const enter = (s: Space): void => { cam.enter(s); redraw() }
+const enter = (s: Space): void => { if (!s.ready) { unreadable.delete(s.id); need(s.id) } cam.enter(s); redraw() }
 
 let first = true
 function resize(): void {
@@ -252,10 +291,11 @@ function placeDelete(): void {
 function deleteSpace(s: Space): void {
   const top = !s.parent!.parent, doc = top ? MAP : s.doc, inside = pathOf(current()).some((k) => k.id === s.id)
   if (inside) enter(s.parent!)
+  need(s.id) // if it comes back, it has to come back whole
   store.remove(doc, s.id)
   say(top && s.people > 1 ? words.takenOffMyMap : words.spaceDeleted, words.undo, () => {
     store.remove(doc, s.id, false)
-    if (top) store.change(s.doc, s.id, { name: s.name }) // another tab may have cleaned it up meanwhile
+    if (top && store.loaded(s.id)) store.change(s.id, s.id, { name: store.object(s.id, s.id)?.['name'] ?? s.name }) // another tab may have cleaned it up meanwhile
     refresh()
     const k = findSpace(root, s.id)
     if (inside && k) enter(k)
@@ -330,11 +370,11 @@ gestures(canvas, {
     const h = painter.hit(root, cam.wx(x), cam.wy(y))
     if (!h) return closeLook()
     if (!h.t) return enter(h.s)
-    const { t, s } = h, c = contentOf(t.o), w = t.w * s.R * cam.k
+    const { t, s } = h, c = painter.contentOf(t.o), w = t.w * s.R * cam.k
     if (c.tap) {
       // too small to touch its parts: get closer first
       if (c.comfort && w < c.comfort * 0.75) { cam.go({ x: s.X + t.x * s.R, y: s.Y + t.y * s.R, k: (cam.k * Math.min(360, cam.W * 0.84)) / w }); return redraw() }
-      if (c.tap(t.o, h.u!, h.v!, env)) return redraw()
+      try { if (c.tap(t.o, h.u!, h.v!, env)) return redraw() } catch (e) { painter.onBroken(t.o, e) }
     }
     take(t.o, t.doc)
   },
@@ -510,7 +550,7 @@ function paintDump(): void {
   $('grid').replaceChildren(...list.filter((o) => showAll || page.has(o.id)).map((o) => {
     const b = button('', () => { closeDump(); take(o, MAP) }), k = document.createElement('canvas')
     k.width = k.height = 260
-    const p = new Painter(k.getContext('2d')!, cam, { ...env, me: env.me, image: (_id, ref) => images.get(MAP, ref) }, contentOf), h = p.ratio(o)
+    const p = new Painter(k.getContext('2d')!, cam, { ...env, me: env.me, image: (_id, ref, w) => images.get(MAP, ref, w) }, contentOf), h = p.ratio(o)
     p.thing(o, 130, 130, Math.min(236, 236 / h))
     b.append(k); b.setAttribute('aria-label', words.take(contentOf(o).describe(o)))
     return b
@@ -530,7 +570,7 @@ $('dumpFile').onclick = () => picker.click()
 const settings: SettingsHost = {
   crayons: P.crayons, demo,
   profile() { const m = store.object(MAP, 'me'); return { name: String(m?.['name'] ?? ''), color: String(m?.['color'] ?? '#ffffff') } },
-  setProfile(p) { change(MAP, 'me', p); introduce() },
+  setProfile(p) { change(MAP, 'me', p); void introduce() },
   far: () => (far ? { name: storages.list().find((s) => s.id === using.far)?.name?.() ?? using.far, connected: !!store.far?.signedIn(), connect } : null),
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
   setLanguage(id) { void languages.get(id).then(changeLanguage) },
@@ -543,7 +583,7 @@ const settings: SettingsHost = {
 function changeLanguage(l: Language): void {
   speak(l)
   try { localStorage.setItem(LANGUAGE, l.id) } catch { /* it lasts until the page is closed */ }
-  hush(); fillPage(); fillMenu(); painted = ''; stale = true
+  hush(); fillPage(); fillMenu(); listed = painted = ''; stale = true
   if (here) showHere(true)
   if (!$('settings').hidden) openSettings(settings)
   redraw()
@@ -552,12 +592,14 @@ function closeSettings(): void { (document.activeElement as HTMLElement | null)?
 $('me').onclick = () => { ready(); closeMenu(); press(null); hush(); openSettings(settings) }
 $('settingsClose').onclick = closeSettings
 /** In shared spaces the others see my name and my colour. */
-function introduce(): void {
+async function introduce(): Promise<void> {
   const { name, color } = settings.profile()
   if (!name) return
-  for (const d of store.docs()) {
-    const me = store.people(d.id).find((p) => p.me), old = me && read(d, `person_${me.id}`)
-    if (me && d.id !== MAP && store.people(d.id).length > 1 && (old?.['name'] !== name || old['color'] !== color)) store.change(d.id, `person_${me.id}`, { type: 'person', name, color })
+  for (const id of store.ids()) {
+    const me = store.people(id).find((p) => p.me)
+    if (!me || id === MAP || store.people(id).length < 2) continue
+    const d = await store.load(id).catch(() => undefined), old = d && read(d, `person_${me.id}`)
+    if (d && (old?.['name'] !== name || old['color'] !== color)) store.change(id, `person_${me.id}`, { type: 'person', name, color })
   }
 }
 
@@ -577,7 +619,7 @@ async function connected(): Promise<void> {
   try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
   if (store.far !== far) store.connect(far)
   showFar(); if (!$('settings').hidden) openSettings(settings)
-  await store.sync(); introduce(); images.retry(); redraw()
+  await store.sync(); void introduce(); images.retry(); redraw()
 }
 // signIn first, with nothing before it: Google's window opens only straight from the tap
 function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), failed) }
@@ -598,7 +640,7 @@ async function join(id: string): Promise<void> {
     store.trashed = new Set([...store.trashed].filter((k) => k !== id))
     const home = cam.home(root)
     change(MAP, id, { type: 'place', ...freeSpot(root, home.x, home.y, 150), [DELETED]: false })
-    if (!store.doc(id)) await store.sync()
+    if (!store.has(id)) await store.sync()
   }
   refresh(); const s = findSpace(root, id); if (s) enter(s)
 }
@@ -646,13 +688,16 @@ addEventListener('keydown', (e) => {
 
 let lastError = ''
 store.onError = (e) => { const m = e instanceof Error ? e.message : String(e); if (m !== lastError) { lastError = m; say(m) } }
-await store.open()
+if (!demo) store.notes = (() => { try { return localStorage } catch { return null } })()
+// only the map: what is inside the spaces can wait, and must not be able to stop it
+await store.open(MAP).catch(store.onError)
+if (unsaved) say(words.cannotSave, undefined, undefined, { stay: true })
 // spaces deleted last time: the moment for undoing is over
-{ const m = store.doc(MAP), gone = m ? Object.keys(m.objects).filter((id) => m.objects[id]!['type']?.[0] === 'place' && m.objects[id]![DELETED]?.[0]) : []; store.trashed = new Set(gone); for (const id of gone) if (store.doc(id)) void store.forget(id) }
+{ const m = store.doc(MAP), gone = m ? Object.keys(m.objects).filter((id) => m.objects[id]!['type']?.[0] === 'place' && m.objects[id]![DELETED]?.[0]) : []; store.trashed = new Set(gone); for (const id of gone) if (store.has(id)) store.forget(id).catch(store.onError) }
 if (!demo && 'BroadcastChannel' in globalThis) {
   const tabs = new BroadcastChannel('spaces')
   store.onSaved = (id) => tabs.postMessage(id)
-  tabs.onmessage = (e) => { if (typeof e.data === 'string') void store.reload(e.data) }
+  tabs.onmessage = (e) => { if (typeof e.data === 'string') store.reload(e.data).catch(store.onError) }
 }
 document.addEventListener('visibilitychange', () => { void (document.hidden ? store.flush() : store.sync()) })
 addEventListener('pagehide', () => void store.flush())
@@ -672,9 +717,9 @@ const state = () => {
   for (const s of all(root)) {
     const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s) })
-    for (const t of s.things) if (t.o.id !== held?.o.id) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
+    for (const t of s.things) if (t.o.id !== held?.o.id) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, spaces, items }
+  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

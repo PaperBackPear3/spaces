@@ -17,6 +17,10 @@ export class Camera {
   wy(y: number): number { return (y - this.H / 2) / this.k + this.y }
   /** Radius on screen of a space one is inside of. */
   get full(): number { return Math.max(0.52 * this.H, 0.45 * this.W) }
+  /** The view when it stops. What gets read or prepared on the way is chosen from here, not from what flies past. */
+  get aim(): Pose { return this.#flight?.b ?? this }
+  /** Will this circle be on screen then? */
+  meets(x: number, y: number, r: number): boolean { const a = this.aim; return (Math.abs(x - a.x) - r) * a.k < this.W / 2 && (Math.abs(y - a.y) - r) * a.k < this.H / 2 }
   get still(): boolean { return !this.#flight && !this.#glide }
 
   /** The view from far away: all the spaces, none of them so big that it opens. */

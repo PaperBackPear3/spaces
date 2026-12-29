@@ -1,9 +1,13 @@
 import type { Content, Env } from '../ports/content.ts'
 import type { Obj } from '../core/document.ts'
+import { broken } from '../content/basic.ts'
 import { clamp, smooth } from '../core/math.ts'
 import { words } from '../core/words.ts'
 import type { Camera } from './camera.ts'
 import { colorOf, type Space, type Thing } from './scene.ts'
+
+/** How big, compared with the space one is inside of, a space is when it gets read: before it starts to open. */
+const NEAR = 0.3
 
 export interface Hit { s: Space; t?: Thing; u?: number; v?: number }
 
@@ -12,12 +16,29 @@ export class Painter {
   readonly c: CanvasRenderingContext2D
   readonly cam: Camera
   readonly env: Env
-  readonly contentOf: (o: Obj) => Content
+  readonly #contentOf: (o: Obj) => Content
+  /** What failed once is not tried again until it changes. */
+  readonly #broken = new WeakSet<Obj>()
+  #base: DOMMatrix | null = null
+  /** A space about to open whose inside has not been read yet. */
+  onNear: (s: Space) => void = () => {}
+  /** Something could not be drawn. The canvas may have been left in disorder: better to start it again. */
+  onBroken: (o: Obj, e: unknown) => void = () => {}
   /** What is in the hand, or being written, is not drawn in its place. */
   hidden: string | null = null
   raised: string | null = null
 
-  constructor(c: CanvasRenderingContext2D, cam: Camera, env: Env, contentOf: (o: Obj) => Content) { this.c = c; this.cam = cam; this.env = env; this.contentOf = contentOf }
+  constructor(c: CanvasRenderingContext2D, cam: Camera, env: Env, contentOf: (o: Obj) => Content) { this.c = c; this.cam = cam; this.env = env; this.#contentOf = contentOf }
+
+  contentOf(o: Obj): Content { return this.#broken.has(o) ? broken : this.#contentOf(o) }
+  /** Runs what a content does; if it fails, that thing is shown as broken and nothing else notices. */
+  #safe<T>(o: Obj, f: (k: Content) => T): T {
+    try { return f(this.contentOf(o)) } catch (e) {
+      this.#broken.add(o); this.onBroken(o, e)
+      if (this.#base) this.c.setTransform(this.#base)
+      return f(broken)
+    }
+  }
 
   /** From 0 (closed, shows its name) to 1 (open, shows what is inside), depending on how big it is on screen. */
   openness(s: Space): number { return s.parent ? smooth(0.45, 0.8, (s.R * this.cam.k) / this.cam.full) : 1 }
@@ -27,7 +48,7 @@ export class Painter {
     for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (this.openness(k) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y) }
     return s
   }
-  ratio(o: Obj): number { return this.contentOf(o).ratio(this.c, o, this.env) }
+  ratio(o: Obj): number { return this.#safe(o, (k) => k.ratio(this.c, o, this.env)) }
 
   /** What is under the finger: a thing, a closed space, or nothing. */
   hit(s: Space, x: number, y: number): Hit | null {
@@ -39,18 +60,28 @@ export class Painter {
     return null
   }
 
-  draw(root: Space): void { this.#inside(root, 1); this.c.globalAlpha = 1 }
+  draw(root: Space): void { this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
 
   thing(o: Obj, x: number, y: number, w: number): void {
-    const { c } = this, k = this.contentOf(o)
-    c.save(); c.translate(x, y); if (typeof o['rot'] === 'number') c.rotate(o['rot'])
-    c.translate(-w / 2, (-w * k.ratio(c, o, this.env)) / 2)
-    k.draw(c, o, w, this.env)
-    c.restore()
+    const { c } = this
+    this.#safe(o, (k) => {
+      c.save(); c.translate(x, y); if (typeof o['rot'] === 'number') c.rotate(o['rot'])
+      c.translate(-w / 2, (-w * k.ratio(c, o, this.env)) / 2)
+      k.draw(c, o, w, this.env)
+      c.restore()
+    })
+  }
+
+  /** The whole screen is inside it, so nothing behind it can be seen. The edge waves: 0.84 is within every shape. */
+  #covers(s: Space): boolean {
+    const { cam } = this, r = s.R * cam.k
+    return r > cam.full && this.openness(s) === 1 && s.id !== this.raised && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.84
   }
 
   #inside(s: Space, A: number): void {
-    for (const k of s.spaces) this.#space(k, A)
+    // from the one that hides the others onwards
+    const from = Math.max(0, s.spaces.findLastIndex((k) => this.#covers(k)))
+    for (let i = from; i < s.spaces.length; i++) this.#space(s.spaces[i]!, A)
     const { cam } = this, f = s.R * cam.k
     for (const t of s.things) {
       if (t.o.id === this.hidden) continue
@@ -65,7 +96,8 @@ export class Painter {
     if (r < 3 || x + r * 1.2 < 0 || x - r * 1.2 > cam.W || y + r * 1.2 < 0 || y - r * 1.2 > cam.H) return
     const open = this.openness(s)
     c.globalAlpha = A * (up ? 0.85 : 1)
-    this.env.theme.space(c, s.seed, colorOf(s), { x, y, r, open })
+    if (!s.ready && s.R * cam.aim.k > cam.full * NEAR && cam.meets(s.X, s.Y, s.R * 1.15)) this.onNear(s)
+    if (!s.spaces.some((k) => this.#covers(k))) this.env.theme.space(c, s.seed, colorOf(s), { x, y, r, open })
     if (open > 0) this.#inside(s, A * open)
     if (open < 1) this.#name(s, x, y, r, A * (1 - open))
   }

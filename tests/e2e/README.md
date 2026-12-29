@@ -4,6 +4,7 @@ Playwright on Chromium, on phone, flip, fold, tablet (touch) and computer (mouse
 
 - `hands.mjs`: the hands. Real touches, pinch included, and it **counts them**: `hands.within(2)` fails if an action starts to cost one tap more. It also fails on any error, browser dialog or request to other sites.
 - `first-open`, `map`, `spaces`, `things`, `color`, `games`, `settings`, `language`: what a person can do.
+- `independent`: spaces are read only when needed, and what breaks stops nothing else.
 - `shared`: two people in two browsers on the same fake Drive.
 
 **Why this way.** Few taps and no useless keyboard are promises of the product, so they are tested like any other. Tests start from `?demo`, or from the empty app. They read the map through `window.spaces.state()`, because a canvas has nothing to look for.

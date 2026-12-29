@@ -1,26 +1,73 @@
-/** Pictures ready to be drawn. The oldest unused ones are let go: on a phone memory runs out before anything else. */
+/** Widths a picture is prepared in, in real pixels; the last is the picture as it is. Few steps, or every pinch would prepare it again. */
+const WIDTHS = [256, 640, Infinity]
+/** Prepared together: more than this and the first one to be seen waits for the others. */
+const TOGETHER = 3
+
+interface Picture { readonly doc: string; bitmap?: ImageBitmap; width: number; wanted: number; asked: number; busy: boolean; failed: boolean }
+
+/**
+ * Pictures ready to be drawn, only the ones on screen and only as big as they are seen: a full one takes eight megabytes.
+ * Whoever draws asks at every frame; what is not asked for any more is not prepared, and is the first to go when memory is over `budget`.
+ */
 export class Images {
-  #ready = new Map<string, ImageBitmap | null>()
+  #all = new Map<string, Picture>()
+  #frame = 0
+  #busy = 0
   readonly fetchBlob: (doc: string, ref: string) => Promise<Blob | null>
   readonly onReady: () => void
-  readonly max: number
-  constructor(fetchBlob: (doc: string, ref: string) => Promise<Blob | null>, onReady: () => void, max = 48) { this.fetchBlob = fetchBlob; this.onReady = onReady; this.max = max }
+  readonly budget: number
+  constructor(fetchBlob: (doc: string, ref: string) => Promise<Blob | null>, onReady: () => void, budget = 64e6) { this.fetchBlob = fetchBlob; this.onReady = onReady; this.budget = budget }
 
-  get(doc: string, ref: string): ImageBitmap | undefined {
-    const b = this.#ready.get(ref)
-    if (b) { this.#ready.delete(ref); this.#ready.set(ref, b); return b }
-    if (b === undefined) { this.#ready.set(ref, null); void this.#load(doc, ref) }
-    return undefined
+  /** To call before drawing: what is asked for from here on is what is on screen. */
+  frame(): void { this.#frame++ }
+
+  /** The picture, if there is one, even smaller than `px`: the right one replaces it when it is ready. With 0, only what is there already. */
+  get(doc: string, ref: string, px = Infinity): ImageBitmap | undefined {
+    let p = this.#all.get(ref)
+    if (!p) this.#all.set(ref, (p = { doc, width: 0, wanted: 0, asked: 0, busy: false, failed: false }))
+    p.asked = this.#frame
+    // a little stretching cannot be seen
+    p.wanted = px > 0 ? WIDTHS.find((w) => px <= w * 1.2)! : 0
+    if (p.wanted > p.width) this.#next()
+    return p.bitmap
   }
   /** What could not be found may have arrived meanwhile. */
-  retry(): void { for (const [k, b] of this.#ready) if (!b) this.#ready.delete(k) }
+  retry(): void { for (const p of this.#all.values()) p.failed = false }
+  /** Memory taken, in bytes. */
+  get size(): number { let n = 0; for (const { bitmap: b } of this.#all.values()) if (b) n += b.width * b.height * 4; return n }
 
-  async #load(doc: string, ref: string): Promise<void> {
-    const blob = await this.fetchBlob(doc, ref).catch(() => null)
-    if (!blob) return
-    try { this.#ready.set(ref, await createImageBitmap(blob)) } catch { return }
-    for (const [k, b] of this.#ready) { if (this.#ready.size <= this.max) break; if (b && k !== ref) { b.close(); this.#ready.delete(k) } }
-    this.onReady()
+  #next(): void {
+    for (const [ref, p] of this.#all) {
+      if (this.#busy >= TOGETHER) return
+      if (!p.busy && !p.failed && p.wanted > p.width && p.asked >= this.#frame - 1) void this.#prepare(ref, p)
+    }
+  }
+
+  async #prepare(ref: string, p: Picture): Promise<void> {
+    const width = p.wanted
+    p.busy = true; this.#busy++
+    try {
+      const blob = await this.fetchBlob(p.doc, ref)
+      if (!blob) throw new Error('not here')
+      const bitmap = await (width === Infinity ? createImageBitmap(blob) : createImageBitmap(blob, { resizeWidth: width, resizeQuality: 'medium' }).catch(() => createImageBitmap(blob)))
+      p.bitmap?.close()
+      p.bitmap = bitmap; p.width = width
+      this.#tidy()
+    } catch { p.failed = true }
+    p.busy = false; this.#busy--
+    // even after a failure: the others are waiting
+    this.onReady(); this.#next()
+  }
+
+  #tidy(): void {
+    let size = this.size
+    if (size <= this.budget) return
+    for (const [ref, p] of [...this.#all].sort(([, a], [, b]) => a.asked - b.asked)) {
+      if (size <= this.budget || p.asked >= this.#frame - 1) return
+      if (!p.bitmap || p.busy) continue
+      size -= p.bitmap.width * p.bitmap.height * 4
+      p.bitmap.close(); this.#all.delete(ref)
+    }
   }
 }
 
