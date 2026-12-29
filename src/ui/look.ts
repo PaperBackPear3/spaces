@@ -10,6 +10,10 @@ export interface LookHost {
   own(): Recipe | null
   /** `own` when it is one that the person has made. */
   put(look: Recipe, own: boolean): void
+  /** Inside a space: for which place a look is being chosen, and what else can be done with the one it has. Nothing on the map. */
+  where(): readonly { readonly label: string; readonly on?: boolean; readonly act: () => void }[]
+  /** What is there was given by others, and only they can change it. */
+  fixed(): boolean
   draw(): void
   photo(): void
   repaint(): void
@@ -85,6 +89,9 @@ export function lookMenu(host: LookHost) {
     const now = host.now(), own = host.own(), known = host.ready.find((l) => same(l.recipe, now)), out: HTMLElement[] = []
     const mine = !known ? now : own && !host.ready.some((l) => same(l.recipe, own)) ? own : null
     const change = changing ? words.done : words.changeIt
+    const places = host.where()
+    if (places.length > 1) out.push(line(words.where, places.map((p) => named(pick(p.label, '', p.on, () => { p.act(); host.repaint() }, 'text'), p.label))))
+    if (host.fixed()) return out
     out.push(line(words.looks, [
       ...host.ready.map((l) => look(l.name(), l.recipe, l === known)),
       named(pick(change, `<i>${icon(icons.color)}</i>`, undefined, () => { changing = !changing; host.repaint() }, 'look'), change),

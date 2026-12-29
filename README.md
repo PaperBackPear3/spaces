@@ -22,7 +22,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | -------------------------------------------------------------------- | ---------------------------------------------------- |
 | Spazi dentro spazi, colore per tutti o solo per me                   | Più spazi insieme sullo schermo                      |
 | Spazi fissati in basso, a un tocco da dove si è                      |                                                      |
-| Aspetti per la mappa: Pastello, Mattonelle, Ritagli, Quaderno, o uno fatto da te | Aspetti prestati da un'altra persona |
+| Aspetti per la mappa o per uno spazio solo: Pastello, Mattonelle, Ritagli, Quaderno, uno fatto da te o preso da un altro | |
 | L'interno di uno spazio si vede già da fuori                         |                                                      |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
 | Tris, Forza 4, Quadretti, in due, anche a distanza di giorni         | [Giochi in più di due](src/games/README.md), carte   |
@@ -53,6 +53,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Fissare uno spazio                   | lo tieni premuto, poi Fissa; oppure lo trascini in basso, o la puntina accanto al titolo | 1 o 2  |
 | Andare in uno spazio fissato         | un tocco sul suo tondo, da qualsiasi punto                                      | 1      |
 | Cambiare aspetto alla mappa          | sulla mappa: tasto pastello, poi l'aspetto                                      | 2      |
+| Dare un aspetto a uno spazio solo    | da dentro: tasto pastello, Solo qui, poi l'aspetto                              | 3      |
 | Farsi un aspetto                     | sulla mappa: tasto pastello, due tocchi su un aspetto, poi disposizione, forma, carta, bordo, colori, lettere; oppure A caso | 2-4    |
 | Cambiare lingua                      | profilo, poi la lingua                                                          | 2      |
 | Dump                                 | un tocco per aprirlo, sempre su una pagina vuota                                | 1      |

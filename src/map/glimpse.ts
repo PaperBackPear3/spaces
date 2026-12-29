@@ -60,5 +60,5 @@ export function shorten(o: Obj): Obj {
 /** The summary of a space, to draw it from outside without reading it the next time. */
 export function summary(s: Space, ratio: (o: Obj) => number, brief: (o: Obj) => Obj): NonNullable<Head['inside']> {
   const l = biggest(s, MOST, ratio)
-  return { things: l.flatMap((i) => (i.t ? [shorten(brief(i.t.o))] : [])), spaces: l.flatMap(({ s: k }) => (k ? [{ id: k.id, type: 'space', name: k.name.slice(0, TEXT), color: k.color, x: k.x, y: k.y, r: k.r, look: k.look }] : [])) }
+  return { things: l.flatMap((i) => (i.t ? [shorten(brief(i.t.o))] : [])), spaces: l.flatMap(({ s: k }) => (k ? [{ id: k.id, type: 'space', name: k.name.slice(0, TEXT), color: k.color, x: k.x, y: k.y, r: k.r, look: k.look, ...(k.dress && { theme: k.dress }) }] : [])) }
 }

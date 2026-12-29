@@ -346,3 +346,37 @@ test('pins: a space to look at can be pinned, not changed', async ({ person, dri
   const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), n = await bea.thing('cipolle'); await page.waitForTimeout(600)
   await bea.drag(n, [async () => { const [p] = await pinsOf(bea); return { x: p.x, y: p.y } }]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect((await bea.thing('cipolle')).in).toBe('Mio'); await sync(bea); expect(json()).toBe(rev)
 })
+
+const where = (who) => who.page.getByRole('group', { name: 'Dove', exact: true }).getByRole('button'), lookOf = async (who, name) => (await who.state()).spaces.find((s) => s.path === name)?.look, pen = (who) => who.page.locator('#crayon')
+const dress = async (who, look) => { await who.tap(pen(who)); await who.tap(who.button('Solo qui')); await who.tap(who.button(look)); await who.tap(pen(who)) }
+/** Two people in the same space, and both can write there. */
+async function together(person, drive, text) {
+  const anna = await person('anna'); await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni')); await anna.tap(await anna.space('Orto')); await wrote(anna, text); await anna.tap(anna.page.locator('#exit'))
+  const bea = await person('bea', await share(anna, drive, 'Orto')); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); if (!(await anna.state()).here) await anna.tap(await anna.space('Orto')); return { anna, bea }
+}
+test('here: everybody in it sees it, from outside too', async ({ person, drive }) => {
+  const { anna, bea } = await together(person, drive, 'pomodori'); await dress(anna, 'Ritagli'); await sync(anna); await sync(bea); await expect.poll(() => lookOf(bea, 'Orto')).toContain('tempera'); expect(await lookOf(bea, 'Orto')).toBe(await lookOf(anna, 'Orto'))
+  await bea.tap(bea.page.locator('#exit')); expect(await lookOf(bea, 'Orto')).toContain('tempera')
+  // whoever is in it can change it, for everybody
+  await bea.tap(await bea.space('Orto')); await bea.tap(pen(bea)); await expect(where(bea)).toHaveText(['Solo qui', 'A modo mio', 'Prendilo']); await bea.tap(bea.button('Quaderno')); await sync(bea); await sync(anna); await expect.poll(() => lookOf(anna, 'Orto')).toContain('stripes')
+})
+
+test('here: my own way, for me only', async ({ person, drive }) => {
+  const { anna, bea } = await together(person, drive, 'pomodori'); await dress(anna, 'Mattonelle'); await sync(anna); await sync(bea); await expect.poll(() => lookOf(bea, 'Orto')).toContain('tiles')
+  await bea.tap(pen(bea)); await bea.tap(bea.button('A modo mio')); expect(await lookOf(bea, 'Orto')).toContain('crayon'); await expect(bea.button('A modo mio')).toHaveAttribute('aria-pressed', 'true'); await sync(bea); await sync(anna); expect(await lookOf(anna, 'Orto')).toContain('tiles')
+  // what I choose now is my own map
+  await bea.tap(bea.button('Ritagli')); expect(await lookOf(bea, 'Orto')).toContain('tempera'); await sync(bea); await sync(anna); expect(await lookOf(anna, 'Orto')).toContain('tiles')
+  await bea.tap(bea.button('Solo qui')); expect(await lookOf(bea, 'Orto')).toContain('tiles'); await bea.tap(bea.button('Annulla')); expect(await lookOf(bea, 'Orto')).toContain('tempera')
+})
+
+test('here: taking it', async ({ person, drive }) => {
+  const { anna, bea } = await together(person, drive, 'pomodori'); await dress(anna, 'Ritagli'); await sync(anna); await sync(bea); await expect.poll(() => lookOf(bea, 'Orto')).toContain('tempera'); const was = (await bea.state()).look
+  await bea.tap(pen(bea)); await bea.tap(bea.button('Prendilo')); await expect(bea.page.locator('#toast')).toContainText('anche tuo'); expect((await bea.state()).look).toBe(await lookOf(anna, 'Orto')); await bea.tap(bea.button('Annulla')); expect((await bea.state()).look).toBe(was)
+})
+
+test('here: a space to look at keeps its look', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); await dress(anna, 'Ritagli'); await sync(anna); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); expect(await lookOf(bea, 'Orto')).toContain('tempera')
+  const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(); await sync(bea); const rev = json()
+  await bea.tap(pen(bea)); await expect(where(bea)).toHaveText(['Solo qui', 'A modo mio', 'Prendilo']); await expect(bea.button('Quaderno')).toHaveCount(0); await bea.tap(bea.button('A modo mio')); expect(await lookOf(bea, 'Orto')).toContain('crayon'); await bea.tap(bea.button('Quaderno')); expect(await lookOf(bea, 'Orto')).toContain('stripes'); await bea.tap(bea.button('Solo qui')); expect(await lookOf(bea, 'Orto')).toContain('tempera')
+  await sync(bea); expect(json()).toBe(rev)
+})

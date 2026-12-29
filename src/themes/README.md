@@ -10,9 +10,11 @@ What the map looks like. A look is a **recipe**: a few words, each the name of a
 - `grain.ts`: how crayon, tempera and the other papers cover a space.
 - `engine.ts`: from a recipe to something that implements `ports/theme.ts`, the dice, and the small pictures of the menu.
 
-**Why this way.** A look is data and not code, so it can be saved on the map, travel with it, and one day be made by a person and lent to another. What arrives may come from a newer version or be broken: a value that is not known becomes the one of pastel, and the others still count.
+**Why this way.** A look is data and not code, so it can be saved on the map, travel with it, be given to one space only, be made by a person and taken by another. What arrives may come from a newer version or be broken: a value that is not known becomes the one of pastel, and the others still count.
 
 **Colours are saved as they are in pastel, whatever the look.** The ten crayons and the sheets are like numbers, and `tint` gives each look's own version. So changing look changes nothing of what people have written, going back loses nothing, and who has an older version sees the usual colours. A colour that is not one of those stays as it is.
+
+**The place gives the shape, the space gives what it is made of.** A space may have a look of its own (`theme` on the space itself, so everybody in it sees it; `by` says who gave it). Then its paper, its colours and its letters are those, but its edge is still the one of the look around it, or a round space would leave holes among tiles. So `space` is told both: whose colours, and `as` whose shape. What is inside follows, until something in there has its own. `wear` in `map/scene.ts` works this out once, after every change. Whoever does not like what others chose says "my own way": it is written on their own map (`mine_<id>`, `plain`), and only for the looks given by somebody else.
 
 **The shape says three things at once:** where the line goes, what is touched, where the handle sits. They all ask `edge`, through `map/outline.ts`, so they cannot disagree. It comes from the identifier of the space: everybody sees the same one and nobody has to store it.
 

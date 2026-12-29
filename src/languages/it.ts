@@ -24,6 +24,7 @@ export default {
     recolor: 'Colora',
     copy: 'Copia',
     copied: 'Copiato',
+    where: 'Dove', everywhere: 'Ovunque', asIn: (n) => `Come in «${n}»`, onlyHere: 'Solo qui', myWay: 'A modo mio', takeIt: 'Prendilo', takenLook: 'Ora è anche tuo: è su tutta la tua mappa',
     pin: 'Fissa',
     unpin: 'Sgancia',
     pinnedSpaces: 'Spazi fissati',

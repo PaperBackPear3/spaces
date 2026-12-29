@@ -26,6 +26,15 @@ export interface Words {
   readonly copy: string
   readonly copied: string
   /** Keeps a space in the row at the bottom, and takes it off from there. One word for each, everywhere. */
+  /** For which place a look is chosen: the whole map, or only the space one is in. */
+  readonly where: string
+  readonly everywhere: string
+  asIn(name: string): string
+  readonly onlyHere: string
+  /** The look somebody else gave to a space: seen with mine instead, or taken for the whole map. */
+  readonly myWay: string
+  readonly takeIt: string
+  readonly takenLook: string
   readonly pin: string
   readonly unpin: string
   readonly pinnedSpaces: string

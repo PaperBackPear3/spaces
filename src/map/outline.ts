@@ -57,10 +57,16 @@ export function room(t: Edge, seed: number): { readonly x: number; readonly y: n
   }
   return r
 }
+/** How many times bigger than when it is just open a free space has to be, for a screen as wide as `hw` and as tall as `hh` on each side of its middle to be all in it. */
+export function flood(t: Edge, seed: number, hw: number, hh: number): number {
+  let g = 1
+  for (let i = -4; i <= 4; i++) for (const [x, y] of [[(i / 4) * hw, hh], [(i / 4) * hw, -hh], [hw, (i / 4) * hh], [-hw, (i / 4) * hh]] as const) g = Math.max(g, Math.hypot(x, y) / t.edge(seed, Math.atan2(y, x)))
+  return g * 1.04
+}
 /** Where the shape is and how much it is stretched: as a circle, or to fill its tile exactly. */
 export interface Body { readonly x: number; readonly y: number; readonly rx: number; readonly ry: number }
 export function body(t: Edge, s: Space, open = 0): Body {
-  if (!s.tile) return { x: s.X, y: s.Y, rx: s.R, ry: s.R }
+  if (!s.tile) { const r = s.R * (1 + (s.bloom - 1) * open); return { x: s.X, y: s.Y, rx: r, ry: r } }
   const [x0, x1, y0, y1] = box(t, s.seed), g = open ? 1 + (growth(t, s.seed) - 1) * open : 1, rx = (2 * s.tile.hw * g) / (x1 - x0), ry = (2 * s.tile.hh * g) / (y1 - y0)
   return { x: s.X - ((x0 + x1) / 2) * rx, y: s.Y - ((y0 + y1) / 2) * ry, rx, ry }
 }

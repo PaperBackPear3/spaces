@@ -116,7 +116,7 @@ for (const name of ['Ritagli', 'Mattonelle', 'Quaderno']) test.describe(name, ()
   // the tiles show more of what is inside: what was in sight before has to be there, the same
   expect(buttons.filter((b) => b !== 'Annulla')).toEqual(before); expect(Object.keys(rest)).toEqual(expect.arrayContaining(Object.keys(others)))
   // these looks let one see inside: with the colours of a space there is one more, to show only its name
-  for (const k in others) expect(rest[k].filter((b) => b !== 'Annulla'), k).toEqual([...others[k].filter((b) => b !== 'Annulla'), ...(k.startsWith('colours ') ? ['Solo il nome'] : [])])
+  for (const k in others) expect(rest[k].filter((b) => b !== 'Annulla'), k).toEqual(others[k].filter((b) => b !== 'Annulla').flatMap((b) => (k.startsWith('colours ') && b === 'Solo per me' ? [b, 'Solo il nome'] : [b])))
   // a match goes on with the same moves
   await hands.enter('Spazio con Marco'); const g = (await hands.state()).items.find((i) => i.type === 'game'); await hands.tap(g); await hands.tap((await hands.state()).items.find((i) => i.id === g.id)); await expect(hands.button('Annulla')).toBeVisible()
 }) })

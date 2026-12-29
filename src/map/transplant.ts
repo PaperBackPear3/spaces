@@ -32,7 +32,7 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
     refs.set(ref, await store.putFile(target, b))
   }
   // the shape of its edge comes from the first id it had
-  const look = space['look'] ?? id, base: Record<string, Json> = { type: 'space', name: space['name'] ?? '', color: space['color'] ?? null, look }
+  const look = space['look'] ?? id, base: Record<string, Json> = { type: 'space', name: space['name'] ?? '', color: space['color'] ?? null, look, ...(space['theme'] && { theme: space['theme'] }) }
   store.change(target, root, to ? { ...base, parent: to.id, ...at } : base)
   for (const { id: old, ...fields } of inside) {
     const o = fields as Record<string, Json>

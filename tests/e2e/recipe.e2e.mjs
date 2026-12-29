@@ -129,6 +129,6 @@ test('recipe: the map is in sight above the open menu', { tag: '@layout' }, asyn
 })
 
 test('recipe: from the map, not while colouring a space', async ({ hands, page }) => {
-  await hands.enter('Vacanza'); await menu(hands); await expect(hands.button('Colore 3')).toBeVisible(); await expect(page.locator('#look .look')).toHaveCount(0); await page.keyboard.press('Escape'); await hands.tap(page.locator('#exit'))
+  await hands.enter('Vacanza'); await menu(hands); await expect(hands.button('Colore 3')).toBeVisible(); await expect(page.locator('#look .look')).toHaveCount(6); await page.keyboard.press('Escape'); await hands.tap(page.locator('#exit')) // from inside it, both
   await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Colora')); await expect(hands.button('Colore 3')).toBeVisible(); await expect(page.locator('#look .look')).toHaveCount(0)
 })

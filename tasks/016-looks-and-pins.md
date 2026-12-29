@@ -176,6 +176,30 @@ Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito.
 - [ ] Chi ha chiesto meno movimento vede una dissolvenza → `pins: with less movement it only fades`
 - [ ] Il salto è fluido e non lampeggia → by hand: su un telefono, dieci salti di fila, in ogni aspetto
 
+### Passo 6: Solo qui, A modo mio, Prendilo
+
+Il posto dà la forma, lo spazio dà la materia: uno spazio con un aspetto suo resta della forma di quelli che ha accanto, ma è fatto della sua carta, dei suoi colori e delle sue lettere. L'aspetto sta nello spazio, quindi lo vedono tutti quelli che ci sono; chi preferisce il proprio lo dice una volta, e vale solo per sé.
+
+**Solo qui**
+
+- [ ] Da dentro uno spazio la matita mostra anche gli aspetti. "Ovunque" cambia la mappa, "Solo qui" solo lo spazio in cui sono e quello che c'è dentro → `here: a look for one space only`
+- [ ] Da fuori, anche chiuso, lo spazio ha la sua materia e la forma del posto in cui sta → `here: the place gives the shape, the space what it is made of`
+- [ ] Uno spazio dentro un altro ha l'aspetto di quello che lo contiene, finché non ne ha uno suo → `here: what is inside follows`
+- [ ] A incastro dentro una mappa libera, e libero dentro una a incastro: dentro riempie lo schermo, e tornando nessuno si è spostato → `here: tiles in a free map, and the other way round`
+- [ ] "Ovunque" gli toglie l'aspetto suo; ogni scelta è un solo Annulla → `here: one tap takes it back, and so does undo`
+- [ ] Note e nomi si scrivono con le lettere del posto; i tasti restano i miei → `here: one writes with the letters of the place`
+- [ ] Con la mappa aperta senza leggere gli spazi, si vede già di che materia sono → `here: it shows without reading the space`
+- [ ] Spostato dentro un altro spazio, o fuori, porta con sé il suo aspetto → `here: it goes along when the space is moved`
+- [ ] Il menu aperto lascia vedere la mappa, e ogni tasto è di almeno 44 pixel → `here: the menu leaves the map in sight`
+
+**Con altre persone**
+
+- [ ] L'aspetto di uno spazio condiviso si vede uguale da tutti, già dalla mappa → `here: everybody in it sees it, from outside too`
+- [ ] "A modo mio" mostra quello spazio con il mio aspetto, solo a me; "Solo qui" torna a quello che ha → `here: my own way, for me only`
+- [ ] "Prendilo" lo mette su tutta la mia mappa e lo tiene come "Il mio"; un solo Annulla → `here: taking it`
+- [ ] Uno spazio solo da guardare non cambia aspetto; "A modo mio" e "Prendilo" funzionano → `here: a space to look at keeps its look`
+- [ ] Un aspetto scritto male, o di una versione più nuova, non rompe niente → `here: a broken look breaks nothing`
+
 ## Deciso prima dei passi
 
 1. **Mappa piena di mattonelle.** Si crea dal +, si sceglie con "Scegli altre". In più contano come vuoto lo spazio tra le mattonelle e il margine attorno.

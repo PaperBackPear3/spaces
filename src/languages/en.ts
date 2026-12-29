@@ -24,6 +24,7 @@ export default {
     recolor: 'Recolor',
     copy: 'Copy',
     copied: 'Copied',
+    where: 'Where', everywhere: 'Everywhere', asIn: (n) => `As in “${n}”`, onlyHere: 'Only here', myWay: 'My own way', takeIt: 'Take it', takenLook: 'Now it is yours too: it is on your whole map',
     pin: 'Pin',
     unpin: 'Unpin',
     pinnedSpaces: 'Pinned spaces',

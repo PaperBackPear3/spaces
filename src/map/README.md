@@ -36,6 +36,8 @@ It redraws only when something changed, so a still map costs no battery. What is
 
 **Long names.** A name goes on more lines at its spaces, and shrinks if it has to. Only a word longer than 16 letters, when it would become too small to read, is broken in even pieces.
 
+**Each space has its own way of being laid out,** because each may have its own look: tiles in a free map, or a free map in a tile. Tiles need the whole screen, and a cloud does not cover its corners: so a free space with tiles inside grows a bit more while it opens (`bloom`), only when it is in front of us, and until it is open its tiles stay inside its edge.
+
 **Pins.** Each is an object of one's own map (`pin_` and the id of the space), so it follows a person on their devices, two devices never write over each other's, and nobody else sees it. It names the document of the space too: a space inside another can be pinned, and it is read only when one goes there. A pin taken off keeps its place with no order, so undo is one change. Five show; two devices that were offline may make more, and the others wait instead of being thrown away. Where one was in each space is kept on the device only: it changes at every movement, and it is of no use on another screen.
 
 **The jump.** What is on the screen is copied once and stays still, and only the space one goes to is drawn at each frame, inside the window. So it costs less than flying over the map, and what is on the way does not have to be read. One is in the new space from the first instant: a touch finds it already there.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pack, type Groups, type Part, type Rect } from '../../src/map/pack.ts'
-import type { Space } from '../../src/map/scene.ts'
+import { wear, type Space } from '../../src/map/scene.ts'
 import { Tiles, byOrder, orders, SIZES, type Setting } from '../../src/map/tiles.ts'
 
 /** The five screens of the browser tests, and the phones on their side. */
@@ -16,7 +16,7 @@ const near = (a: number, b: number, why: string): void => assert.ok(Math.abs(a -
 function lay(parts: readonly Part[], W: number, H: number, gap: number, tiles = new Tiles(), order = (i: number) => i): Space[] {
   const root = { id: 'map', parent: null, spaces: [], things: [], ready: true, X: 0, Y: 0, R: 1 } as unknown as Space
   parts.forEach((p, i) => root.spaces.push({ ...p, parent: root, spaces: [], things: [], ready: true, order: order(i), X: 0, Y: 0, R: 1, tile: null } as unknown as Space))
-  const set: Setting = { W, H, full: Math.max(0.52 * H, 0.45 * W), top: 76, bottom: 88, gap, ratio: () => 1, calm: true }
+  const set: Setting = { W, H, full: Math.max(0.52 * H, 0.45 * W), top: 76, bottom: 88, gap: () => gap, ratio: () => 1, calm: true }
   tiles.lay(root, set)
   return root.spaces
 }
@@ -101,4 +101,33 @@ test('tiles: going back finds exactly what there was', () => {
   // tomorrow too: what is kept is how they were grouped
   const parts = mix(9, roll); lay(parts.slice(2), 390, 844, 0, tiles); const today = at(lay(parts, 390, 844, 0, tiles)), again = new Tiles(); again.load(tiles.save()); assert.deepEqual(at(lay(parts, 390, 844, 0, again)), today)
   again.load('{"broken'); again.load('null'); again.load('[["map 0",3]]')
+})
+
+test('tiles: only in the space that wants them', () => {
+  const W = 390, H = 844, full = Math.max(0.52 * H, 0.45 * W), round = { edge: () => 1, turns: () => [0, 1, 2, 3, 4, 5, 6] }
+  const space = (id: string, parent: Space | null, x = 0, y = 0, r = 100): Space => { const s = { id, parent, spaces: [], things: [], ready: true, order: 0, size: 1, seed: 1, x, y, r, X: 0, Y: 0, R: 1, tile: null, bloom: 1, out: round, wear: round } as unknown as Space; parent?.spaces.push(s); return s }
+  const make = (only: string) => {
+    const root = space('map', null), a = space('a', root, 50, 20, 150), b = space('b', root, 400, 20, 150), a1 = space('a1', a, 0.2, 0, 0.3), a2 = space('a2', a, -0.4, 0, 0.3)
+    new Tiles().lay(root, { W, H, full, top: 0, bottom: 0, gap: (s) => (s.id === only ? 0 : null), ratio: () => 1, calm: true })
+    return { root, a, b, a1, a2 }
+  }
+  // tiles in a free map: nobody on the map moves, and those inside are as wide as the screen when one is in it
+  const inner = make('a'), px = inner.a.R / full
+  assert.deepEqual([inner.a, inner.b].map((s) => [s.X, s.Y, s.R, s.tile]), [[50, 20, 150, null], [400, 20, 150, null]])
+  near([inner.a1, inner.a2].reduce((t, s) => t + 4 * s.tile!.hw * s.tile!.hh, 0), W * px * H * px, 'they are the whole screen')
+  assert.ok(inner.a.bloom > 1 && inner.b.bloom === 1, 'it grows as it opens, or the corners of its tiles would be out of it')
+  assert.ok(inner.a.bloom * full > Math.hypot(W, H) / 2, 'as far as the corners of the screen')
+  // free in a map of tiles: inside they are where they were put
+  const outer = make('map')
+  assert.ok(outer.a.tile && outer.b.tile && !outer.a1.tile && !outer.a2.tile)
+  near((outer.a1.X - outer.a.X) / outer.a.R, 0.2, 'x'); near(outer.a1.R / outer.a.R, 0.3, 'size')
+})
+
+test('here: whose look and whose shape', () => {
+  type T = Parameters<typeof wear>[1]
+  const mine = { id: 'mine' } as T, hers = { id: 'hers' } as T, other = { id: 'other' } as T
+  const space = (id: string, parent: Space | null, dress: unknown = null): Space => { const s = { id, parent, spaces: [], brief: null, dress } as unknown as Space; parent?.spaces.push(s); return s }
+  const root = space('map', null), a = space('a', root, {}), a1 = space('a1', a), a2 = space('a2', a, {}), a21 = space('a21', a2), b = space('b', root, {}), b1 = space('b1', b), seen = (s: Space): string[] => [s.wear.id, s.out.id]
+  wear(root, mine, (s) => (s.id === 'a' ? hers : s.id === 'a2' ? other : null)) // the one of b is not wanted, or cannot be read
+  assert.deepEqual([root, a, a1, a2, a21, b, b1].map(seen), [['mine', 'mine'], ['hers', 'mine'], ['hers', 'hers'], ['other', 'hers'], ['other', 'other'], ['mine', 'mine'], ['mine', 'mine']])
 })

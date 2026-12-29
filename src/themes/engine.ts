@@ -24,7 +24,7 @@ function read(saved: unknown): Recipe {
 /** What a photo does not say, in the same key. */
 const complete = ({ sheet, ink, crayons }: Colors): Inks => ({ ...PALETTES.highlighter, ink, muted: lighten(ink, 0.3), crayons, sheets: [sheet, ...[0, 2, 4, 5, 7].map((i) => lighten(crayons[i]!, 0.8))], shadow: ink + '20' })
 
-const made = new Map<string, Theme>()
+const made = new Map<string, Theme>(), shapes = new WeakMap<Theme, Shape>()
 /** From a recipe to something that draws. The same recipe is always the same object. */
 export function themeOf(saved: unknown): Theme {
   const r = read(saved), id = [r.shape, r.fill, r.edge, r.palette, r.letters, ...(r.layout === 'free' ? [] : [r.layout]), ...(r.closed === 'name' ? [] : [r.closed]), ...(r.ground ? [r.ground] : []), ...(r.shape === 'mine' ? r.radii! : []), ...(r.palette === 'photo' ? [r.colors!.sheet, r.colors!.ink, ...r.colors!.crayons] : [])].join(' ')
@@ -39,7 +39,7 @@ function make(id: string, shape: Shape, fill: Of<typeof FILLS>, edge: Of<typeof 
   const tint = (c: string): string => tints.get(c.toLowerCase()) ?? c
   // only for the colours of the palette: any other is drawn as it always was
   const depths = new Map(colors.crayons.map((c) => [c, depth(c, fill, colors.ink)] as const))
-  return {
+  const theme: Theme = {
     id, tint,
     palette: { ...colors, crayons: CRAYONS, sheets: SHEETS },
     titleFont: letters.title, textFont: letters.text, tiles, inside,
@@ -59,9 +59,9 @@ function make(id: string, shape: Shape, fill: Of<typeof FILLS>, edge: Of<typeof 
       for (const [s, a] of [[2 ** u, 1 - u], [2 ** (u - 1), u]] as const) if (a > 0.02) { c.globalAlpha = A * a * 0.2; c.fillStyle = ink(c, 'squares', '#7f92d6', s * 0.62); c.fillRect(-x, -y, W, H) }
       c.restore()
     },
-    space(c, seed, color, { x, y, r, open, rx = r, ry = r }) {
-      const p = rx === r && ry === r ? shape.path(seed) : new Path2D(), col = tint(color), A = c.globalAlpha, l = Math.log2(Math.max(r, 1) / 190), u = l - Math.floor(l)
-      if (rx !== r || ry !== r) p.addPath(shape.path(seed), new DOMMatrix([rx / r, 0, 0, ry / r, 0, 0])) // the shape is stretched, its strokes are not
+    space(c, seed, color, { x, y, r, open, rx = r, ry = r }, as = theme) {
+      const { path } = shapes.get(as) ?? shape, p = rx === r && ry === r ? path(seed) : new Path2D(), col = tint(color), A = c.globalAlpha, l = Math.log2(Math.max(r, 1) / 190), u = l - Math.floor(l)
+      if (rx !== r || ry !== r) p.addPath(path(seed), new DOMMatrix([rx / r, 0, 0, ry / r, 0, 0])) // the shape is stretched, its strokes are not
       c.save(); c.translate(x, y); c.scale(r, r); c.lineJoin = c.lineCap = 'round'
       if (edge.shadow) {
         const d = clamp(r * 0.03, 1.5, 7) / r
@@ -84,6 +84,8 @@ function make(id: string, shape: Shape, fill: Of<typeof FILLS>, edge: Of<typeof 
       c.restore()
     },
   }
+  shapes.set(theme, shape)
+  return theme
 }
 
 const any = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)]!

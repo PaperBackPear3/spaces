@@ -65,7 +65,8 @@ export interface Theme {
   turns(seed: number): readonly number[]
   /** What the sheet everything lies on has drawn on it: `x`, `y` and `r` move and grow with the map. */
   ground(c: CanvasRenderingContext2D, W: number, H: number, at: { readonly x: number; readonly y: number; readonly r: number }): void
-  space(c: CanvasRenderingContext2D, seed: number, color: string, a: Area): void
+  /** `as`: the look of the place it is in, which gives it its shape. Without it, its own. */
+  space(c: CanvasRenderingContext2D, seed: number, color: string, a: Area, as?: Theme): void
   stroke(c: CanvasRenderingContext2D, color: string): void
   /** The glow behind the name of a space. */
   halo(color: string): string

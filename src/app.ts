@@ -22,7 +22,7 @@ import { Tiles, byOrder, orders, type Border, type Setting } from './map/tiles.t
 import { summary } from './map/glimpse.ts'
 import { Opening } from './map/opening.ts'
 import { between, keyOf, MOST, pinsOf, readPoses, type Pin } from './map/pins.ts'
-import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
+import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, wear, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
 import { ties } from './map/ties.ts'
 import { transplant, type Place } from './map/transplant.ts'
@@ -76,7 +76,7 @@ const env: Env = {
     if (held && inHand(id)) return images.get(whole(id)?.doc ?? held.doc, ref, w * D)
     const f = findThing(root, id), far = f ? undefined : findBrief(root, id)
     // a space seen from outside shows what is already here: looking at the map asks nothing of anybody
-    if (far) return images.get(far.doc, ref, w * D, false)
+    if (far) return images.get(far.t.doc, ref, w * D, false)
     const top = f && findSpace(root, f.t.doc)
     const stays = !f || cam.meets(f.s.table.X + f.t.x * f.s.table.R, f.s.table.Y + f.t.y * f.s.table.R, f.t.w * f.s.table.R)
     return images.get(f?.t.doc ?? MAP, ref, stays ? (w * D * cam.aim.k) / cam.k : 0, !top || painter.openness(top) > 0)
@@ -104,6 +104,7 @@ const painter = new Painter(ctx, cam, env, contentOf)
 let untidy = false
 painter.onBroken = (o, e) => { console.error(`${o.type} ${o.id}`, e); untidy = true; redraw() }
 painter.onNear = (s) => need(s.id)
+painter.wearOf = (o) => (findThing(root, o.id) ?? findBrief(root, o.id))?.s.wear ?? theme
 painter.bars = bars
 
 /* ---------- spaces are read when one gets near them: until then, their name and colour are enough ---------- */
@@ -119,7 +120,7 @@ const looking = new Set<string>()
 let inTurn: Promise<unknown> = Promise.resolve()
 function lookInto(id: string): void {
   if (looking.has(id) || unreadable.has(id)) return
-  looking.add(id); inTurn = inTurn.then(async () => { if (theme.inside || pinned.some((p) => p.doc === id)) await store.load(id); else looking.delete(id) }).catch((e) => console.error(id, e))
+  looking.add(id); inTurn = inTurn.then(async () => { if (findSpace(root, id)?.wear.inside || pinned.some((p) => p.doc === id)) await store.load(id); else looking.delete(id) }).catch((e) => console.error(id, e))
 }
 function keepHeads(): void {
   let news = false
@@ -127,17 +128,17 @@ function keepHeads(): void {
   pinned = pinsOf(store.doc(MAP)); const top = new Set(root.spaces.map((s) => s.id)), kept = new Set(pinned.map((p) => p.id)), deep = pinned.filter((p) => !top.has(p.id) && top.has(p.doc)), there = new Set(top)
   for (const p of deep) if (findSpace(root, p.id)) there.add(p.id); else if (store.has(p.doc) && !store.loaded(p.doc)) { if (heads.has(p.id)) there.add(p.id); else lookInto(p.doc) }
   for (const s of [...root.spaces, ...deep.flatMap((p) => findSpace(root, p.id) ?? [])]) {
-    const { id, ready, name, color } = s, h = heads.get(id), shows = (theme.inside || kept.has(id)) && !s.shut
+    const { id, ready, name, color } = s, h = heads.get(id), shows = (s.wear.inside || kept.has(id)) && !s.shut, look = s.dress && { theme: s.dress }
     if (!ready) {
       if (!h) need(id)
-      else if (!shows && h.inside) { heads.set(id, { name: h.name, color: h.color }); news = true }
+      else if (!shows && h.inside) { heads.set(id, { name: h.name, color: h.color, ...(h.theme && { theme: h.theme }) }); news = true }
       else if (shows && !h.inside) lookInto(id)
       continue
     }
     const now = `${store.rev(s.doc)} ${shows}`
     if (summed.get(id) === now && h) continue
     // what is not seen from outside is not written outside either
-    const head: Head = { name, color, ...(shows && { inside: summary(s, (o) => painter.ratio(o), (o) => painter.contentOf(o).brief?.(o) ?? o) }) }
+    const head: Head = { name, color, ...look, ...(shows && { inside: summary(s, (o) => painter.ratio(o), (o) => painter.contentOf(o).brief?.(o) ?? o) }) }
     summed.set(id, now)
     if (JSON.stringify(head) !== JSON.stringify(h)) { heads.set(id, head); news = true }
   }
@@ -146,6 +147,10 @@ function keepHeads(): void {
   if (news && !demo) try { localStorage.setItem(HEADS, JSON.stringify(Object.fromEntries(heads))) } catch { /* they will be read from the spaces */ }
 }
 
+/** A look given to a space counts for everybody who is in it, unless one has said "my own way": then only those one has given oneself do. */
+const theirs = (s: Space): boolean => { const by = (s.dress as { by?: Json } | null)?.by; return !!s.dress && by !== env.me && (s.people > 1 || store.sealed(s.doc)) }
+const minded = (s: Space): boolean => !theirs(s) || !store.object(MAP, `mine_${s.doc}`)?.['plain']
+
 /** The spaces at hand that can be shown now, in order. */
 let pinned: readonly Pin[] = []
 
@@ -153,10 +158,16 @@ let pinned: readonly Pin[] = []
 
 const tiles = new Tiles(), TILES = 'spaces.tiles'
 if (!demo) try { tiles.load(localStorage.getItem(TILES) ?? '[]') } catch { /* only how they were cut: they are cut again */ }
-const tiled = (): boolean => theme.tiles !== null
+/** Are the spaces in that one laid as tiles? Each has its own way. */
+const tiled = (s: Space = current()): boolean => s.wear.tiles !== null
+/** Is it one that fills the screen when one is in it? Then the view stops on all of it. */
+const fills = (s: Space = current()): boolean => !!s.tile || tiled(s)
+/** How each was laid the last time: what changes is at once in its place, and does not fly there. */
+let laidOut = new Map<string, boolean>()
 /** While writing the keyboard takes half of the screen: the tiles stay as they were. */
 let area = { W: 1, H: 1, full: 1 }
-const setting = (): Setting => ({ ...area, top: bars.top, bottom: bars.bottom, gap: theme.tiles ?? 0, ratio: (s, i) => painter.ratio(s.things[i]!.o), calm: calm() })
+const setting = (): Setting => ({ ...area, top: bars.top, bottom: bars.bottom, gap: (s) => s.wear.tiles, ratio: (s, i) => painter.ratio(s.things[i]!.o, s.wear), calm: calm() })
+const tiling = (): boolean => [...laidOut.values()].includes(true)
 /** One step of those that are moving. The view stays on the one it is in, or is going to. */
 function slide(): void {
   const { x, y, k } = cam.aim, s = painter.spaceAt(root, x, y, k), was = { X: s.X, Y: s.Y, R: s.R }, arriving = painter.spaceAt(root, cam.x, cam.y) !== s
@@ -165,8 +176,8 @@ function slide(): void {
 }
 /** Where a space being carried would go between two others, instead of into one. */
 function borderAt(x: number, y: number, moving: ReadonlySet<string>): Border | null {
-  if (!tiled()) return null
-  return tiles.border(painter.spaceAt(root, x, y), x, y, moving, ((theme.tiles ?? 0) + 10) / cam.k, 64 / cam.k, setting())
+  const p = painter.spaceAt(root, x, y)
+  return tiled(p) ? tiles.border(p, x, y, moving, ((p.wear.tiles ?? 0) + 10) / cam.k, 64 / cam.k, setting()) : null
 }
 /** After all the others. */
 const last = (p: Space, n = 1): number[] => orders([...p.spaces].sort(byOrder).at(-1), undefined, n)
@@ -187,16 +198,16 @@ function frame(t: number): void {
 function refresh(): void {
   if (!stale) return
   stale = false
-  const laid = tiled()
-  const { x, y, k } = cam.aim, wear = looks.of(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(root, x, y, k)
-  if (wear !== theme) { theme = wear; dress() }
-  root = build(store, P.crayons, heads)
+  const { x, y, k } = cam.aim, look = looks.of(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(root, x, y, k)
+  if (look !== theme) { theme = look; dress() }
+  root = build(store, P.crayons, heads); wear(root, theme, (s) => (minded(s) ? looks.of(s.dress) : null))
   keepHeads()
   if (sizing) { const s = findSpace(root, sizing.id); if (s) { if (sizing.size) s.size = sizing.size; else { s.r = sizing.r; place(s) } } }
-  if (tiled()) { if (!laid) tiles.settle(); tiles.lay(root, setting()); if (tiles.news && !demo) try { localStorage.setItem(TILES, tiles.save()) } catch { /* see above */ } } else tiles.moving = false
+  const now = new Map([...all(root)].map((s) => [s.id, tiled(s)])), other = [...now].some(([id, on]) => (laidOut.get(id) ?? on) !== on); laidOut = now
+  if (tiling()) { if (other) tiles.settle(); tiles.lay(root, setting()); if (tiles.news && !demo) try { localStorage.setItem(TILES, tiles.save()) } catch { /* see above */ } } else tiles.moving = false
   // moved from elsewhere, or by going back: who is in it stays in it. If it is gone, what it was in counts
   for (let p: Space | null | undefined = was; p?.parent; p = p.parent) { const s = findSpace(root, p.id); if (s) { if (s.X !== p.X || s.Y !== p.Y || s.R !== p.R) cam.follow(p, s); break } }
-  if (laid !== tiled() && !was?.parent) cam.jump(cam.home(root))
+  if (was && other) { const s = was.parent ? findSpace(root, was.id) : root; if (s && tiled(s) !== tiled(was)) cam.jump(s.parent ? cam.on(s) : cam.home(s)) }
   if (pressed && !findSpace(root, pressed) && !whole(pressed) && !pinned.some((p) => keyOf(p.id) === pressed)) press(null)
   if (pinned.length !== counted) measure()
   showPins()
@@ -298,14 +309,14 @@ function resize(): void {
   if (!w || !h) return
   arrive()
   refresh()
-  const full = cam.full, far = first || cam.k < cam.home(root).k * 1.15, s = far || typing() || !tiled() ? null : current()
+  const full = cam.full, far = first || cam.k < cam.home(root).k * 1.15, s = far || typing() || !fills() ? null : current()
   const from = s && { id: s.id, x: (cam.x - s.X) / s.R, y: (cam.y - s.Y) / s.R, k: (cam.k * s.R) / full }
   cam.W = w; cam.H = h
   // more than two pixels per point cannot be seen, and costs time and battery
   D = Math.min(devicePixelRatio || 1, 2)
   const css = getComputedStyle(document.documentElement), inset = (k: string) => parseFloat(css.getPropertyValue(k)) || 0
   bars.top = 76 + inset('--t'); below = inset('--b')
-  if (first || !typing()) { area = { W: w, H: h, full: cam.full }; if (tiled()) { tiles.settle(); stale = true; refresh() } }
+  if (first || !typing()) { area = { W: w, H: h, full: cam.full }; if (tiling()) { tiles.settle(); stale = true; refresh() } }
   measure()
   canvas.width = w * D; canvas.height = h * D
   const now = from && findSpace(root, from.id)
@@ -343,20 +354,20 @@ function spot(s: Space, x: number, y: number, px: number, o?: Obj): Record<strin
   if (!s.spaces[0]?.tile) return at
   if (!s.things.length || !tiles.onTable(s, x, y)) return { ...at, ...beside(s, w) }
   // whole inside it: otherwise all the others would move to make room
-  const q = tiles.room(s), wide = o && s.things.some((t) => t.o.id === o.id) ? Number(o['w']) || w : w, hw = (wide * R) / 2, hh = hw * (o ? painter.ratio(o) : 0.6), into = (v: number, low: number, long: number, half: number): number => (long < 2 * half ? low + long / 2 : clamp(v, low + half, low + long - half))
+  const q = tiles.room(s), wide = o && s.things.some((t) => t.o.id === o.id) ? Number(o['w']) || w : w, hw = (wide * R) / 2, hh = hw * (o ? painter.ratio(o, s.wear) : 0.6), into = (v: number, low: number, long: number, half: number): number => (long < 2 * half ? low + long / 2 : clamp(v, low + half, low + long - half))
   return q ? { ...at, x: (into(x, q.x, q.w, hw) - X) / R, y: (into(y, q.y, q.h, hh) - Y) / R } : at
 }
 /** A free place near the other things of `s`: inside their tile, a little smaller if that is enough to stay there, so that none of the others moves. */
 function beside(s: Space, w: number): Spot {
   const l = s.things, n = l.length || 1, x0 = l.reduce((t, k) => t + k.x, 0) / n, y0 = l.reduce((t, k) => t + k.y, 0) / n, q = tiles.room(s), { X, Y, R } = s.table
-  const free = (x: number, y: number, w: number): boolean => l.every((k) => Math.abs(k.x - x) >= (k.w + w) * 0.52 || Math.abs(k.y - y) >= (k.w * painter.ratio(k.o) + w) * 0.52)
+  const free = (x: number, y: number, w: number): boolean => l.every((k) => Math.abs(k.x - x) >= (k.w + w) * 0.52 || Math.abs(k.y - y) >= (k.w * painter.ratio(k.o, s.wear) + w) * 0.52)
   const inside = (x: number, y: number, w: number): boolean => !q || (Math.abs(X + x * R - q.x - q.w / 2) <= (q.w - w * R) / 2 && Math.abs(Y + y * R - q.y - q.h / 2) <= (q.h - w * R) / 2)
   const look = (w: number, ok: (x: number, y: number, w: number) => boolean): Spot | null => { for (let i = 0; i < 900; i++) { const a = i * 0.6, d = i ? w * 0.09 * Math.sqrt(i) : 0, x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d; if (ok(x, y, w) && free(x, y, w)) return { x, y, w } } return null }
   for (const k of q ? [1, 0.85, 0.7, 0.55] : []) { const p = look(w * k, inside); if (p) return p }
   return look(w, () => true) ?? { x: x0, y: y0, w }
 }
 /** The closed space of `s` where one lets go. Whoever has just come out by the title wants it out: not in the tile that happens to be under the title. */
-const under = (s: Space, x: number, y: number): Space | undefined => (risen && tiled() ? undefined : closedAt(s, x, y))
+const under = (s: Space, x: number, y: number): Space | undefined => (risen && tiled(s) ? undefined : closedAt(s, x, y))
 /** The closed space of `s` at that point. */
 const closedAt = (s: Space, x: number, y: number): Space | undefined => s.spaces.find((k) => !painter.hidden.has(k.id) && painter.inside(k, x, y))
 const widthOf = (o: Obj): number => contentOf(o).comfort ?? 150
@@ -421,7 +432,7 @@ function hover(t: number): void {
     if (t - edge > 300) { edge = 0; climbed = true; over = null; return enter(s.parent) }
   // who has just come out by staying on the edge has not asked to scroll the map too
   // the tiles are all there already
-  } else if (t - edge > 200 && !climbed && !(tiled() && !s.parent && cam.k < 1.15)) { cam.pan(-dx * 7, -dy * 7); dirty = true }
+  } else if (t - edge > 200 && !climbed && !(!s.parent && tiled(s) && cam.k < 1.15)) { cam.pan(-dx * 7, -dy * 7); dirty = true }
   // nor to go into what the edge has brought under the finger
   if (!inTitle) risen = false
   if (climbed || (risen && !s.parent)) { over = null; return }
@@ -503,13 +514,13 @@ function drawCarried(): void {
 }
 /** The border where what is in the hand would go. Things have no place among the tiles. */
 function borderOf(x: number, y: number): Border | null {
-  const ids = carried ? [carried.id] : (held?.many ?? []), b = ids.length && tiled() && !risen ? borderAt(x, y, new Set(ids)) : null, them = b ? ids.flatMap((id) => findSpace(root, id) ?? []) : []
+  const ids = carried ? [carried.id] : (held?.many ?? []), b = ids.length && !risen ? borderAt(x, y, new Set(ids)) : null, them = b ? ids.flatMap((id) => findSpace(root, id) ?? []) : []
   return b && !store.sealed(b.p.parent ? b.p.doc : MAP) && them.some((s) => !whyNot(s, b.p) && !pathOf(b.p).includes(s)) ? b : null
 }
 function drawBorder(): void {
   const b = cam.still && !onDump(pointer.x, pointer.y) && !onRow(pointer.x, pointer.y) ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y)) : null
   if (!b) return
-  const [x0, y0, x1, y1] = b.line, g = (theme.tiles ?? 0) / 2, side = x0 === x1, s = side ? (Math.abs(x0 - b.k.X) > 0 && x0 > b.k.X ? g : -g) : y0 > b.k.Y ? g : -g, at = (v: number, m: number) => clamp(v, 5, m - 5)
+  const [x0, y0, x1, y1] = b.line, g = (b.p.wear.tiles ?? 0) / 2, side = x0 === x1, s = side ? (Math.abs(x0 - b.k.X) > 0 && x0 > b.k.X ? g : -g) : y0 > b.k.Y ? g : -g, at = (v: number, m: number) => clamp(v, 5, m - 5)
   ctx.save(); ctx.lineCap = 'round'; ctx.beginPath()
   ctx.moveTo(at(cam.sx(x0) + (side ? s : 8), cam.W), at(cam.sy(y0) + (side ? 8 : s), cam.H)); ctx.lineTo(at(cam.sx(x1) + (side ? s : -8), cam.W), at(cam.sy(y1) + (side ? -8 : s), cam.H))
   ctx.lineWidth = 11; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.lineWidth = 6; ctx.strokeStyle = P.chosen; ctx.stroke(); ctx.restore()
@@ -535,8 +546,8 @@ function holdSpace(s: Space, px: number, py: number, show = true): Grip {
       if (circle) return dropOnRow(s, circle, at)
       if (b) return dropBeside(s, b, at)
       if (!v) return dropSpace(s, to, k, at.X, at.Y, at.R)
-      const color = colorOf(s), { seed } = s, f = (at.R / s.R) * cam.k, o = body(theme, s), rx = o.rx * f, ry = o.ry * f
-      deleteSpace(s); flyAway(cam.sx(at.X), cam.sy(at.Y), v, (x, y) => theme.space(ctx, seed, color, { x, y, r: Math.min(rx, ry), rx, ry, open: 0 }))
+      const color = colorOf(s), { seed, wear, out } = s, f = (at.R / s.R) * cam.k, o = body(out, s), rx = o.rx * f, ry = o.ry * f
+      deleteSpace(s); flyAway(cam.sx(at.X), cam.sy(at.Y), v, (x, y) => wear.space(ctx, seed, color, { x, y, r: Math.min(rx, ry), rx, ry, open: 0 }, out))
     },
     cancel() { press(null); stop() },
   }
@@ -562,8 +573,8 @@ function dropOnRow(s: Space, t: Target, at: Frame): void {
 function dropSpace(s: Space, to: Space, k: Space | undefined, X: number, Y: number, R: number): void {
   const no = whyNot(s, k ?? to)
   if (no) { cannot(no); return glideBack(s, X, Y, R) }
-  if (k) return void moveSpace(s, k, { ...freeSpot(k, 0, 0, 0.22), ...(tiled() && { order: last(k)[0]! }) }).then((ok) => { if (ok) sayInto(k) })
-  if (tiled()) { if (to.id === s.parent!.id) return glideBack(s, X, Y, R); return void moveSpace(s, to, { ...freeSpot(to, 0, 0, to.parent ? 0.22 : 150), order: last(to)[0]! }) }
+  if (k) return void moveSpace(s, k, { ...freeSpot(k, 0, 0, 0.22), ...(tiled(k) && { order: last(k)[0]! }) }).then((ok) => { if (ok) sayInto(k) })
+  if (tiled(to)) { if (to.id === s.parent!.id) return glideBack(s, X, Y, R); return void moveSpace(s, to, { ...freeSpot(to, 0, 0, to.parent ? 0.22 : 150), order: last(to)[0]! }) }
   const r = to.id === s.parent!.id ? s.r : to.parent ? clamp(R / to.R, 0.1, 0.34) : clamp(R, 40, 400)
   let x = (X - to.X) / to.R, y = (Y - to.Y) / to.R
   // inside another space it does not stick out of the edge
@@ -671,7 +682,7 @@ function boxOf(id: string): Box | undefined {
   if (at) return { x: at.x, y: at.y - 20, w: 280, h: 2 * at.r + 40 }
   const s = findSpace(root, id), f = s ? undefined : findThing(root, id)
   if (s?.tile) return { x: cam.sx(s.X), y: cam.sy(s.Y), w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k }
-  if (s) { const d = 2 * s.R * cam.k; return { x: cam.sx(s.X), y: cam.sy(s.Y), w: d, h: d, edge: (a) => theme.edge(s.seed, a) } }
+  if (s) { const d = 2 * s.R * cam.k; return { x: cam.sx(s.X), y: cam.sy(s.Y), w: d, h: d, edge: (a) => s.out.edge(s.seed, a) } }
   if (!f) { const b = dumpButton(id)?.getBoundingClientRect(); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height } }
   const { X, Y, R } = f.s.table, w = f.t.w * R * cam.k, h = painter.ratio(f.t.o) * w, a = turned(f.t.o), c = Math.abs(Math.cos(a)), d = Math.abs(Math.sin(a))
   return { x: cam.sx(X + f.t.x * R), y: cam.sy(Y + f.t.y * R), w: w * c + h * d, h: w * d + h * c }
@@ -797,7 +808,7 @@ const freshSize = (p: Space): number => (p.parent ? 0.22 : Math.min((0.3 * cam.f
 function newSpace(at0: Point | null = null): void {
   refresh()
   const { x, y } = at0 ?? cam, p = painter.spaceAt(root, x, y), one = unit(p), b = at0 && borderAt(x, y, new Set())
-  const at = tiled() ? { ...freeSpot(p, 0, 0, p.parent ? 0.22 : 150), order: b?.order ?? last(p)[0]! } : freeSpot(p, (x - p.X) / one, (y - p.Y) / one, freshSize(p)), id = newId()
+  const at = tiled(p) ? { ...freeSpot(p, 0, 0, p.parent ? 0.22 : 150), order: b?.order ?? last(p)[0]! } : freeSpot(p, (x - p.X) / one, (y - p.Y) / one, freshSize(p)), id = newId()
   if (b) tiles.join([id], b, setting())
   born(p, at, id)
   const s = findSpace(root, id)!
@@ -853,7 +864,7 @@ function several(ids: Iterable<string>): Several[] {
     const s = findSpace(root, id), f = s ? undefined : findThing(root, id), from = s?.parent ?? f?.s
     if (!from || !pickable(id) || pathOf(from).some((k) => set.has(k.id))) continue
     if (s) out.push({ s, from, o: { id, type: 'space' }, doc: homeOf(s), parent: from.id, at: { x: s.x, y: s.y, w: 2 * s.r, h: 2 * s.r } })
-    else out.push({ s, from, o: f!.t.o, doc: f!.t.doc, parent: from.id, at: { x: f!.t.x, y: f!.t.y, w: f!.t.w, h: f!.t.w * painter.ratio(f!.t.o) } })
+    else out.push({ s, from, o: f!.t.o, doc: f!.t.doc, parent: from.id, at: { x: f!.t.x, y: f!.t.y, w: f!.t.w, h: f!.t.w * painter.ratio(f!.t.o, f!.s.wear) } })
   }
   return out.sort((a, b) => Number(a.o['z'] ?? 0) - Number(b.o['z'] ?? 0))
 }
@@ -872,10 +883,10 @@ async function moveMany(them: readonly Several[], to: Space, x: number, y: numbe
   const spots = arrange(all.map((a) => a.at), kept, stay ? all.reduce((t, a) => t + a.at.w, 0) / all.length : width, stay ? Infinity : max), backs: (() => void)[] = [], z = Date.now()
   if (to.parent && !stay) { const far = Math.max(...spots.map((p) => Math.hypot(p.x, p.y) + p.w / 2)), room = Math.max(0, 0.92 - far), d = Math.hypot(x, y); if (d > room) { x *= room / d; y *= room / d } }
   // among the tiles they go one after the other, as they were; the numbers for the other looks change only when they go into another space
-  const row = tiled() ? all.flatMap((a) => a.s ?? []).sort(byOrder) : [], order = places ?? last(to, row.length)
+  const row = tiled(to) ? all.flatMap((a) => a.s ?? []).sort(byOrder) : [], order = places ?? last(to, row.length)
   for (const [i, a] of all.entries()) {
     const p = spots[i]!, at = { x: x + p.x, y: y + p.y }
-    if (a.s && tiled()) {
+    if (a.s && tiled(to)) {
       const { x, y, r } = a.s, stays = a.from.id === to.id, n = { order: order[row.indexOf(a.s)]! }
       if (stays && !places) continue
       refresh()
@@ -933,10 +944,10 @@ async function spaceFrom(ids: readonly string[]): Promise<void> {
   if (!go.length) return void sayWhoStays(all, null)
   all = go; stopPicking()
   const near = all.filter((a) => a.from.id === p.id), mid = (k: 'x' | 'y') => near.reduce((t, a) => t + a.at[k], 0) / near.length
-  const one = unit(p), X = near.length ? mid('x') : tiled() ? 0 : (cam.x - p.X) / one, Y = near.length ? mid('y') : tiled() ? 0 : (cam.y - p.Y) / one
+  const one = unit(p), X = near.length ? mid('x') : tiled(p) ? 0 : (cam.x - p.X) / one, Y = near.length ? mid('y') : tiled(p) ? 0 : (cam.y - p.Y) / one
   // the new tile takes the place of the first of those that go into it
   const first = near.flatMap((a) => a.s ?? []).sort(byOrder)[0]
-  const id = born(p, { ...freeSpot(p, X, Y, freshSize(p), new Set(all.map((a) => a.s?.id ?? a.o.id))), ...(tiled() && { order: first?.order ?? last(p)[0]! }) }), backs: (() => void)[] = []
+  const id = born(p, { ...freeSpot(p, X, Y, freshSize(p), new Set(all.map((a) => a.s?.id ?? a.o.id))), ...(tiled(p) && { order: first?.order ?? last(p)[0]! }) }), backs: (() => void)[] = []
   await moveMany(all, findSpace(root, id)!, 0, 0, 0.36, 0.72, (b) => backs.push(b))
   undoable(() => { for (const b of backs) b(); unborn(id, p) })
   refresh(); if (!held && !picked) press(id)
@@ -950,7 +961,7 @@ function handful(): (x: number, y: number) => void {
   return (x, y) => {
     few.forEach((a, i) => {
       const d = (i - (few.length - 1) / 2) * 16, w = HELD * 0.86
-      if (a.s) theme.space(ctx, a.s.seed, colorOf(a.s), { x: x + d, y: y + d, r: w / 2, open: 0 }); else painter.thing(a.o, x + d, y + d, w)
+      if (a.s) a.s.wear.space(ctx, a.s.seed, colorOf(a.s), { x: x + d, y: y + d, r: w / 2, open: 0 }, a.s.out); else painter.thing(a.o, x + d, y + d, w)
     })
     const bx = x + HELD * 0.52, by = y - HELD * 0.52
     ctx.fillStyle = P.chosen; ctx.beginPath(); ctx.arc(bx, by, 17, 0, 7); ctx.fill()
@@ -1004,9 +1015,14 @@ let below = 0, high = false, bare = false, counted = -1, inRow = ''
 /** Circles still waiting for a picture. */
 const lacking = new Set<string>()
 const nameOf = (p: Pin): string => (findSpace(root, p.id)?.name ?? heads.get(p.id)?.name) || words.unnamed
+/** One inside another, not read: it is made of what it was the last time. */
+function lone(id: string, doc: string, h: Head): Space | undefined {
+  const s = aside(store, P.crayons, id, doc, h); if (s) { s.wear = h.theme && minded(s) ? looks.of(h.theme) : theme; s.out = theme; for (const k of s.brief?.spaces ?? []) k.wear = k.out = s.wear }
+  return s
+}
 const row = pinRow({
   place() { const many = $('many'); return { W: cam.W, H: cam.H, base: cam.H - below - (!many.hidden && high ? many.offsetHeight + 32 : high ? 82 : 8) } },
-  draw(id, c, size) { lacking.delete(id); const p = pinned.find((p) => p.id === id), h = heads.get(id), s = findSpace(root, id) ?? (p && h && aside(store, P.crayons, id, p.doc, h)); if (s) new Painter(c, still0, { ...env, me: env.me, theme, image: (_, ref, w) => { const b = images.get(s.doc, ref, w * 2, false); if (!b) lacking.add(id); return b } }, contentOf).round(s, size) },
+  draw(id, c, size) { lacking.delete(id); const p = pinned.find((p) => p.id === id), h = heads.get(id), s = findSpace(root, id) ?? (p && h && lone(id, p.doc, h)); if (s) new Painter(c, still0, { ...env, me: env.me, theme: s.wear, image: (_, ref, w) => { const b = images.get(s.doc, ref, w * 2, false); if (!b) lacking.add(id); return b } }, contentOf).round(s, size) },
   tap(id, x, y) { if (held) dropAt(x, y); else go(id) },
   press(id) { press(id && keyOf(id)) },
   order(id, at) { const l = pinned.filter((p) => p.id !== id); pinAt(id, between(l, at)[0]!) },
@@ -1027,7 +1043,7 @@ function measure(): void {
 function showPins(): void {
   painter.pinned = new Set(pinned.map((p) => p.id))
   const path = here ? pathOf(here).map((s) => s.id) : [], mine = [...pinned].sort((a, b) => path.indexOf(b.id) - path.indexOf(a.id))[0]
-  const list = pinned.map((p) => { const s = findSpace(root, p.id), h = heads.get(p.id); return { id: p.id, name: nameOf(p), look: [theme.id, s ? `${store.rev(s.doc)} ${colorOf(s)} ${s.shut} ${s.ready}` : JSON.stringify(h), lacking.has(p.id) ? images.arrived : ''].join('|'), here: p === mine && path.includes(p.id), chosen: !!picked?.has(p.id) } }), now = JSON.stringify([list, cam.W, cam.H, high, $('many').hidden])
+  const list = pinned.map((p) => { const s = findSpace(root, p.id), h = heads.get(p.id); return { id: p.id, name: nameOf(p), look: [theme.id, s?.wear.id, s ? `${store.rev(s.doc)} ${colorOf(s)} ${s.shut} ${s.ready}` : JSON.stringify(h), lacking.has(p.id) ? images.arrived : ''].join('|'), here: p === mine && path.includes(p.id), chosen: !!picked?.has(p.id) } }), now = JSON.stringify([list, cam.W, cam.H, high, $('many').hidden])
   if (now !== inRow) { inRow = now; row.show(list) }
 }
 /** The space of a circle. One inside another may have to be read first. */
@@ -1107,10 +1123,10 @@ interface Line { color: string; points: [number, number][] }
 /** `on` is what was tapped: two taps are one gesture only when they are on the same thing. */
 let strokes: Line[] | null = null, penColor = P.crayons[0]!, lastTap: { x: number; y: number; t: number; on: string | null } = { x: 0, y: 0, t: -1e9, on: null }, busy = false
 /** Is the tile one is in, or the whole map, as big as the screen? Closer than that, one is looking at a detail. */
-const filling = (): boolean => { if (!tiled()) return false; const s = current(); return (s.R * cam.k) / cam.full < 1.15 }
+const filling = (): boolean => { const s = current(); if (!fills(s)) return false; return (s.R * cam.k) / cam.full < 1.15 }
 /** Among the tiles the view always stops on a whole one: the same, or the one the finger was pushing towards. */
 function settleOn(dx: number, dy: number): void {
-  if (!tiled() || typing() || strokes || shaping || carrying || pressed) return
+  if (!fills() || typing() || strokes || shaping || carrying || pressed) return
   const s = current(), g = s.tile, d = Math.hypot(dx, dy)
   if (filling()) {
     const next = !g || d < 60 ? undefined : s.parent!.spaces.filter((k) => k !== s && ((k.X - s.X) * -dx + (k.Y - s.Y) * -dy) / (Math.hypot(k.X - s.X, k.Y - s.Y) * d) > 0.6).sort((a, b) => Math.hypot(a.X - s.X, a.Y - s.Y) - Math.hypot(b.X - s.X, b.Y - s.Y))[0]
@@ -1165,7 +1181,7 @@ gestures(canvas, {
   hover(x, y) { pointer = { x, y, mouse: true }; if (held) redraw() },
   pan(dx, dy) { closeMenu(); const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); redraw() },
   twist() { return pressed ? reshape(pressed) : null },
-  glide(x, y) { if (tiled()) return; cam.glide(x, y); redraw() },
+  glide(x, y) { if (fills()) return; cam.glide(x, y); redraw() },
   rest: settleOn,
   zoom: zoomAt,
   tap(x, y) {
@@ -1207,8 +1223,9 @@ function edit(id: string, forget?: () => void): void {
 function placeEditor(): void {
   const f = findThing(root, editing!.id)
   if (!f) return
-  const { s, t } = f, { X, Y, R } = s.table, w = t.w * R * cam.k, h = painter.ratio(t.o) * w, x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R), k = w / 250
-  ctx.fillStyle = noteColor(t.o, theme); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, w * theme.card.round); ctx.fill()
+  const { s, t } = f, { X, Y, R } = s.table, w = t.w * R * cam.k, h = painter.ratio(t.o, s.wear) * w, x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R), k = w / 250
+  ctx.fillStyle = noteColor(t.o, s.wear); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, w * s.wear.card.round); ctx.fill()
+  for (const v of ['--map-ink', '--map-text']) inline.style.setProperty(v, s.wear.css[v]!)
   inline.style.width = 250 * (NOTE.width + 0.03) + 'px'; inline.style.height = (h / k) - 250 * 0.08 + 'px'
   inline.style.transform = `translate(${x - w / 2 + w * NOTE.x}px,${y - h / 2 + w * NOTE.y}px) scale(${k})`
 }
@@ -1438,25 +1455,25 @@ function paintLook(): void {
   if (coloring && !note && !findSpace(root, coloring)) return closeLook()
   const s = (coloring && findSpace(root, coloring)) || current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
   // buttons replaced under a finger lose the tap: they change only when what they show does
-  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, s.shut, onlyMe, !!strokes, penColor, sheet(), theme.id, look.changing, own()])
+  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, s.shut, onlyMe, !!strokes, penColor, sheet(), theme.id, s.wear.id, onlyHere, s.dress, minded(s), look.changing, own()])
   if (now === painted && $('look').querySelector('button')) return
   painted = now
   const choice = (act: () => void) => () => { act(); paintLook(); redraw() }
-  options.hidden = !strokes && (!!note || !s.parent || (s.people < 2 && !theme.inside))
-  // the look is that of the whole map: it is chosen from there
-  if (s.parent || note) look.changing = false
-  if (strokes || s.parent || note) $('looks').replaceChildren(); else look.paint($('looks'))
+  options.hidden = !strokes && (!!note || !s.parent || (s.people < 2 && !s.wear.inside))
+  // of something seen from outside only the colour: how a place looks is chosen from inside it
+  if (coloring) look.changing = false
+  if (strokes || coloring) $('looks').replaceChildren(); else look.paint($('looks'))
   colors.hidden = look.changing && !strokes; if (colors.hidden) options.hidden = true
   if (strokes) {
     colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(words.crayon(i + 1), theme.tint(c), penColor === c, choice(() => { penColor = c }))))
     options.replaceChildren(text(words.undoStroke, () => strokes?.pop()), text(words.done, endDrawing, undefined, 'hot last'))
-  } else if (note) colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), theme.tint(c), note.o['color'] === c, choice(() => revise(note.doc, note.o.id, { color: c })))))
+  } else if (note) colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), painter.wearOf(note.o).tint(c), note.o['color'] === c, choice(() => revise(note.doc, note.o.id, { color: c })))))
   else if (!s.parent) {
     colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), theme.tint(c), sheet() === c, choice(() => revise(MAP, 'sheet', { type: 'sheet', color: c })))))
     options.replaceChildren()
   } else {
-    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), theme.tint(c), colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
-    options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []), ...(theme.inside ? [text(words.ingredients.closed.name, () => revise(MAP, `mine_${s.id}`, { type: 'mine', closed: s.shut ? null : 'name' }), s.shut)] : []))
+    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), s.wear.tint(c), colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
+    options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []), ...(s.wear.inside ? [text(words.ingredients.closed.name, () => revise(MAP, `mine_${s.id}`, { type: 'mine', closed: s.shut ? null : 'name' }), s.shut)] : []))
   }
   colors.scrollLeft = keep
   // the panel can be tall: what undoes the last choice stays in sight, just above it
@@ -1465,11 +1482,44 @@ function paintLook(): void {
 const own = (): Recipe | null => { const o = store.object(MAP, 'me')?.['ownTheme']; return o ? looks.read(o) : null }
 const wearing = (): Recipe => looks.read(store.object(MAP, 'me')?.['theme'] ?? usual)
 /** One that the person has made is also kept aside, to find it again after trying others. */
-function wearLook(r: Recipe, made: boolean): void { const theme = r as unknown as Json; revise(MAP, 'me', { theme, ...(made && { ownTheme: theme }) }); redraw() }
+function wearLook(r: Recipe, made: boolean): void {
+  const theme = r as unknown as Json, to = dressed()
+  asOne(() => {
+    if (!to) return revise(MAP, 'me', { theme, ...(made && { ownTheme: theme }) })
+    revise(to.doc, to.id, { theme: { ...r, by: env.me } as unknown as Json })
+    if (made) revise(MAP, 'me', { ownTheme: theme })
+  })
+  redraw()
+}
+/** In a space: whether what is chosen is only for it. */
+let onlyHere = false
+/** The one that gives its look to `s`, from the inside out: nobody when it is the look of the map. */
+const giver = (s: Space | null): Space | null => { for (let k = s; k?.parent; k = k.parent) if (k.dress && minded(k)) return k; return null }
+/** The space whose look is being chosen, or `null` for the whole map. */
+const dressed = (): Space | null => { const s = current(); return s.parent && (onlyHere || (s.dress && minded(s))) ? s : giver(s.parent && s) }
+/** Somebody else gave this place its look, and I am looking at it as they made it, or could. */
+const lent = (s: Space): Space | null => { for (let k: Space | null = s; k?.parent; k = k.parent) if (theirs(k)) return k; return null }
+function places(): { label: string; on?: boolean; act: () => void }[] {
+  const s = current()
+  if (!s.parent) return []
+  const sealed = store.sealed(s.doc), from = lent(s), plain = !!from && !minded(from), over = giver(s.parent), has = !!s.dress && minded(s), alone = onlyHere || has || sealed
+  const back = (): void => { if (from && plain) revise(MAP, `mine_${s.doc}`, { type: 'mine', plain: null }) }
+  return [
+    // what others have chosen is not taken away by saying "everywhere": it is covered, for me only, by "my own way"
+    ...(sealed || (from && !over) ? [] : [{ label: over ? words.asIn(over.name || words.unnamed) : words.everywhere, on: !alone && !plain, act: () => asOne(() => { back(); onlyHere = false; if (has) revise(s.doc, s.id, { theme: null }) }) }]),
+    ...(sealed && !from ? [] : [{ label: words.onlyHere, on: alone && !plain, act: () => { back(); onlyHere = true } }]),
+    ...(from ? [
+      { label: words.myWay, on: plain, act: () => { onlyHere = false; if (!plain) revise(MAP, `mine_${s.doc}`, { type: 'mine', plain: true }) } },
+      { label: words.takeIt, act: () => { const { by: _, ...r } = from.dress as Record<string, Json>, theme = looks.read(r) as unknown as Json; revise(MAP, 'me', { theme, ownTheme: theme }); say(words.takenLook) } },
+    ] : []),
+  ]
+}
 const look = lookMenu({
   looks, own,
   ready: themes.list().map((t) => ({ name: t.name!, recipe: themes.ready(t.id)! })),
-  now: wearing,
+  now: () => { const to = dressed(); return to ? (to.dress && minded(to) ? looks.read(to.dress) : ((g) => (g ? looks.read(g.dress) : wearing()))(giver(to.parent))) : wearing() },
+  where: places,
+  fixed: () => { const s = current(); return !!s.parent && store.sealed(s.doc) && !!giver(s) },
   put: wearLook,
   repaint: () => paintLook(),
   photo: () => $('photo').click(),
@@ -1501,7 +1551,8 @@ $('crayon').onclick = () => {
 }
 function openLook(id: string | null, changing = false): void {
   closeMenu(); hush(); press(null); coloring = id; look.changing = changing; painted = ''; painter.choose(id, calm()); markDump()
-  onlyMe = !!((id && findSpace(root, id)) || current()).mine; $('look').hidden = false; $('dock').hidden = true; $('crayon').setAttribute('aria-expanded', 'true'); paintLook()
+  onlyMe = !!((id && findSpace(root, id)) || current()).mine; if (!changing) onlyHere = false
+  $('look').hidden = false; $('dock').hidden = true; $('crayon').setAttribute('aria-expanded', 'true'); paintLook()
 }
 
 /* ---------- drawing ---------- */
@@ -1873,13 +1924,15 @@ const state = () => {
   const spaces = [], items = []
   for (const s of all(root)) {
     const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
-    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shows: painter.seen.get(s.id) ?? [], shut: s.shut, shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
+    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, look: s.wear.id, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shows: painter.seen.get(s.id) ?? [], shut: s.shut, shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
     for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
   return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || tiles.moving || flying.length > 0 || painter.popping || performance.now() < still || opening.on || row.moving, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
-declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
-window.spaces = { state, flush: () => store.flush() }
+declare global { interface Window { spaces: { state: typeof state; at: typeof at; flush: () => Promise<void> } } }
+/** Which space is touched there. */
+const at = (x: number, y: number): string => { const X = cam.wx(x), Y = cam.wy(y), h = painter.hit(root, X, Y); return pathOf(h ? h.s : painter.spaceAt(root, X, Y)).map((s) => s.name || words.unnamed).join(' / ') }
+window.spaces = { state, at, flush: () => store.flush() }
 
 // several copies can be open at once: while developing, each says which one it is
 if (import.meta.env.DEV) { const v = document.createElement('div'); v.id = 'copy'; v.textContent = `${__VERSION__} dev`; document.body.append(v) }

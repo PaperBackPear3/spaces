@@ -27,9 +27,10 @@ test('color: a space of my own does not ask for whom', async ({ hands }) => {
 })
 
 test('color: it is the only thing to choose', async ({ hands, page }) => {
-  await hands.enter('Vacanza'); await hands.tap(hands.button('Colore'))
-  const names = await page.locator('#look button').evaluateAll((b) => b.map((k) => k.getAttribute('aria-label') ?? k.textContent))
-  expect(names.filter((n) => !/^Colore \d+$/.test(n))).toEqual(['Per tutti', 'Solo per me'])
+  const names = async () => (await page.locator('#look button').evaluateAll((b) => b.filter((k) => k.checkVisibility()).map((k) => k.getAttribute('aria-label') ?? k.textContent))).filter((n) => !/^Colore \d+$/.test(n))
+  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Colora')); await expect(hands.button('Colore 1')).toBeVisible(); expect(await names()).toEqual(['Per tutti', 'Solo per me'])
+  // from inside there are the looks too, and nothing else
+  await page.keyboard.press('Escape'); await hands.settle(); await hands.enter('Vacanza'); await hands.tap(hands.button('Colore')); expect(await names()).toEqual(['Per tutti', 'Solo per me', 'Ovunque', 'Solo qui', 'Pastello', 'Mattonelle', 'Ritagli', 'Quaderno', 'Cambialo', 'A caso'])
 })
 
 test('color: a change from elsewhere does not replace the buttons under the finger', async ({ hands, page }) => {

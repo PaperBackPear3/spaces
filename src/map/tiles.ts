@@ -1,4 +1,5 @@
 import { pack, type Group, type Groups, type Part, type Rect } from './pack.ts'
+import { flood } from './outline.ts'
 import { unit, type Frame, type Space } from './scene.ts'
 
 /** The three sizes of a tile: each takes twice as much as the one before. */
@@ -13,8 +14,8 @@ export const byOrder = (a: Space, b: Space): number => a.order - b.order || (a.i
 export interface Setting {
   /** The screen, the radius a space has on it when one is inside (`Camera.full`), and what the bars take. */
   readonly W: number; readonly H: number; readonly full: number; readonly top: number; readonly bottom: number
-  /** Between two tiles, in pixels. A little less on a phone. */
-  readonly gap: number
+  /** Between two tiles in that space, in pixels, a little less on a phone: `null` where they are free, each where it was put. */
+  gap(s: Space): number | null
   ratio(s: Space, i: number): number
   /** Who asked for less movement finds everything already in its place. */
   readonly calm: boolean
@@ -109,9 +110,17 @@ export class Tiles {
   #key(id: string, { W, H }: Setting): string { return `${id} ${Math.round(Math.log2(W / H) * 2)}` }
 
   lay(root: Space, set: Setting): void {
-    const now = performance.now(), { W, H, full, gap, top, bottom } = set, there = new Set<string>()
+    const now = performance.now(), { W, H, full, top, bottom } = set, there = new Set<string>()
     this.moving = false; if (set.calm) this.#still = true
+    /** Where people put them, whatever is around: also inside a tile. */
+    const free = (s: Space): void => {
+      this.#tables.delete(s.id); this.#rooms.delete(s.id); s.table = { X: s.X, Y: s.Y, R: unit(s) }
+      for (const k of s.spaces) { k.X = s.X + k.x * unit(s); k.Y = s.Y + k.y * unit(s); k.R = k.r * unit(s); k.tile = null; k.bloom = set.gap(k) === null || !k.spaces.length ? 1 : flood(k.out, k.seed, W / 2 / full, H / 2 / full); put(k) }
+      if (s.ready) this.#known.add(s.id)
+    }
     const put = (s: Space): void => {
+      const gap = set.gap(s)
+      if (gap === null) return free(s)
       const l = [...s.spaces].sort(byOrder), px = s.R / full, known = this.#known.has(s.id), w = W * px, h = H * px, parts: Part[] = l.map((k) => ({ id: k.id, size: k.size })), n = parts.length
       if (n && s.things.length) parts.push({ id: TABLE, size: 4 })
       let table: Rect | undefined = { x: 0, y: 0, w: W, h: H }
@@ -146,7 +155,7 @@ export class Tiles {
       s.table = table && s.things.length ? this.#glide(`${s.id} ${TABLE}`, s, this.#table(s, table, set, { x: s.X - w / 2, y: s.Y - h / 2, px }), now, known, there) : { X: s.X, Y: s.Y, R: unit(s) }
       if (s.ready) this.#known.add(s.id)
     }
-    Object.assign(root, { X: 0, Y: 0, R: full })
+    Object.assign(root, { X: 0, Y: 0, R: set.gap(root) === null ? 1 : full })
     put(root)
     for (const id of this.#ways.keys()) if (!there.has(id)) this.#ways.delete(id)
     this.#still = false

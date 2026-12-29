@@ -235,7 +235,7 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 - Si incastrano sempre: tra loro non c'è mai un buco, solo lo spazio scelto con l'aspetto, che conta come vuoto. Quando una arriva, cambia misura o se ne va, le altre scivolano a chiudere, e si muovono in poche.
 - Note, foto e giochi che stanno accanto a degli spazi hanno una mattonella loro. Dentro si mettono dove si vuole.
 - In uno spazio condiviso le mattonelle stanno nello stesso ordine per tutti: chi ne sposta una la sposta per tutti. La disposizione cambia con la forma dello schermo.
-- **0.5** L'aspetto che un'altra persona ha dato a uno spazio condiviso si vede già dalla mia mappa.
+- **Il posto dà la forma, lo spazio dà la materia.** Uno spazio può avere un aspetto suo: resta della forma di quelli che ha accanto, ma è fatto della sua carta, dei suoi colori e delle sue lettere. I tasti restano i miei ovunque.
 - Trascinata **al centro** di un'altra ci entra, come ovunque. **Sul bordo** tra due, prende quel posto: una riga lo mostra prima di lasciare.
 - Trascinando il vuoto ci si ferma sempre su una mattonella intera: una spinta decisa porta a quella accanto.
 - Passare a un aspetto libero e tornare non sposta niente: il posto sulla mappa libera e l'ordine delle mattonelle sono due cose diverse.
@@ -244,10 +244,22 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 - "Solo il nome" vale per tutta la mappa quando si sceglie l'aspetto, oppure per uno spazio solo, dalla matita quando ci si è dentro. Lo vedo solo io.
 - Un aspetto nella barra: un tocco lo applica. Due tocchi, o tieni premuto, per modificarlo.
 
+| Da dentro uno spazio, sotto la matita | Cosa fa |
+|---|---|
+| **Ovunque** | L'aspetto che scelgo è quello di tutta la mia mappa. Se lo spazio ne aveva uno suo, lo lascia |
+| **Come in «Vacanza»** | Al posto di Ovunque, quando è lo spazio attorno ad avere un aspetto suo: è quello che cambio |
+| **Solo qui** | L'aspetto è di questo spazio e di quello che c'è dentro. In uno spazio condiviso lo vedono tutti, come il colore, già dalla mappa |
+| **A modo mio** | Se l'aspetto l'ha dato un altro: questo spazio lo vedo con il mio. Lo vedo solo io |
+| **Prendilo** | Quell'aspetto diventa il mio, su tutta la mappa |
+
+Con "Ovunque" non si toglie mai l'aspetto che ha dato un altro: per quello c'è "A modo mio". Chi può solo guardare ha "A modo mio" e "Prendilo", e basta.
+
 - ✓ [tiles: they fill the screen] [tiles: inside too, and the things have one of their own] [tiles: on the middle it goes in] [tiles: on the edge it takes that place] [tiles: it stops on a whole one]
 - ✓ [tiles: undo puts all of them back] [tiles: changing look moves nothing] [tiles: the gap counts as empty] [tiles: a shared one does not go in] [tiles: a space to look at moves only on my map]
 - ✓ [glimpse: a closed space shows its biggest things] [glimpse: making something bigger shows it] [glimpse: a tap on it goes in] [glimpse: choosing takes the space, not what shows] [glimpse: only the name, when asked]
 - ✓ [recipe: two taps or holding a look open it to be changed]
+- ✓ [here: a look for one space only] [here: the place gives the shape, the space what it is made of] [here: what is inside follows] [here: tiles in a free map, and the other way round] [here: one tap takes it back, and so does undo] [here: it goes along when the space is moved]
+- ✓ [here: everybody in it sees it, from outside too] [here: my own way, for me only] [here: taking it] [here: a space to look at keeps its look]
 
 ## Eccezioni, con il motivo
 
