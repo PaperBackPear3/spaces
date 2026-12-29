@@ -49,6 +49,12 @@ test('failures: without storage on the device the app still works, and says so',
   await hands.hold(await hands.emptySpot()); expect((await hands.state()).here).toBe('da nominare')
 })
 
+test('spaces: one brought back before being read has its name at once', async ({ visit, page }) => {
+  // a device that takes its time
+  await page.addInitScript(() => { const get = IDBObjectStore.prototype.get; IDBObjectStore.prototype.get = function (k) { const r = get.call(this, k); if (window.__slow) { let done = null; Object.defineProperty(r, 'onsuccess', { set(f) { done = f } }); r.addEventListener('success', (e) => setTimeout(() => done?.call(r, e), 1500)) } return r } })
+  const hands = await visit(nine()); await page.evaluate(() => { window.__slow = true }); await hands.hold(await hands.space('Uno')); await hands.tap(hands.button('Elimina')); await hands.tap(hands.button('Annulla')); expect((await hands.state()).read).not.toContain('Uno'); expect(await names(hands)).toContain('Uno')
+})
+
 test('spaces: one deleted before being read comes back whole', async ({ visit, page }) => {
   const hands = await visit(nine())
   await hands.hold(await hands.space('Uno')); await hands.tap(hands.button('Elimina')); expect(await names(hands)).not.toContain('Uno')

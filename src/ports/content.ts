@@ -1,7 +1,7 @@
 import type { Json, Obj } from '../core/document.ts'
 import type { Theme } from './theme.ts'
 
-export type Icon = 'open' | 'edit' | 'name' | 'color' | 'copy' | 'save' | 'closer' | 'straight' | 'again' | 'today' | 'move' | 'remove' | 'space' | 'draw' | 'photo' | 'paste'
+export type Icon = 'open' | 'edit' | 'color' | 'copy' | 'save' | 'closer' | 'straight' | 'again' | 'today' | 'move' | 'remove' | 'space' | 'draw' | 'photo' | 'paste'
 /** Something that can be done with a thing: a round button around it. */
 export interface Choice {
   readonly label: string

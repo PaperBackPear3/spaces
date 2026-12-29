@@ -8,6 +8,8 @@ The infinite map.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
 - `tiles.ts`: where the spaces are when they fit one against the other: their order, how they move, which edge is under the finger. `pack.ts` is the arithmetic of it, from sizes to rectangles.
 - `glimpse.ts`: what of a closed space shows from outside: which things, where, and the short summary kept for when it has not been read.
+- `pins.ts`: the spaces one keeps at hand: which ones, in what order, and where one was in each.
+- `opening.ts`: a space that opens like a round window over the place one was in.
 - `throw.ts`: whether what was in the hand has been put down or thrown away.
 - `outline.ts`: the shape of a space, in one place: what is drawn around it, what is touched and what it hides start from the same edge, which the theme gives.
 - `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
@@ -33,6 +35,10 @@ It redraws only when something changed, so a still map costs no battery. What is
 **Seen from outside.** Of a closed space a few things show, the biggest ones, with at least one space and one thing when there are both: making something bigger is how one chooses it. They stay on the same side of each other as they are inside, only closer, and while the space opens each goes to its real place. The name comes first: one so long that it would be too small to read over the things stays alone. The summary has long texts cut and drawings with fewer points, so it stays small whatever is inside; it is written on the device only while it is shown, and goes away with the space. A space without one yet is read once, quietly, one after the other. From outside nothing is asked of any storage: a picture that is not on the device stays a blank sheet until one goes in (`far` in `images.ts`).
 
 **Long names.** A name goes on more lines at its spaces, and shrinks if it has to. Only a word longer than 16 letters, when it would become too small to read, is broken in even pieces.
+
+**Pins.** Each is an object of one's own map (`pin_` and the id of the space), so it follows a person on their devices, two devices never write over each other's, and nobody else sees it. It names the document of the space too: a space inside another can be pinned, and it is read only when one goes there. A pin taken off keeps its place with no order, so undo is one change. Five show; two devices that were offline may make more, and the others wait instead of being thrown away. Where one was in each space is kept on the device only: it changes at every movement, and it is of no use on another screen.
+
+**The jump.** What is on the screen is copied once and stays still, and only the space one goes to is drawn at each frame, inside the window. So it costs less than flying over the map, and what is on the way does not have to be read. One is in the new space from the first instant: a touch finds it already there.
 
 **Each on its own.** What fails while being drawn becomes a small "broken" card that can still be moved or deleted, and it is not tried again until it changes. A space that cannot be read stays closed on the map. `scene.ts` checks sizes and colours, because other people's documents may hold anything.
 

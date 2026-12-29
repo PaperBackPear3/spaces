@@ -1,6 +1,7 @@
 import { newId, read, type Json, type Obj } from '../core/document.ts'
 import type { Store } from '../core/store.ts'
 import { canTake, keepWith } from './big.ts'
+import { keyOf } from './pins.ts'
 import { MAP } from './scene.ts'
 
 export interface Place { readonly x: number; readonly y: number; readonly r: number }
@@ -40,7 +41,10 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
   if (!to) store.change(MAP, root, { type: 'place', look, ...at })
   for (const way of big) keepWith(store, way, target)
   taken.push(...big)
-  // the colours only I see, and which ones show only their name
-  for (const [old, now] of ids) { const mine = store.object(MAP, `mine_${old}`); if (mine?.['color'] || mine?.['closed']) store.change(MAP, `mine_${now}`, { type: 'mine', color: mine['color'] ?? null, closed: mine['closed'] ?? null }) }
+  // the colours only I see, which ones show only their name, and those I keep at hand
+  for (const [old, now] of ids) {
+    const pin = store.object(MAP, keyOf(old)); if (typeof pin?.['order'] === 'number') store.change(MAP, keyOf(now), { type: 'pin', doc: target, order: pin['order'] })
+    const mine = store.object(MAP, `mine_${old}`); if (mine?.['color'] || mine?.['closed']) store.change(MAP, `mine_${now}`, { type: 'mine', color: mine['color'] ?? null, closed: mine['closed'] ?? null })
+  }
   return root
 }

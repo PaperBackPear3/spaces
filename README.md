@@ -20,7 +20,8 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 
 | C'è                                                                  | Non c'è ancora                                       |
 | -------------------------------------------------------------------- | ---------------------------------------------------- |
-| Spazi dentro spazi, colore per tutti o solo per me                   | Spazi fissati, e più spazi insieme sullo schermo     |
+| Spazi dentro spazi, colore per tutti o solo per me                   | Più spazi insieme sullo schermo                      |
+| Spazi fissati in basso, a un tocco da dove si è                      |                                                      |
 | Aspetti per la mappa: Pastello, Mattonelle, Ritagli, Quaderno, o uno fatto da te | Aspetti prestati da un'altra persona |
 | L'interno di uno spazio si vede già da fuori                         |                                                      |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
@@ -49,6 +50,8 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Scrivere, disegnare, foto, giochi    | premi +, scivoli sulla voce e lasci; oppure due tocchi                          | 1 o 2  |
 | Spostare una cosa                    | la tieni premuta e la trascini; fermandoti su uno spazio ci entri, sul titolo esci | 1      |
 | Cambiare colore a uno spazio         | tasto pastello, poi il colore                                                   | 2      |
+| Fissare uno spazio                   | lo tieni premuto, poi Fissa; oppure lo trascini in basso, o la puntina accanto al titolo | 1 o 2  |
+| Andare in uno spazio fissato         | un tocco sul suo tondo, da qualsiasi punto                                      | 1      |
 | Cambiare aspetto alla mappa          | sulla mappa: tasto pastello, poi l'aspetto                                      | 2      |
 | Farsi un aspetto                     | sulla mappa: tasto pastello, due tocchi su un aspetto, poi disposizione, forma, carta, bordo, colori, lettere; oppure A caso | 2-4    |
 | Cambiare lingua                      | profilo, poi la lingua                                                          | 2      |

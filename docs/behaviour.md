@@ -31,7 +31,7 @@ Due conseguenze:
 
 | Cosa | Un tocco | Due tocchi | Azioni attorno, in ordine |
 |---|---|---|---|
-| **Spazio** | Entra | Entra | Apri · Rinomina · Colora · Condividi · Elimina (se è di altri: Togli) |
+| **Spazio** | Entra | Entra | Apri · Fissa · Colora · Condividi · Elimina (se è di altri: Togli) |
 | **Nota** | Azioni | Scrive | Scrivi · Colora · Copia · Elimina |
 | **Link** | Azioni | Apre il sito | Apri · Copia · Elimina |
 | **Foto** | Azioni | Avvicina | Avvicina · Salva · Elimina |
@@ -52,7 +52,7 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 - ✓ Lancia [throw: a thing thrown away is deleted] [throw: a space too]
 - ✓ Maniglia e due dita [same: everything can be made bigger, only pictures turn] [shape: two fingers on a picture just touched]
 - ✓ Annulla [same: undo brings back every kind of change]
-- **0.5** Attorno a uno spazio **Fissa** prende il posto di Rinomina: il nome si cambia toccando il titolo, da dentro.
+- ✓ Attorno a uno spazio **Fissa** ha preso il posto di Rinomina: il nome si cambia toccando il titolo, da dentro [pins: pin is around a space, the name is changed from inside]
 
 ## Più cose insieme
 
@@ -161,36 +161,51 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 ## Il passaggio da uno spazio all'altro (0.5)
 
-Un movimento solo, uguale ovunque: tra i fissati, aprendo e chiudendo Insieme, entrando e uscendo, fermandosi su una mattonella. Lo spazio nuovo si apre da dove lo hai toccato e copre quello di prima, che resta fermo sotto. Dura 0,65 secondi, parte e si ferma piano. Un altro tocco a metà cambia direzione senza aspettare.
+Un movimento solo, uguale ovunque: tra i fissati, aprendo e chiudendo Insieme, entrando e uscendo, fermandosi su una mattonella. Lo spazio nuovo si apre da dove lo hai toccato e copre quello di prima, che resta fermo sotto. Dura 0,65 secondi, parte e si ferma piano. Un altro tocco a metà cambia direzione senza aspettare; un tocco sulla mappa fa arrivare subito. Chi ha chiesto al dispositivo meno movimento vede una dissolvenza.
 
-## Fissati (0.5)
+- ✓ Tra i fissati [pins: it opens out of its circle] [pins: another tap on the way changes the destination] [pins: a touch during the jump is already there] [pins: with less movement it only fades]
+- **0.5** Aprendo e chiudendo Insieme. Entrando e uscendo dalla mappa oggi ci si avvicina e ci si allontana, come sempre.
+
+## Fissati
 
 Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde come lo spazio.
 
 **Si capisce guardandolo:**
 - La riga si comporta come il Dock del Mac: a riposo è piccola e bassa, con i tondi vicini. Quando il mouse si avvicina cresce, e quello sotto il puntatore è il più grande.
-- Il nome compare sopra il tondo su cui sei con il mouse. Con il dito, quando lo tieni premuto o ci porti sopra una cosa.
+- Il nome compare sopra il tondo su cui sei con il mouse. Con il dito, quando lo tieni premuto; mentre porti una cosa si leggono tutti.
+- Dentro il tondo si vedono il colore e le due cose più grandi dello spazio. Se si vede solo il nome, la sua iniziale.
 - Con il dito la riga a riposo è un po' più grande, perché ogni tondo si possa toccare: un tocco entra subito, non serve prima ingrandirla.
 - Il tondo dello spazio in cui sei ha il bordo colorato.
 - Sulla mappa, uno spazio fissato ha una puntina accanto al nome.
 - La parola è una sola: **Fissa**, e il contrario è **Sgancia**. Ovunque, anche accanto al titolo.
 - La prima volta che fissi uno spazio, una riga dice dove è finito e come toglierlo.
-- Senza spazi fissati la riga non c'è. Compare mentre trascini uno spazio, con scritto "Lascia qui per fissarlo".
+- Senza spazi fissati la riga non c'è. Compare mentre trascini uno spazio, con scritto "Lascia qui per fissarlo": vale solo lì sopra, attorno c'è la mappa.
+- Li vedo solo io, su tutti i miei dispositivi. Il punto in cui ero rimasto, solo su questo.
 
-**Crearne uno**, tre modi per la stessa cosa: trascina uno spazio sulla riga in basso, scegli Fissa tra le sue azioni, oppure tocca la puntina accanto al titolo. Al massimo cinque.
+- ✓ [pins: the row grows around the pointer] [pins: with a finger one tap is enough] [pins: a circle shows what is in its space] [pins: a pinned space can be told on the map] [pins: the first time it says where it went] [pins: no row until it is needed] [pins: nothing ends up under the row] [pins: nobody else sees them] [pins: they follow me on my other device]
+
+**Crearne uno**, tre modi per la stessa cosa: trascina uno spazio sulla riga in basso, scegli Fissa tra le sue azioni, oppure tocca la puntina accanto al titolo. Al massimo cinque. Si fissa anche uno spazio dentro un altro, e uno solo da guardare.
+
+- ✓ [pins: three ways to pin] [pins: five at most] [pins: a space to look at can be pinned, not changed]
 
 | Gesto sul tondo | Cosa fa |
 |---|---|
-| Un tocco | Entra, alla profondità in cui l'avevi lasciato |
+| Un tocco | Entra, alla profondità in cui l'avevi lasciato. Se ci sei già, torna alla porta |
 | Due tocchi | Entra |
-| Tieni premuto, o tasto destro | Apri · Insieme · Colora · **Sgancia** |
+| Tieni premuto, o tasto destro | Apri · Colora · **Sgancia**. Con la 0.5 anche Insieme |
 | Trascina lungo la riga | Cambia l'ordine |
-| Trascina sulla mappa | Lo apre accanto a quello che stai guardando |
+| Trascina sulla mappa | Torna al suo posto. **0.5**: lo apre accanto a quello che stai guardando |
 | Lascia una cosa o uno spazio sopra | Ci entra. Fermandosi sopra, si apre |
-| Lascia uno spazio tra due tondi | Lo fissa lì |
+| Lascia uno spazio tra due tondi | Lo fissa lì; lo spazio sulla mappa non si sposta |
+| Lascia più cose scelte | Sopra un tondo entrano tutte. Tra due tondi si fissano gli spazi, il resto torna dov'era |
 | Lancia | Lo sgancia |
 
+Con la tastiera: Tab ci arriva, le frecce passano da uno all'altro, Invio entra, Canc sgancia.
+
 Da un tondo non si elimina mai lo spazio: si toglie solo il tondo. Lo spazio resta dov'è.
+
+- ✓ [pins: a tap goes back where I was] [pins: holding shows what can be done] [pins: dragged along the row, the order changes] [pins: dropped on a circle, it goes in] [pins: a space dropped on a circle goes in, unless it cannot] [pins: a space between two circles is pinned there] [pins: thrown away, only the circle goes] [pins: with the keyboard]
+- ✓ Con più cose scelte [pins: several dropped on a circle go in] [pins: several spaces between two circles are pinned] [pins: while choosing, a circle goes there] [pins: a circle is dragged alone] [pins: undone together]
 
 ## Insieme (0.5)
 

@@ -109,7 +109,7 @@ test('many: deleted together, and undone together', async ({ hands }) => {
 test('many: into a new space', async ({ hands, page }) => {
   const { a, b, at } = await two(hands), before = (await hands.state()).spaces.length
   await hands.tap(hands.button('Nuovo spazio')); await expect.poll(async () => [(await at(a)).in, (await at(b)).in]).toEqual(['Vacanza / da nominare', 'Vacanza / da nominare'])
-  expect((await hands.state()).here).toBe('Vacanza'); await expect(hands.button('Rinomina')).toBeVisible(); await page.keyboard.press('Escape')
+  expect((await hands.state()).here).toBe('Vacanza'); await expect(hands.button('Apri')).toBeVisible(); await page.keyboard.press('Escape')
   await hands.tap(hands.button('Annulla')); await expect.poll(async () => [(await at(a)).in, (await at(b)).in]).toEqual(['Vacanza', 'Vacanza']); expect((await hands.state()).spaces.length).toBe(before)
 })
 

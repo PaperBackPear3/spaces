@@ -4,7 +4,8 @@ import type { Icon } from '../ports/content.ts'
 export const icons = {
   open: '<path d="M5 12h13M12.500 6.500L18 12l-5.500 5.500"/>',
   edit: '<path d="M5 6h14M5 12h14M5 18h8"/>',
-  name: '<path d="M6 6.500V5h12v1.500M12 5v14M9.500 19h5"/>',
+  pin: '<path d="M9 4h6l-.8 6.200L17 13.500H7l2.800-3.300zM12 13.500V20"/>',
+  pinned: '<path d="M9 4h6l-.8 6.200L17 13.500H7l2.800-3.300z" fill="currentColor"/><path d="M12 13.500V20"/>',
   color: '<path d="M4 20l1.500-5.500L15 5l4 4-9.500 9.500zM13 7l4 4"/>',
   copy: '<rect x="8.500" y="8.500" width="11" height="11" rx="2"/><path d="M15.500 5.500v-1h-11v11h1"/>',
   save: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',

@@ -30,6 +30,7 @@
 <div id="chip" hidden>
   <button id="exit" data-label="leave"><svg viewBox="0 0 24 24" data-icon="back"></svg></button>
   <input id="name" data-label="spaceName" data-hint="unnamed" maxlength="40" autocomplete="off" enterkeyhint="done">
+  <button id="pin"></button>
 </div>
 <div id="corner">
   <button class="ico" id="share" data-label="share" data-title="share" hidden><svg viewBox="0 0 24 24" data-icon="share"></svg></button>
@@ -45,6 +46,7 @@
   <div class="buttons"><button type="button" id="inviteLink" data-text="copyLink"></button><button type="button" id="inviteClose" data-text="closeLink" hidden></button><button type="button" id="inviteDrive" data-text="inviteOnDrive"></button></div>
 </form>
 
+<div id="pins" role="toolbar" data-label="pinnedSpaces" hidden><i id="pinGap" hidden></i><p id="pinHint" data-text="dropToPin" hidden></p><div id="pinPad"></div></div>
 <div class="dock" id="dock">
   <button class="ico" id="paste" data-label="pasteClipboard" data-title="paste"><svg viewBox="0 0 24 24" data-icon="paste"></svg></button>
   <button class="ico hot" id="plus" data-label="add" aria-expanded="false" data-title="add"><svg viewBox="0 0 24 24" data-icon="add"></svg></button>
@@ -84,7 +86,6 @@
 </div>
 
 <textarea id="inline" data-label="noteText" hidden></textarea>
-<input id="rename" data-label="rename" data-hint="unnamed" maxlength="40" autocomplete="off" enterkeyhint="done" hidden>
 <div id="toast" role="status"><svg viewBox="0 0 24 24" data-icon="no" aria-hidden="true"></svg><span></span><button hidden></button></div>
 <input type="file" id="file" hidden multiple>
 <input type="file" id="photo" accept="image/*" hidden>

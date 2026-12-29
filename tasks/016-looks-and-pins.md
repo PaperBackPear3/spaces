@@ -130,11 +130,15 @@ Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito.
 - [ ] La prima volta una riga dice dove è finito e come toglierlo → `pins: the first time it says where it went`
 - [ ] Al massimo cinque: il sesto non entra, e lo dice → `pins: five at most`
 - [ ] Senza fissati la riga non c'è; compare mentre si trascina uno spazio → `pins: no row until it is needed`
-- [ ] Restano dopo aver riaperto l'app e arrivano sull'altro dispositivo, nello stesso ordine → `pins: they stay, and follow me`
+- [ ] Restano dopo aver riaperto l'app e arrivano sull'altro dispositivo, nello stesso ordine → `pins: they stay, one inside another too, without reading it` `pins: they follow me on my other device`
 - [ ] Le altre persone non vedono i miei fissati → `pins: nobody else sees them`
 - [ ] Tolto uno spazio sparisce il suo tondo, e un solo Annulla riporta tutti e due → `pins: a deleted space takes its circle away`
 - [ ] Uno spazio che cambia contenitore resta fissato → `pins: moved elsewhere, it is still pinned`
 - [ ] Uno spazio solo da guardare si fissa, e lasciandoci sopra qualcosa non cambia → `pins: a space to look at can be pinned, not changed`
+- [ ] Si fissa anche uno spazio dentro un altro, e aprendo la mappa non si legge nessuno spazio per mostrarne il tondo → `pins: they stay, one inside another too, without reading it`
+- [ ] Un tondo mostra il colore e le cose più grandi dello spazio, o la sua iniziale se si vede solo il nome → `pins: a circle shows what is in its space`
+- [ ] Sulla mappa uno spazio fissato ha una puntina accanto al nome → `pins: a pinned space can be told on the map`
+- [ ] Due dispositivi senza rete possono superare i cinque: se ne vedono cinque, nessuno va perso → `pins: more than five from two devices, none is lost`
 
 **I gesti sul tondo**
 
@@ -142,8 +146,10 @@ Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito.
 - [ ] Tenere premuto mostra Apri, Colora e Sgancia; Insieme arriva al passo 8 → `pins: holding shows what can be done`
 - [ ] Trascinare lungo la riga cambia l'ordine → `pins: dragged along the row, the order changes`
 - [ ] Lanciarlo lo sgancia, e lo spazio resta dov'è → `pins: thrown away, only the circle goes`
-- [ ] Una cosa o uno spazio lasciati sopra ci entrano; fermandosi sopra si apre → `pins: dropped on a circle, it goes in`
+- [ ] Una cosa o uno spazio lasciati sopra ci entrano; fermandosi sopra si apre → `pins: dropped on a circle, it goes in` `pins: a space dropped on a circle goes in, unless it cannot`
 - [ ] Uno spazio lasciato tra due tondi si fissa lì → `pins: a space between two circles is pinned there`
+- [ ] Con le mattonelle, quello che è sui tondi non accende anche la riga tra due mattonelle, e la mappa resta com'è → `pins: among the tiles, one goes on the row or on the map, never both`
+- [ ] Una riga di testo che compare non copre niente: sotto si può toccare, e con Annulla va via → `pins: the first time it says where it went`
 
 **Con più cose scelte**
 
@@ -165,6 +171,8 @@ Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito.
 **Il salto**
 
 - [ ] Un tocco a metà cambia destinazione senza scatti, e si arriva sull'ultimo toccato → `pins: another tap on the way changes the destination`
+- [ ] Lo spazio nuovo si apre dal suo tondo e copre quello di prima, che resta fermo sotto → `pins: it opens out of its circle`
+- [ ] Un tocco sulla mappa durante il salto agisce già sullo spazio nuovo → `pins: a touch during the jump is already there`
 - [ ] Chi ha chiesto meno movimento vede una dissolvenza → `pins: with less movement it only fades`
 - [ ] Il salto è fluido e non lampeggia → by hand: su un telefono, dieci salti di fila, in ogni aspetto
 

@@ -25,7 +25,18 @@ export interface Words {
   readonly recolor: string
   readonly copy: string
   readonly copied: string
-  readonly rename: string
+  /** Keeps a space in the row at the bottom, and takes it off from there. One word for each, everywhere. */
+  readonly pin: string
+  readonly unpin: string
+  readonly pinnedSpaces: string
+  openNamed(space: string): string
+  readonly pinnedNow: string
+  /** Only the first time: where it went and how to take it off. */
+  pinnedFirst(space: string): string
+  readonly unpinned: string
+  readonly dropToPin: string
+  readonly pinsFull: string
+  readonly onlySpacesPinned: string
   readonly newMatch: string
   readonly today: string
   readonly pickUp: string

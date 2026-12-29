@@ -1,4 +1,4 @@
-import { $ } from './dom.ts'
+import { $, hush } from './dom.ts'
 
 /** Long enough to notice, look for it and change one's mind. */
 const TIME = 30_000
@@ -20,7 +20,12 @@ export function asOne(f: () => void): void {
   try { f() } finally { together = null }
   if (all.length) undoable(() => all.forEach((b) => b()))
 }
-export function undoLast(): void { const u = done.pop(); show(); u?.back() }
+export function undoLast(): void {
+  const u = done.pop(); show()
+  // what was said about it is not true any more; what went wrong still is
+  if (!$('toast').classList.contains('no')) hush()
+  u?.back()
+}
 
 function show(): void {
   const now = Date.now()

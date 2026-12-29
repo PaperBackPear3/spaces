@@ -74,13 +74,6 @@ test('same: the colour of a note is chosen, not guessed', async ({ hands, page }
   await hands.tap(hands.button('Annulla')); expect((await hands.thing(NOTE)).o.color).toBeUndefined()
 })
 
-test('same: a space is renamed from outside', async ({ hands, page }) => {
-  await hands.hold(await hands.space('Idee di Natale')); await hands.tap(hands.button('Rinomina')); hands.within(2)
-  await expect(page.locator('#rename')).toBeFocused(); await page.keyboard.type('Regali'); await page.keyboard.press('Enter')
-  expect(await hands.space('Regali')).toBeDefined(); expect((await hands.state()).here).toBe(''); await hands.keyboardClosed()
-  await hands.tap(hands.button('Annulla')); expect(await hands.space('Idee di Natale')).toBeDefined()
-})
-
 test('twice: two taps on an empty spot open the menu there', async ({ hands, page }) => {
   await hands.enter('Vacanza'); const p = await hands.emptySpot({ inside: true }); await twice(hands, p); hands.within(2)
   await expect(page.locator('#menu > *')).toHaveCount(9)

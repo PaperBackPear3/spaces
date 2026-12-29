@@ -22,7 +22,7 @@ test('around: holding does the same, and nothing moves', async ({ hands, page })
 
 test('around: a space held down can be opened, coloured or deleted', async ({ hands, page }) => {
   const name = 'Idee di Natale'
-  await hands.hold(await hands.space(name)); await expect(choices(page)).toHaveText(['Apri', 'Rinomina', 'Colora', 'Elimina'])
+  await hands.hold(await hands.space(name)); await expect(choices(page)).toHaveText(['Apri', 'Fissa', 'Colora', 'Elimina'])
   await hands.tap(hands.button('Colora')); const before = (await hands.space(name)).seen
   const crayon = page.locator('#colors button[aria-pressed=false]').first(); await hands.tap(crayon); hands.within(3)
   expect((await hands.space(name)).seen).not.toBe(before); expect((await hands.state()).here, 'without going in').toBe('')

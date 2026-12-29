@@ -13,6 +13,8 @@ export class Images {
   #all = new Map<string, Picture>()
   #frame = 0
   #busy = 0
+  /** How many have come so far. */
+  arrived = 0
   readonly fetchBlob: (doc: string, ref: string, far: boolean) => Promise<Blob | null>
   readonly onReady: () => void
   readonly budget: number
@@ -54,7 +56,7 @@ export class Images {
       if (!blob) throw new Error('not here')
       const bitmap = await (width === Infinity ? createImageBitmap(blob) : createImageBitmap(blob, { resizeWidth: width, resizeQuality: 'medium' }).catch(() => createImageBitmap(blob)))
       p.bitmap?.close()
-      p.bitmap = bitmap; p.width = width
+      p.bitmap = bitmap; p.width = width; this.arrived++
       this.#tidy()
     } catch { p.failed = far === p.far }
     p.busy = false; this.#busy--

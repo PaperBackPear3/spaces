@@ -20,7 +20,9 @@ import { Painter, turned } from './map/painter.ts'
 import { Throw, type Speed } from './map/throw.ts'
 import { Tiles, byOrder, orders, type Border, type Setting } from './map/tiles.ts'
 import { summary } from './map/glimpse.ts'
-import { DUMP, MAP, all, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
+import { Opening } from './map/opening.ts'
+import { between, keyOf, MOST, pinsOf, readPoses, type Pin } from './map/pins.ts'
+import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
 import { ties } from './map/ties.ts'
 import { transplant, type Place } from './map/transplant.ts'
@@ -35,6 +37,7 @@ import { bars, hideAround, placeAround, showAround, showMenu, type Action, type 
 import { icons } from './ui/icons.ts'
 import { lookMenu } from './ui/look.ts'
 import { pick } from './ui/pick.ts'
+import { pinRow, type Target } from './ui/pins.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { Watch } from './core/watch.ts'
@@ -62,7 +65,7 @@ const canvas = $<HTMLCanvasElement>('map'), ctx = canvas.getContext('2d', { alph
 const cam = new Camera()
 let root: Space, stale = true, here: Space | null = null
 
-const images = new Images((doc, ref, far) => (far ? store : store.near).getFile(doc, ref), () => { redraw(); if (dumpOpen) paintDump() })
+const images = new Images((doc, ref, far) => (far ? store : store.near).getFile(doc, ref), () => { redraw(); if (lacking.size) showPins(); if (dumpOpen) paintDump() })
 const env: Env = {
   get theme() { return theme },
   /** The same on all my devices once the map is shared between them. */
@@ -111,25 +114,27 @@ function need(id: string): void {
   if (store.loaded(id) || unreadable.has(id)) return
   store.load(id).catch((e) => { if (unreadable.has(id)) return; unreadable.add(id); console.error(id, e); failed(words.cannotOpen(heads.get(id)?.name ?? '')) })
 }
-/** Read once only to know what shows from outside, one after the other. One that cannot be read shows its name, and says why when somebody goes there. */
+/** Read once only to know what shows from outside, or in a circle, one after the other. One that cannot be read shows its name, and says why when somebody goes there. */
 const looking = new Set<string>()
 let inTurn: Promise<unknown> = Promise.resolve()
 function lookInto(id: string): void {
   if (looking.has(id) || unreadable.has(id)) return
-  looking.add(id); inTurn = inTurn.then(async () => { if (theme.inside) await store.load(id); else looking.delete(id) }).catch((e) => console.error(id, e))
+  looking.add(id); inTurn = inTurn.then(async () => { if (theme.inside || pinned.some((p) => p.doc === id)) await store.load(id); else looking.delete(id) }).catch((e) => console.error(id, e))
 }
 function keepHeads(): void {
   let news = false
-  const there = new Set(root.spaces.map((s) => s.id))
-  for (const s of root.spaces) {
-    const { id, ready, name, color } = s, h = heads.get(id), shows = theme.inside && !s.shut
+  // those at hand show what they have in every look; the ones inside another space are known by the same means
+  pinned = pinsOf(store.doc(MAP)); const top = new Set(root.spaces.map((s) => s.id)), kept = new Set(pinned.map((p) => p.id)), deep = pinned.filter((p) => !top.has(p.id) && top.has(p.doc)), there = new Set(top)
+  for (const p of deep) if (findSpace(root, p.id)) there.add(p.id); else if (store.has(p.doc) && !store.loaded(p.doc)) { if (heads.has(p.id)) there.add(p.id); else lookInto(p.doc) }
+  for (const s of [...root.spaces, ...deep.flatMap((p) => findSpace(root, p.id) ?? [])]) {
+    const { id, ready, name, color } = s, h = heads.get(id), shows = (theme.inside || kept.has(id)) && !s.shut
     if (!ready) {
       if (!h) need(id)
       else if (!shows && h.inside) { heads.set(id, { name: h.name, color: h.color }); news = true }
       else if (shows && !h.inside) lookInto(id)
       continue
     }
-    const now = `${store.rev(id)} ${shows}`
+    const now = `${store.rev(s.doc)} ${shows}`
     if (summed.get(id) === now && h) continue
     // what is not seen from outside is not written outside either
     const head: Head = { name, color, ...(shows && { inside: summary(s, (o) => painter.ratio(o), (o) => painter.contentOf(o).brief?.(o) ?? o) }) }
@@ -137,8 +142,12 @@ function keepHeads(): void {
     if (JSON.stringify(head) !== JSON.stringify(h)) { heads.set(id, head); news = true }
   }
   for (const id of heads.keys()) if (!there.has(id)) { heads.delete(id); summed.delete(id); news = true }
+  pinned = pinned.filter((p) => there.has(p.id)).slice(0, MOST)
   if (news && !demo) try { localStorage.setItem(HEADS, JSON.stringify(Object.fromEntries(heads))) } catch { /* they will be read from the spaces */ }
 }
+
+/** The spaces at hand that can be shown now, in order. */
+let pinned: readonly Pin[] = []
 
 /* ---------- in some looks the spaces are tiles: where they are on screen is worked out, and what is written of them does not change ---------- */
 
@@ -170,9 +179,9 @@ function frame(t: number): void {
   scheduled = false
   if (cam.step(t)) dirty = true
   if (carrying) hover(t)
-  if (flying.length || painter.popping || returning || tiles.moving) dirty = true
+  if (flying.length || painter.popping || returning || tiles.moving || opening.on) dirty = true
   if (dirty) { dirty = false; paint() }
-  if (!cam.still || carrying || flying.length || painter.popping || returning || tiles.moving) { scheduled = true; requestAnimationFrame(frame) }
+  if (!cam.still || carrying || flying.length || painter.popping || returning || tiles.moving || opening.on) { scheduled = true; requestAnimationFrame(frame) }
 }
 
 function refresh(): void {
@@ -188,7 +197,9 @@ function refresh(): void {
   // moved from elsewhere, or by going back: who is in it stays in it. If it is gone, what it was in counts
   for (let p: Space | null | undefined = was; p?.parent; p = p.parent) { const s = findSpace(root, p.id); if (s) { if (s.X !== p.X || s.Y !== p.Y || s.R !== p.R) cam.follow(p, s); break } }
   if (laid !== tiled() && !was?.parent) cam.jump(cam.home(root))
-  if (pressed && !findSpace(root, pressed) && !whole(pressed)) press(null)
+  if (pressed && !findSpace(root, pressed) && !whole(pressed) && !pinned.some((p) => keyOf(p.id) === pressed)) press(null)
+  if (pinned.length !== counted) measure()
+  showPins()
   // somebody else may have taken them away
   if (picked && !held) { const n = picked.size; for (const id of picked) if (!findSpace(root, id) && !findThing(root, id)) picked.delete(id); if (picked.size !== n) showMany() }
   avatar(settings)
@@ -230,9 +241,12 @@ function compose(): void {
   if (!stale && tiles.moving) slide()
   refresh()
   ctx.setTransform(D, 0, 0, D, 0, 0)
+  opening.before(ctx, cam)
   ctx.globalAlpha = 1; ctx.fillStyle = theme.tint(sheet()); ctx.fillRect(0, 0, cam.W, cam.H)
   theme.ground(ctx, cam.W, cam.H, { x: cam.sx(0), y: cam.sy(0), r: 190 * cam.k })
   painter.draw(root)
+  opening.after(ctx, cam)
+  if (bare) return
   if (carrying) drawBorder()
   if (carried) drawCarried()
   if (returning) drawReturn()
@@ -249,12 +263,12 @@ function compose(): void {
   }
   if (frameOf) { const { x0, y0, x1, y1 } = frameOf; ctx.lineWidth = 3; ctx.strokeStyle = P.chosen; ctx.fillStyle = P.chosen + '22'; ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 14); ctx.fill(); ctx.stroke() }
   if (editing) placeEditor()
-  if (renaming) placeRename()
   if (flying.length) fly()
   if (pressed && !painter.shape && !sizing) placeActions()
   if (dumpOpen && dumpRev !== store.rev(MAP)) paintDump()
-  const s = painter.spaceAt(root, cam.x, cam.y)
-  if (s !== here) { const same = s.id === here?.id; here = s; showHere(same) }
+  const s = current()
+  if (s !== here) { const same = s.id === here?.id; here = s; showHere(same); showPins() }
+  if (cam.still && !opening.on) remember(s)
   meet()
 }
 const sheet = (): string => { const c = store.object(MAP, 'sheet')?.['color']; return typeof c === 'string' ? c : P.sheets[0]! }
@@ -266,6 +280,7 @@ function showHere(same: boolean): void {
   document.body.classList.toggle('looking', store.sealed(s.doc)); name.readOnly = store.sealed(s.doc)
   $('chip').hidden = !s.parent
   $('exit').setAttribute('aria-label', words.leaveSpace(s.name || words.unnamed))
+  { const b = $('pin'), on = pinned.some((p) => p.id === s.id); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${on ? icons.pinned : icons.pin}</svg>`; b.title = on ? words.unpin : words.pin; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)) }
   if (document.activeElement !== name) { name.value = s.name; name.size = Math.max((s.name || words.unnamed).length, 4) }
   if (!$('look').hidden) { if (!same) { coloring = null; onlyMe = !!s.mine } paintLook() }
 }
@@ -273,13 +288,15 @@ function showHere(same: boolean): void {
 function onlyLook(doc: string): boolean { if (!store.sealed(doc)) return false; cannot(words.onlyLook); return true }
 /** Nothing can be put there. `null` is the middle of the screen. */
 function blocked(p: Point | null): boolean { if (dumpOpen) return false; refresh(); return onlyLook(painter.spaceAt(root, (p ?? cam).x, (p ?? cam).y).doc) }
-const current = (): Space => { refresh(); return painter.spaceAt(root, cam.x, cam.y) }
-const enter = (s: Space): void => { if (!s.ready) { unreadable.delete(s.id); need(s.id) } cam.enter(s); redraw() }
+/** The space I am in. While another one opens I am already there. */
+const current = (): Space => { refresh(); const v = opening.on ? cam.aim : cam; return painter.spaceAt(root, v.x, v.y, v.k) }
+const enter = (s: Space): void => { arrive(); if (!s.ready) { unreadable.delete(s.id); need(s.id) } cam.enter(s); redraw() }
 
 let first = true
 function resize(): void {
   const w = innerWidth, h = innerHeight
   if (!w || !h) return
+  arrive()
   refresh()
   const full = cam.full, far = first || cam.k < cam.home(root).k * 1.15, s = far || typing() || !tiled() ? null : current()
   const from = s && { id: s.id, x: (cam.x - s.X) / s.R, y: (cam.y - s.Y) / s.R, k: (cam.k * s.R) / full }
@@ -287,8 +304,9 @@ function resize(): void {
   // more than two pixels per point cannot be seen, and costs time and battery
   D = Math.min(devicePixelRatio || 1, 2)
   const css = getComputedStyle(document.documentElement), inset = (k: string) => parseFloat(css.getPropertyValue(k)) || 0
-  bars.top = 76 + inset('--t'); bars.bottom = 88 + inset('--b')
+  bars.top = 76 + inset('--t'); below = inset('--b')
   if (first || !typing()) { area = { W: w, H: h, full: cam.full }; if (tiled()) { tiles.settle(); stale = true; refresh() } }
+  measure()
   canvas.width = w * D; canvas.height = h * D
   const now = from && findSpace(root, from.id)
   if (now) cam.jump({ x: now.X + from.x * now.R, y: now.Y + from.y * now.R, k: (from.k * cam.full) / now.R })
@@ -313,7 +331,7 @@ function take(o: Obj, doc: string, many?: readonly string[]): void {
   if (!carrying && !told) { told = true; say(words.howToMove, undefined, undefined, { up: true }) }
   redraw()
 }
-function letGo(): void { held = null; carrying = false; over = null; hide(); showMany(); $('toDump').classList.remove('on'); hush(); redraw() }
+function letGo(): void { held = null; carrying = false; over = null; row.carry(null); hide(); showMany(); $('toDump').classList.remove('on'); hush(); redraw() }
 /** Over the button of the dump, or nearly. */
 function onDump(x: number, y: number): boolean { const b = $('toDump').getBoundingClientRect(), m = 10; return x > b.left - m && x < b.right + m && y > b.top - m && y < b.bottom + m }
 
@@ -344,25 +362,32 @@ const closedAt = (s: Space, x: number, y: number): Space | undefined => s.spaces
 const widthOf = (o: Obj): number => contentOf(o).comfort ?? 150
 
 function dropAt(sx: number, sy: number): void {
-  if (held!.many) return dropMany(sx, sy)
+  const circle = onRow(sx, sy)
+  if (held!.many) return dropMany(sx, sy, circle)
   const h = held!, x = cam.wx(sx), y = cam.wy(sy), s = painter.spaceAt(root, x, y), k = under(s, x, y)
   letGo()
+  if (circle?.on !== undefined) return void pinnedSpace(circle.on).then((k) => { if (k && !onlyLook(k.doc)) into(h, k) })
   if (!onDump(sx, sy) && onlyLook((k ?? s).doc)) return
   if (onDump(sx, sy)) {
     if (h.parent === DUMP) return
     void moveTo(h, MAP, { parent: DUMP, z: Date.now() })
     return say(words.intoDump)
   }
-  if (k) {
-    const a = Math.random() * 7
-    void moveTo(h, k.doc, { parent: k.id, x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, w: 0.3, z: Date.now() })
-    say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) })
-  } else {
+  if (k) into(h, k)
+  else {
     const at = spot(s, x, y, widthOf(h.o), h.o)
     if (s.id === h.parent) delete at['w']
     void moveTo(h, s.doc, at)
   }
 }
+/** Somewhere in a closed space, without going there. */
+function into(h: Held, k: Space): void {
+  const a = Math.random() * 7
+  if (k.id === h.parent) return
+  void moveTo(h, k.doc, { parent: k.id, x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, w: 0.3, z: Date.now() })
+  sayInto(k)
+}
+const sayInto = (k: Space): void => say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) })
 /** Spaces are separate documents: moving between two of them means copying here and removing there. */
 async function moveTo(h: Held, doc: string, at: Record<string, Json>, done: Done = undoable): Promise<void> {
   if (doc === h.doc) return revise(doc, h.o.id, at, undefined, done)
@@ -383,10 +408,12 @@ function deleteThing(o: Obj, doc: string): void { store.remove(doc, o.id); say(w
  * Close to something the edge scrolls first, until there is no more of that space on that side. */
 let edge = 0, climbed = false, risen = false
 function hover(t: number): void {
-  if (!cam.still) return
+  const on = onRow(pointer.x, pointer.y)
+  if (!cam.still || opening.on) return
   const { x, y } = pointer, e = 24, inTitle = y < 70 && x < cam.W * 0.6, dump = !!held && onDump(x, y), s = current()
   $('toDump').classList.toggle('on', dump)
   if (dump) { over = null; edge = 0; return }
+  if (on) { edge = 0; return overCircle(on.on, t) }
   const dx = x < e ? -1 : x > cam.W - e ? 1 : 0, dy = y > cam.H - e ? 1 : y < e && !inTitle ? -1 : 0
   // who is throwing something away only passes by
   if (!dx && !dy) { edge = 0; climbed = false } else if (!edge) edge = t
@@ -398,19 +425,22 @@ function hover(t: number): void {
   // nor to go into what the edge has brought under the finger
   if (!inTitle) risen = false
   if (climbed || (risen && !s.parent)) { over = null; return }
-  const wx = cam.wx(x), wy = cam.wy(y), on = painter.spaceAt(root, wx, wy)
-  const target = inTitle && s.parent ? s.parent : closedAt(on, wx, wy) ?? (on !== s && [root, ...pathOf(s)].includes(on) ? on : undefined)
+  const wx = cam.wx(x), wy = cam.wy(y), under = painter.spaceAt(root, wx, wy)
+  const target = inTitle && s.parent ? s.parent : closedAt(under, wx, wy) ?? (under !== s && [root, ...pathOf(s)].includes(under) ? under : undefined)
   if (borderOf(wx, wy)) { over = null; return }
-  // said while there is still time to go elsewhere, and the view does not follow where it cannot be left
+  if (refused(target, t)) return
+  if (target?.id !== over?.id) over = target ? { id: target.id, t } : null
+  else if (target && t - over!.t > 500) { over = null; risen = inTitle; enter(target) }
+}
+/** Said while there is still time to go elsewhere, and the view does not follow where it cannot be left. */
+function refused(target: Space | undefined, t: number, wait = tiled()): boolean {
   const moving = carried && target && findSpace(root, carried.id), no = moving && whyNot(moving, target)
   if (no) {
     // among the tiles one is always over some other: it is said when the finger stops
-    if (over?.id !== target.id) over = { id: target.id, t: tiled() ? t : -1e9 }
+    if (over?.id !== target.id) over = { id: target.id, t: wait ? t : -1e9 }
     if (t - over.t > 300) { if (over.t !== Infinity) cannot(no); over = { id: target.id, t: Infinity } }
-    return
   }
-  if (target?.id !== over?.id) over = target ? { id: target.id, t } : null
-  else if (target && t - over!.t > 500) { over = null; risen = inTitle; enter(target) }
+  return !!no
 }
 function lift(o: Obj, doc: string, x: number, y: number, many?: readonly string[]): Grip {
   const hand = new Throw()
@@ -419,7 +449,7 @@ function lift(o: Obj, doc: string, x: number, y: number, many?: readonly string[
   return {
     move(x, y, t) { pointer.x = x; pointer.y = y; hand.move(x, y, t); redraw() },
     drop(x, y, t) {
-      const v = onDump(x, y) ? null : hand.away(x, y, t, cam.W, cam.H)
+      const v = onDump(x, y) || onRow(x, y) ? null : hand.away(x, y, t, cam.W, cam.H)
       if (!v) return dropAt(x, y)
       letGo(); if (many) deleteMany(many); else deleteThing(o, doc)
       flyAway(x, y, v, show)
@@ -477,7 +507,7 @@ function borderOf(x: number, y: number): Border | null {
   return b && !store.sealed(b.p.parent ? b.p.doc : MAP) && them.some((s) => !whyNot(s, b.p) && !pathOf(b.p).includes(s)) ? b : null
 }
 function drawBorder(): void {
-  const b = cam.still && !onDump(pointer.x, pointer.y) ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y)) : null
+  const b = cam.still && !onDump(pointer.x, pointer.y) && !onRow(pointer.x, pointer.y) ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y)) : null
   if (!b) return
   const [x0, y0, x1, y1] = b.line, g = (theme.tiles ?? 0) / 2, side = x0 === x1, s = side ? (Math.abs(x0 - b.k.X) > 0 && x0 > b.k.X ? g : -g) : y0 > b.k.Y ? g : -g, at = (v: number, m: number) => clamp(v, 5, m - 5)
   ctx.save(); ctx.lineCap = 'round'; ctx.beginPath()
@@ -488,7 +518,7 @@ function holdSpace(s: Space, px: number, py: number, show = true): Grip {
   const id = s.id, hand = new Throw(), r = s.R * cam.k, dx = cam.sx(s.X) - px, dy = cam.sy(s.Y) - py, small = s.tile ? Math.min(1, 110 / (Math.max(s.tile.hw, s.tile.hh) * cam.k)) : 1
   let moved = false, stuck = false
   if (show) { press(id); offerMore(true) }
-  const stop = () => { carried = null; carrying = false; over = null; hide(); stale = true; redraw() }
+  const stop = () => { carried = null; carrying = false; over = null; row.carry(null); hide(); stale = true; redraw() }
   return {
     move(x, y, t) {
       hand.move(x, y, t)
@@ -498,10 +528,11 @@ function holdSpace(s: Space, px: number, py: number, show = true): Grip {
     },
     drop(x, y, t) {
       if (!moved) return offerMore()
-      const v = hand.away(x, y, t, cam.W, cam.H), wx = cam.wx(x), wy = cam.wy(y), to = painter.spaceAt(root, wx, wy), k = under(to, wx, wy), at = moved && inHandNow(), b = v ? null : borderOf(wx, wy)
+      const circle = onRow(x, y), v = circle ? null : hand.away(x, y, t, cam.W, cam.H), wx = cam.wx(x), wy = cam.wy(y), to = painter.spaceAt(root, wx, wy), k = under(to, wx, wy), at = moved && inHandNow(), b = v || circle ? null : borderOf(wx, wy)
       stop(); refresh()
       const s = findSpace(root, id)
       if (!s || !at) return
+      if (circle) return dropOnRow(s, circle, at)
       if (b) return dropBeside(s, b, at)
       if (!v) return dropSpace(s, to, k, at.X, at.Y, at.R)
       const color = colorOf(s), { seed } = s, f = (at.R / s.R) * cam.k, o = body(theme, s), rx = o.rx * f, ry = o.ry * f
@@ -522,10 +553,16 @@ function dropBeside(s: Space, b: Border, at: Frame): void {
 /** It glides from the hand to its place, instead of appearing there. */
 function fromHand(s: Space, at: Frame): void { stale = true; refresh(); const k = findSpace(root, s.id); if (k?.tile && !calm()) { tiles.from(k, at); stale = true } redraw() }
 /** Down in `to`, or into `k` when it was let go over a closed one. */
+/** On a circle it goes in, between two of them it is kept at hand too. Where it is on the map does not change, unless it goes in. */
+function dropOnRow(s: Space, t: Target, at: Frame): void {
+  glideBack(s, at.X, at.Y, at.R)
+  if (t.on === undefined) return pinAll([s], t.at)
+  void pinnedSpace(t.on).then((k) => { const now = findSpace(root, s.id); if (k && now && !pathOf(k).some((q) => q.id === s.id) && k.id !== now.parent!.id) { returning = null; hide(); dropSpace(now, k, k, at.X, at.Y, at.R) } })
+}
 function dropSpace(s: Space, to: Space, k: Space | undefined, X: number, Y: number, R: number): void {
   const no = whyNot(s, k ?? to)
   if (no) { cannot(no); return glideBack(s, X, Y, R) }
-  if (k) return void moveSpace(s, k, { ...freeSpot(k, 0, 0, 0.22), ...(tiled() && { order: last(k)[0]! }) }).then((ok) => { if (ok) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) })
+  if (k) return void moveSpace(s, k, { ...freeSpot(k, 0, 0, 0.22), ...(tiled() && { order: last(k)[0]! }) }).then((ok) => { if (ok) sayInto(k) })
   if (tiled()) { if (to.id === s.parent!.id) return glideBack(s, X, Y, R); return void moveSpace(s, to, { ...freeSpot(to, 0, 0, to.parent ? 0.22 : 150), order: last(to)[0]! }) }
   const r = to.id === s.parent!.id ? s.r : to.parent ? clamp(R / to.R, 0.1, 0.34) : clamp(R, 40, 400)
   let x = (X - to.X) / to.R, y = (Y - to.Y) / to.R
@@ -588,8 +625,9 @@ function act(f: () => void): void { press(null); choosing = true; try { asOne(f)
 /** Shows around that thing or space what can be done with it, or takes everything away. */
 function press(id: string | null): void {
   pressed = id
-  const s = id ? findSpace(root, id) : undefined, f = id && !s ? whole(id) : undefined
-  offerMore()
+  const s = id ? findSpace(root, id) : undefined, f = id && !s ? whole(id) : undefined, circle = s || f ? undefined : pinned.find((p) => keyOf(p.id) === id)
+  offerMore(); row.press(circle?.id ?? null)
+  if (circle) { hush(); closeLook(); closeMenu(); painter.choose(null); $('shape').hidden = true; still = performance.now() + 260; showAround(nameOf(circle), circleActions(circle)); placeActions(); return redraw() }
   if (!s && !f) { pressed = null; painter.choose(null); hideAround(); markDump(); redraw(); return }
   hush(); closeLook(); closeMenu(); painter.choose(id, calm()); still = performance.now() + 260; redraw()
   const turns = !!f && !!painter.contentOf(f.o).turns, b = $('shape')
@@ -607,7 +645,7 @@ function spaceActions(s: Space): Action[] {
   const locked = store.sealed(s.doc), top = !s.parent!.parent, leave = top && (s.people > 1 || locked)
   return [
     { label: words.open, icon: icons.open, act: () => act(() => enter(s)) },
-    ...(locked ? [] : [{ label: words.rename, icon: icons.name, act: () => act(() => renameSpace(s)) }]),
+    pinAction(s.id),
     { label: words.recolor, icon: icons.color, act: () => act(() => openLook(s.id)) },
     ...(shareable(s) ? [{ label: words.share, icon: icons.share, act: () => act(() => share(s)) }] : []),
     ...(locked && !top ? [] : [{ label: leave ? words.takeOff : words.remove, icon: icons.remove, danger: true, act: () => act(() => deleteSpace(s)), ...(leave && { full: words.takeOffMyMap }) }]),
@@ -628,6 +666,9 @@ function thingActions(o: Obj, doc: string): Action[] {
 function main(c: Choice): void { if (c.href) window.open(c.href, '_blank', 'noopener,noreferrer'); act(() => c.act?.()) }
 /** Where it is on screen. */
 function boxOf(id: string): Box | undefined {
+  const pin = pinned.find((p) => keyOf(p.id) === id), at = pin && row.grown(pin.id)
+  // with its name, which is over it: the choices go over both, nearly in a line
+  if (at) return { x: at.x, y: at.y - 20, w: 280, h: 2 * at.r + 40 }
   const s = findSpace(root, id), f = s ? undefined : findThing(root, id)
   if (s?.tile) return { x: cam.sx(s.X), y: cam.sy(s.Y), w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k }
   if (s) { const d = 2 * s.R * cam.k; return { x: cam.sx(s.X), y: cam.sy(s.Y), w: d, h: d, edge: (a) => theme.edge(s.seed, a) } }
@@ -727,12 +768,14 @@ function bringBack(id: string, doc: string, name: string): void {
   if (doc === MAP && store.loaded(id) && !store.sealed(id)) store.change(id, id, { name: store.object(id, id)?.['name'] ?? name }) // another tab may have cleaned it up meanwhile
 }
 function deleteSpace(s: Space): void {
-  const top = !s.parent!.parent, doc = homeOf(s), inside = pathOf(current()).some((k) => k.id === s.id)
+  const top = !s.parent!.parent, doc = homeOf(s), inside = pathOf(current()).some((k) => k.id === s.id), known = heads.get(s.id)
   if (inside) enter(s.parent!)
   need(s.id) // if it comes back, it has to come back whole
   store.remove(doc, s.id)
   say(top && (s.people > 1 || store.sealed(s.doc)) ? words.takenOffMyMap : words.spaceDeleted)
   undoable(() => {
+    // until it has been read again, its name is the one it had
+    if (known && !heads.has(s.id)) heads.set(s.id, known)
     bringBack(s.id, doc, s.name)
     refresh()
     const k = findSpace(root, s.id)
@@ -784,7 +827,7 @@ const pickable = (id: string): boolean => { const s = findSpace(root, id), f = s
 function showMany(): void {
   painter.many = picked ?? new Set()
   const on = !!picked && !held
-  $('many').hidden = !on; document.body.classList.toggle('picking', on)
+  $('many').hidden = !on; document.body.classList.toggle('picking', on); showPins()
   if (picked) { $('manyCount').textContent = words.chosen(picked.size); for (const b of $('manyActions').children as HTMLCollectionOf<HTMLButtonElement>) b.disabled = !picked.size }
   redraw()
 }
@@ -845,10 +888,14 @@ async function moveMany(them: readonly Several[], to: Space, x: number, y: numbe
   if (backs.length) done(() => { for (const b of backs.reverse()) b() })
   redraw()
 }
-function dropMany(sx: number, sy: number): void {
+function dropMany(sx: number, sy: number, circle: Target | null): void {
   const all = several(held!.many!), x = cam.wx(sx), y = cam.wy(sy), s = painter.spaceAt(root, x, y), k = under(s, x, y), dump = onDump(sx, sy), b = borderOf(x, y)
   letGo()
   if (!all.length) return stopPicking()
+  if (circle) {
+    if (circle.on === undefined) { stopPicking(); return pinAll(all.flatMap((a) => a.s ?? []), circle.at, all.some((a) => !a.s)) }
+    return void pinnedSpace(circle.on).then((k) => { if (!k || onlyLook(k.doc)) return; const go = all.filter((a) => a.from.id !== k.id && !pathOf(k).some((q) => q.id === a.s?.id)); stopPicking(); const some = sayWhoStays(go, k); void moveMany(go, k, 0, 0, 0.3, 0.72); if (!some && go.length) sayInto(k) })
+  }
   if (dump) {
     const things = all.filter((a) => !a.s), backs: (() => void)[] = [], z = Date.now()
     if (!things.length) return
@@ -865,7 +912,7 @@ function dropMany(sx: number, sy: number): void {
     const go = all.flatMap((a) => (a.s && !whyNot(a.s, b.p) ? [a.s] : [])).sort(byOrder)
     tiles.join(go.map((s) => s.id), b, setting())
     void moveMany(all, s, here.x, here.y, wide, s.parent ? 0.8 : Infinity, undoable, orders(...b.between, go.length))
-  } else if (k) { void moveMany(all, k, 0, 0, 0.3, 0.72); if (!some) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) }
+  } else if (k) { void moveMany(all, k, 0, 0, 0.3, 0.72); if (!some) sayInto(k) }
   else void moveMany(all, s, here.x, here.y, wide, s.parent ? 0.8 : Infinity)
 }
 function deleteMany(ids: readonly string[]): void {
@@ -949,6 +996,110 @@ $('manyDelete').onclick = () => deleteMany([...picked!])
 let more = false
 canvas.addEventListener('pointerdown', (e) => { more = e.pointerType === 'mouse' && (e.shiftKey || e.metaKey) }, true)
 
+/* ---------- the spaces kept at hand: a row of circles at the bottom, and each circle is its space, only nearer ---------- */
+
+const POSES = 'spaces.poses', opening = new Opening(), poses = readPoses(demo ? null : localStorage.getItem(POSES))
+/** What the bottom of the screen asks for. */
+let below = 0, high = false, bare = false, counted = -1, inRow = ''
+/** Circles still waiting for a picture. */
+const lacking = new Set<string>()
+const nameOf = (p: Pin): string => (findSpace(root, p.id)?.name ?? heads.get(p.id)?.name) || words.unnamed
+const row = pinRow({
+  place() { const many = $('many'); return { W: cam.W, H: cam.H, base: cam.H - below - (!many.hidden && high ? many.offsetHeight + 32 : high ? 82 : 8) } },
+  draw(id, c, size) { lacking.delete(id); const p = pinned.find((p) => p.id === id), h = heads.get(id), s = findSpace(root, id) ?? (p && h && aside(store, P.crayons, id, p.doc, h)); if (s) new Painter(c, still0, { ...env, me: env.me, theme, image: (_, ref, w) => { const b = images.get(s.doc, ref, w * 2, false); if (!b) lacking.add(id); return b } }, contentOf).round(s, size) },
+  tap(id, x, y) { if (held) dropAt(x, y); else go(id) },
+  press(id) { press(id && keyOf(id)) },
+  order(id, at) { const l = pinned.filter((p) => p.id !== id); pinAt(id, between(l, at)[0]!) },
+  unpin,
+  thrown(id, x, y, v, picture) { unpin(id); flyAway(x, y, v, (x, y) => ctx.drawImage(picture, x - 29, y - 29, 58, 58)) },
+  zoom: (f, x, y) => zoomAt(f, x, y),
+})
+const still0 = new Camera()
+/** On a narrow screen the row is over the buttons, otherwise between them. */
+function measure(): void {
+  const dock = $('dock').getBoundingClientRect(), n = Math.max(pinned.length, 1), was = [bars.bottom, high].join()
+  if (dock.width) high = cam.W / 2 + (n * 58) / 2 > dock.left - 14
+  bars.bottom = 88 + below + (high && pinned.length ? 50 : 0)
+  counted = pinned.length
+  document.documentElement.style.setProperty('--high', pinned.length ? high ? '44px' : '30px' : '0px'); document.documentElement.style.setProperty('--low', !high && pinned.length ? '56px' : '0px')
+  if ([bars.bottom, high].join() !== was) { stale = true; redraw() }
+}
+function showPins(): void {
+  painter.pinned = new Set(pinned.map((p) => p.id))
+  const path = here ? pathOf(here).map((s) => s.id) : [], mine = [...pinned].sort((a, b) => path.indexOf(b.id) - path.indexOf(a.id))[0]
+  const list = pinned.map((p) => { const s = findSpace(root, p.id), h = heads.get(p.id); return { id: p.id, name: nameOf(p), look: [theme.id, s ? `${store.rev(s.doc)} ${colorOf(s)} ${s.shut} ${s.ready}` : JSON.stringify(h), lacking.has(p.id) ? images.arrived : ''].join('|'), here: p === mine && path.includes(p.id), chosen: !!picked?.has(p.id) } }), now = JSON.stringify([list, cam.W, cam.H, high, $('many').hidden])
+  if (now !== inRow) { inRow = now; row.show(list) }
+}
+/** The space of a circle. One inside another may have to be read first. */
+async function pinnedSpace(id: string): Promise<Space | undefined> {
+  refresh()
+  const s = findSpace(root, id), p = pinned.find((p) => p.id === id)
+  if (s || !p) return s
+  try { await store.load(p.doc) } catch (e) { console.error(p.doc, e); failed(words.cannotOpen(nameOf(p))) }
+  refresh()
+  return findSpace(root, id)
+}
+/** What would happen to what is in the hand at that point of the row. */
+function onRow(x: number, y: number): Target | null {
+  if (!held && !carried || onDump(x, y)) return row.carry(null)
+  const ids = held ? held.many ?? [held.o.id] : [carried!.id], spaces = ids.filter((id) => findSpace(root, id))
+  return row.carry({ space: !!spaces.length, room: pinned.length < MOST || spaces.some((id) => pinned.some((p) => p.id === id)) }, x, y)
+}
+/** Stopping on a circle opens it, as it does on a closed space. */
+function overCircle(id: string | undefined, t: number): void {
+  const p = pinned.find((p) => p.id === id), k = p && findSpace(root, p.id)
+  if (p && !k) need(p.doc)
+  // nor into itself, nor where one already is
+  if (!k || pathOf(current()).includes(k) || pathOf(k).some((q) => q.id === carried?.id || (held?.many ?? []).includes(q.id))) { over = null; return }
+  if (refused(k, t, true)) return
+  if (over?.id !== k.id) over = { id: k.id, t }
+  else if (t - over.t > 500) { over = null; go(k.id) }
+}
+
+/** Where I am in the nearest of those at hand, for the next time. */
+function remember(s: Space): void {
+  const path = pathOf(s), p = path.findLast((k) => pinned.some((p) => p.id === k.id)), k = (cam.k * s.R) / cam.full, x = (cam.x - s.X) / s.R, y = (cam.y - s.Y) / s.R, was = p && poses.get(p.id)
+  if (p && !(was?.in === s.id && was.x === x && was.y === y && was.k === k)) poses.set(p.id, { in: s.id, x, y, k })
+}
+function savePoses(): void { if (!demo) try { localStorage.setItem(POSES, JSON.stringify(Object.fromEntries([...poses].filter(([id]) => pinned.some((p) => p.id === id))))) } catch { /* one goes in from the door */ } }
+/** The view is at once where it was going. */
+function arrive(): boolean { if (!opening.on) return false; cam.jump({ ...cam.aim }); opening.stop(); redraw(); return true }
+/** Where I was stays still underneath; where I go opens over it, out of its circle, as deep as I left it. */
+function go(id: string): void {
+  press(null); closeMenu(); closeLook(); closeInvite()
+  void pinnedSpace(id).then((s) => {
+    if (!s) return
+    if (!opening.on && pathOf(current()).includes(s)) { enter(s); return }
+    const at = row.circle(id), q = poses.get(id), room = q && findSpace(root, q.in), deep = room && pathOf(room).includes(s) ? room : s, to = deep === room ? { x: deep.X + q!.x * deep.R, y: deep.Y + q!.y * deep.R, k: (q!.k * cam.full) / deep.R } : cam.on(s)
+    if (!s.ready) { unreadable.delete(s.id); need(s.id) }
+    if (!at) return enter(s)
+    // what is in the hand is not left behind in the picture
+    const k = (at.r * 1.5) / s.R
+    bare = true; paint(); bare = false; opening.start(canvas, at, to.k / k, calm()); cam.fly({ x: s.X - (at.x - cam.W / 2) / k, y: s.Y - (at.y - cam.H / 2) / k, k }, to)
+    redraw()
+  })
+}
+
+function pinAt(id: string, order: number | null): void { const s = findSpace(root, id), doc = s?.doc ?? pinned.find((p) => p.id === id)?.doc; if (doc) revise(MAP, keyOf(id), { type: 'pin', doc, order }) }
+/** `rest`: with them there were things, which go back where they were. */
+function pinAll(spaces: readonly Space[], at = pinned.length, rest = false): void {
+  const ids = new Set(spaces.map((s) => s.id)), fresh = spaces.filter((s) => !pinned.some((p) => p.id === s.id)), room = MOST - pinned.length, full = fresh.length > room, go = spaces.filter((s) => !fresh.includes(s) || fresh.indexOf(s) < room)
+  const others = pinned.filter((p) => !ids.has(p.id)), before = pinned.slice(0, at).filter((p) => !ids.has(p.id)).length, first = !pinned.length, order = between(others, before, go.length)
+  asOne(() => go.forEach((s, i) => pinAt(s.id, order[i]!)))
+  if (full) return cannot(words.pinsFull)
+  if (rest) return cannot(words.onlySpacesPinned)
+  if (fresh.length) say(first && fresh.length === 1 ? words.pinnedFirst(quoted(fresh[0]!)) : words.pinnedNow)
+}
+function unpin(id: string): void { pinAt(id, null); say(words.unpinned) }
+/** The same word, and the same thing, wherever it is. */
+const pinAction = (id: string): Action => { const on = pinned.some((p) => p.id === id); return { label: on ? words.unpin : words.pin, icon: on ? icons.pinned : icons.pin, act: () => act(() => { const s = findSpace(root, id); if (on) unpin(id); else if (s) pinAll([s]) }) } }
+const circleActions = (p: Pin): Action[] => [
+  { label: words.open, icon: icons.open, act: () => go(p.id) },
+  { label: words.recolor, icon: icons.color, act: () => { press(null); void pinnedSpace(p.id).then((s) => { if (s) openLook(s.id) }) } },
+  pinAction(p.id),
+]
+$('pin').onclick = () => { const s = current(); if (s.parent) pinAction(s.id).act() }
+
 /* ---------- gestures ---------- */
 
 const PEN = 7
@@ -968,18 +1119,20 @@ function settleOn(dx: number, dy: number): void {
   // closer, but not across two of them
   { const w = g?.hw ?? cam.W / 2, h = g?.hh ?? cam.H / 2, x = Math.max(0, w - cam.W / 2 / cam.k), y = Math.max(0, h - cam.H / 2 / cam.k); cam.go({ x: clamp(cam.x, s.X - x, s.X + x), y: clamp(cam.y, s.Y - y, s.Y + y), k: cam.k }); redraw() }
 }
+const zoomAt = (f: number, x: number, y: number): void => { arrive(); closeMenu(); cam.zoom(f, x, y); redraw() }
 const idle: Grip = { move() {}, drop() {}, cancel() {} }
 
 gestures(canvas, {
   touch(x, y, mouse) {
     if (typing()) (document.activeElement as HTMLElement).blur()
+    if (!arrive()) cam.stop()
     // this tap takes something away: it is not the first of two
     busy = !!pressed || !$('menu').hidden || !$('look').hidden
     // a second finger may be coming: what is chosen stays chosen while it is being touched
     const h = painter.hit(root, cam.wx(x), cam.wy(y)), at = pressed && h
     if (more && pressed && !dumpOpen) startPicking(pressed)
     if (!at || (at.t?.o.id ?? at.s.id) !== pressed) press(null)
-    closeMenu(); closeInvite(); cam.stop(); pointer = { x, y, mouse }
+    closeMenu(); closeInvite(); pointer = { x, y, mouse }
     if (shaping) {
       const line = (shaping = [[x, y]])
       return { move(x, y) { line.push([x, y]); redraw() }, drop: endShaping, cancel() { if (shaping) shaping = []; redraw() } }
@@ -1014,7 +1167,7 @@ gestures(canvas, {
   twist() { return pressed ? reshape(pressed) : null },
   glide(x, y) { if (tiled()) return; cam.glide(x, y); redraw() },
   rest: settleOn,
-  zoom(f, x, y) { closeMenu(); cam.zoom(f, x, y); redraw() },
+  zoom: zoomAt,
   tap(x, y) {
     if (held) return dropAt(x, y)
     const h = painter.hit(root, cam.wx(x), cam.wy(y)), on = h ? (h.t?.o.id ?? h.s.id) : null
@@ -1076,29 +1229,14 @@ inline.onblur = () => {
 }
 
 /** A field for the name of a space: it is written while typing, and undone all at once. */
-function naming(f: HTMLInputElement, which: () => Space | null | undefined, done = () => {}): void {
+function naming(f: HTMLInputElement, which: () => Space | null | undefined): void {
   let was: { doc: string; id: string; name: string } | null = null
   f.onfocus = () => { const s = which(); was = s?.parent ? { doc: s.doc, id: s.id, name: s.name } : null; f.select() }
   f.oninput = () => { f.size = Math.max((f.value || words.unnamed).length, 4); if (was) store.change(was.doc, was.id, { name: f.value }) }
-  f.onblur = () => { const w = was; was = null; if (w) undoFields(w.doc, w.id, { name: w.name }, { name: f.value }); done() }
+  f.onblur = () => { const w = was; was = null; if (w) undoFields(w.doc, w.id, { name: w.name }, { name: f.value }) }
   f.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.stopPropagation(); f.blur() } }
 }
 naming($<HTMLInputElement>('name'), () => here)
-/** The space being given a name from outside, right where its name is. */
-let renaming: string | null = null
-const rename = $<HTMLInputElement>('rename')
-naming(rename, () => findSpace(root, renaming!), () => { renaming = null; rename.hidden = true; settleOn(0, 0); redraw() })
-function renameSpace(s: Space): void {
-  need(s.id); renaming = s.id
-  rename.value = s.name; rename.size = Math.max((s.name || words.unnamed).length, 4); rename.hidden = false
-  placeRename(); rename.focus({ preventScroll: true })
-  // on a phone the keyboard takes the lower half
-  if (matchMedia('(pointer: coarse)').matches) cam.go({ x: s.X, y: s.Y + (cam.H * 0.2) / cam.k, k: cam.k })
-}
-function placeRename(): void {
-  const s = findSpace(root, renaming!)
-  if (s) rename.style.translate = `calc(${clamp(cam.sx(s.X), 120, cam.W - 120)}px - 50%) calc(${cam.sy(s.Y)}px - 50%)`; else rename.blur()
-}
 $('exit').onclick = () => { const s = current(); if (s.parent) enter(s.parent) }
 
 /* ---------- adding ---------- */
@@ -1694,6 +1832,7 @@ addEventListener('keydown', (e) => {
   if (startsWriting(e) && !held && !strokes && !shaping) { if (dumpOpen) return dumpText.focus(); closeMenu(); closeLook(); return write(underMouse()) }
   if (dumpOpen) return
   const m = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key]
+  if (m) arrive()
   if (m) cam.go({ x: cam.x + (m[0] * cam.W * 0.3) / cam.k, y: cam.y + (m[1] * cam.H * 0.3) / cam.k, k: cam.k })
   if (e.key === '+' || e.key === '=') cam.zoom(1.3, cam.W / 2, cam.H / 2)
   if (e.key === '-') cam.zoom(1 / 1.3, cam.W / 2, cam.H / 2)
@@ -1716,7 +1855,7 @@ if (!demo && 'BroadcastChannel' in globalThis) {
   tabs.onmessage = (e) => { if (typeof e.data === 'string') store.reload(e.data).catch(store.onError) }
 }
 document.addEventListener('visibilitychange', () => { meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) void watch.follow() })
-addEventListener('pagehide', () => { company?.leave(); company = null; void store.flush() })
+addEventListener('pagehide', () => { savePoses(); company?.leave(); company = null; void store.flush() })
 addEventListener('resize', resize)
 resize()
 // the last one is for the pages of words: arriving when they open, it would move every line
@@ -1737,7 +1876,7 @@ const state = () => {
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shows: painter.seen.get(s.id) ?? [], shut: s.shut, shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
     for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || tiles.moving || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || tiles.moving || flying.length > 0 || painter.popping || performance.now() < still || opening.on || row.moving, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

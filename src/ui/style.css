@@ -23,7 +23,7 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 /* where I am on the left, who I am always on the right */
 #bar { position: fixed; top: calc(14px + var(--t)); left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none }
 #bar > * { pointer-events: auto }
-#chip { display: flex; align-items: center; background: #fff; border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); padding-right: 16px }
+#chip { display: flex; align-items: center; background: #fff; border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); min-width: 0 }
 #chip button { box-shadow: none; width: 44px; height: 50px; padding: 0; flex: none }
 #here { position: fixed; top: calc(72px + var(--t)); left: 14px; max-width: calc(100vw - 28px); display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); padding: 5px 14px 5px 10px; font-size: 14px; pointer-events: none }
 #here i { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px #443f5c33 }
@@ -82,7 +82,7 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 @keyframes out { from { translate: var(--from); scale: .3; opacity: 0; pointer-events: none } }
 #shape { width: 46px; height: 46px; padding: 0; background: var(--hot); touch-action: none; cursor: nwse-resize }
 /* several together: how many they are and what can be done, near the thumb */
-#pickMore, #many { position: fixed; left: 50%; bottom: calc(20px + var(--b)); transform: translateX(-50%); white-space: nowrap }
+#pickMore, #many { position: fixed; left: 50%; bottom: calc(20px + var(--low, 0px) + var(--b)); transform: translateX(-50%); white-space: nowrap }
 #many { display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none }
 #many button { pointer-events: auto }
 #many button:disabled { opacity: .45 }
@@ -91,6 +91,24 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #manyActions { display: flex; gap: 6px }
 .picking #dock, .picking #around, .picking #shape { visibility: hidden }
 .picking #toast { bottom: auto; top: calc(76px + var(--t)) }
+/* the spaces kept at hand. The circles are pictures: the pad over them takes the finger, they take the keyboard */
+#pins { position: fixed; inset: 0; pointer-events: none }
+#pinPad { position: absolute; left: 0; top: 0; pointer-events: auto; touch-action: none; cursor: pointer }
+.pin { position: absolute; left: 0; top: 0; width: 58px; height: 58px; min-height: 0; padding: 0; background: none; box-shadow: none; outline: 0; pointer-events: none }
+.pin canvas { width: 58px; height: 58px; border-radius: 50%; scale: var(--s, 1); background: #fff; box-shadow: 0 0 0 3.5px #fff, 0 4px 14px 2px #443f5c3d }
+.pin.here canvas { box-shadow: 0 0 0 2px #fff, 0 0 0 6px var(--hot), 0 4px 14px 3px #443f5c3d }
+.pin.chosen canvas, .pin.over canvas, .pin:focus-visible canvas { box-shadow: 0 0 0 2px #fff, 0 0 0 7px #ff9b86, 0 4px 14px 3px #443f5c3d }
+.pin.hand { z-index: 1 }
+.pin span { position: absolute; left: 50%; bottom: calc(50% + var(--r) + 10px); translate: calc(-50% + var(--dx, 0px)); max-width: min(70vw, 260px); padding: 4px 11px; border-radius: 99px; background: #fff; box-shadow: 0 2px 10px var(--shadow); font-size: 14px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .12s }
+.pin.named span { max-width: 56px; padding: 2px 5px; font-size: 11px; opacity: 1 }
+.pin.said span { max-width: min(70vw, 260px); padding: 4px 11px; font-size: 14px; opacity: 1; z-index: 1 }
+.pin.said { z-index: 1 }
+#pinGap { position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 50%; border: 2.5px dashed #ff9b86; background: #ffffffb0 }
+#pinHint { position: absolute; left: 0; top: 0; margin: 0; width: 236px; height: 44px; box-sizing: border-box; display: grid; place-items: center; border-radius: 99px; border: 2.5px dashed #ff9b86; background: #fffffff2; font-weight: 600; font-size: 15px }
+#pinHint.on { background: var(--hot) }
+#pins[hidden], #pins [hidden], body:has(#look:not([hidden])) #pins, body:has(#map.pen) #pins { display: none }
+@media (pointer: coarse) { body:has(input:focus, textarea:focus) #pins { display: none } }
+@media (prefers-reduced-motion: reduce) { .pin span { transition: none } }
 #undo { position: fixed; left: 14px; bottom: calc(14px + var(--b)); width: 64px; height: 64px; padding: 26px 0 0; font-size: 12px }
 #undo svg { position: absolute; inset: 0; width: 64px; height: 64px }
 #undo circle { stroke: var(--hot); stroke-width: 4; stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: center }
@@ -129,7 +147,7 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 #invite p { margin: 0 4px; color: var(--soft); font-size: 15px; line-height: 1.35 }
 #invite .buttons { gap: 8px }
 #inviteLink, #inviteClose, #inviteDrive { box-shadow: none; background: #efeaf8 }
-#toast { position: fixed; left: 50%; bottom: calc(90px + var(--b)); transform: translateX(-50%); width: max-content; max-width: min(86vw, 420px); background: var(--ink); color: #fff; border-radius: 26px; padding: 10px 16px; font-size: 15px; display: flex; gap: 14px; align-items: center; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s }
+#toast { position: fixed; left: 50%; bottom: calc(90px + var(--high, 0px) + var(--b)); transform: translateX(-50%); width: max-content; max-width: min(86vw, 420px); background: var(--ink); color: #fff; border-radius: 26px; padding: 10px 16px; font-size: 15px; display: flex; gap: 14px; align-items: center; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; pointer-events: none } /* what is under it can still be touched */
 /* only while developing: which copy this is */
 #copy { position: fixed; left: 14px; bottom: 0; font: 11px/14px var(--text, sans-serif); color: var(--soft); pointer-events: none }
 #toast.up { bottom: auto; top: calc(76px + var(--t)) }
@@ -138,7 +156,7 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 #toast.no { background: #fff; color: var(--soft); box-shadow: 0 4px 22px var(--shadow); padding: 12px 18px 12px 12px; line-height: 1.35 }
 #toast.no > svg { display: block; box-sizing: content-box; padding: 8px; border-radius: 99px; background: var(--hot); color: var(--ink) }
 #toast.no b { display: block; color: var(--ink); font-weight: 600 }
-#toast button { background: none; box-shadow: none; color: #ffe9a8; min-height: 44px; margin: -10px -8px -10px 0; padding: 0 8px }
+#toast button { pointer-events: auto; background: none; box-shadow: none; color: #ffe9a8; min-height: 44px; margin: -10px -8px -10px 0; padding: 0 8px }
 #toast.no { flex-wrap: wrap }
 #toast.no > span { flex: 1 1 0 }
 #toast.no button { flex: 1 0 100%; margin: 0; background: var(--hot); color: var(--ink) }
@@ -146,8 +164,6 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 /* always 26px, then scaled: under 16px iPhone would zoom the page when writing */
 #inline { position: fixed; left: 0; top: 0; border: 0; background: none; padding: 0; margin: 0; resize: none; overflow: hidden; outline: 0; color: var(--map-ink); font: 600 26.25px/35px var(--map-text); transform-origin: 0 0; -webkit-user-select: text; user-select: text }
 
-/* the name of a space, written where it is */
-#rename { position: fixed; left: 0; top: 0; font: 600 20px/1.2 var(--map-title); color: var(--map-ink); text-align: center; background: #fff; border: 0; outline: 3px solid var(--hot); border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); padding: 12px 20px; max-width: 240px; field-sizing: content; min-width: 120px; -webkit-user-select: text; user-select: text }
 
 #dump { position: fixed; inset: 0; background: var(--dump); overflow: auto; padding: calc(14px + var(--t)) 16px 100px; display: flex; flex-direction: column; gap: 14px }
 #dumpText { flex: 1; min-height: 34vh; width: 100%; border: 0; background: none; outline: 0; resize: none; color: var(--ink); font: 600 clamp(26px, 6.5vw, 40px)/1.3 var(--title); padding: 12px 4px; -webkit-user-select: text; user-select: text }

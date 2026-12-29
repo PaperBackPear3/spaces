@@ -252,7 +252,7 @@ test('open link: looking changes nothing', async ({ person, drive }) => {
   const t = await bea.thing('pomodori'); await bea.drag(t, [{ x: t.x + 60, y: t.y + 60 }]); expect(await all()).toEqual(before)
   await sync(bea); expect(json()).toBe(rev)
   // on my map it is mine to place, to colour for me and to take off
-  await bea.tap(page.getByRole('button', { name: /^Esci da/ })); await bea.hold(await bea.space('Orto')); await expect(page.locator('#around').getByRole('button', { name: 'Rinomina' })).toHaveCount(0); await bea.tap(page.locator('#around').getByRole('button', { name: 'Togli dalla mia mappa' })); await sync(bea); expect((await bea.state()).spaces).toEqual([])
+  await bea.tap(page.getByRole('button', { name: /^Esci da/ })); await bea.hold(await bea.space('Orto')); await expect(page.locator('#around').getByRole('button')).toHaveText(['Apri', 'Fissa', 'Colora', 'Togli']); await bea.tap(page.locator('#around').getByRole('button', { name: 'Togli dalla mia mappa' })); await sync(bea); expect((await bea.state()).spaces).toEqual([])
 })
 
 test('files: only looking, opening one changes nothing', async ({ person, drive }) => {
@@ -323,4 +323,26 @@ test('glimpse: looking at the map asks nothing of Drive', async ({ person, drive
   const files = [...drive.files.values()].filter((f) => ['pack', 'file'].includes(f.appProperties?.kind)).map((f) => `GET /drive/v3/files/${f.id}`), pictures = () => drive.log.filter((l) => files.includes(l)).length; expect(files.length).toBeGreaterThan(0); const before = pictures()
   await page.reload(); await anna.settle(); await sync(anna); await anna.pinch({ x: 200, y: 400 }, 0.9); await page.waitForTimeout(1200); expect((await anna.state()).spaces[0].shows.length).toBe(2); expect(pictures()).toBe(before)
   await anna.tap(await anna.space('Orto')); await expect.poll(pictures).toBeGreaterThan(before)
+})
+
+const pinsOf = async (who) => (await who.state()).pins, pinnedNames = async (who) => (await pinsOf(who)).map((p) => p.name)
+test('pins: they follow me on my other device', async ({ person }) => {
+  const anna = await ownSpace(person); await anna.tap(anna.page.locator('#exit')); await named(anna, 'Viaggi'); await sync(anna); if ((await anna.state()).here) await anna.tap(anna.page.locator('#exit'))
+  for (const n of ['Viaggi', 'Orto']) { await anna.hold(await anna.space(n)); await anna.tap(anna.button('Fissa')) } await sync(anna); expect(await pinnedNames(anna)).toEqual(['Viaggi', 'Orto'])
+  const other = await person('anna'); await connect(other); await sync(other); await other.tap(other.button('Chiudi le impostazioni')); await expect.poll(() => pinnedNames(other)).toEqual(['Viaggi', 'Orto'])
+  await other.hold((await pinsOf(other))[0]); await other.tap(other.button('Sgancia')); await sync(other); await sync(anna); await expect.poll(() => pinnedNames(anna)).toEqual(['Orto'])
+})
+
+test('pins: nobody else sees them', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); await anna.tap(anna.page.locator('#exit')); await anna.hold(await anna.space('Orto')); await anna.tap(anna.button('Fissa')); await sync(anna); expect(await pinnedNames(anna)).toEqual(['Orto'])
+  // only my map knows: what is given to others says nothing of it
+  const text = (f) => new TextDecoder().decode(f.content), docs = [...drive.files.values()].filter((f) => f.name.endsWith('.json')); expect(docs.filter((f) => text(f).includes('pin_')).length).toBe(1); expect(docs.filter((f) => text(f).includes('pomodori')).some((f) => text(f).includes('pin'))).toBe(false)
+  await anna.tap(await anna.space('Orto')); const bea = await person('bea', await openLink(anna)); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); expect(await pinsOf(bea)).toEqual([])
+})
+
+test('pins: a space to look at can be pinned, not changed', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
+  await bea.tap(page.locator('#pin')); expect(await pinnedNames(bea)).toEqual(['Orto']); await bea.tap(page.locator('#exit')); await named(bea, 'Mio'); if (!(await bea.state()).here) await bea.tap(await bea.space('Mio')); await wrote(bea, 'cipolle')
+  const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), n = await bea.thing('cipolle'); await page.waitForTimeout(600)
+  await bea.drag(n, [async () => { const [p] = await pinsOf(bea); return { x: p.x, y: p.y } }]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect((await bea.thing('cipolle')).in).toBe('Mio'); await sync(bea); expect(json()).toBe(rev)
 })

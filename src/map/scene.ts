@@ -80,25 +80,38 @@ function parse(d: Doc, rev: number): Parsed {
   return p
 }
 
+const empty = (): Space => ({ id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, look: '', shut: false, brief: null, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1, order: 0, size: 1, tile: null, table: { X: 0, Y: 0, R: 1 } })
+const thing = (o: Obj, doc: string): Thing => ({ o, doc, x: num(o['x'], 0), y: num(o['y'], 0), w: size(o['w'], 0.3) })
+/** `at` is where its place is written. */
+const maker = (map: Doc, colors: readonly string[]) => (o: Obj, at: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
+  const me = read(map, `mine_${o.id}`), s: Space = {
+    id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(me?.['color']) ?? null, shut: me?.['closed'] === 'name', look: str(o['look']) || o.id, brief: null,
+    // one that has changed document has a new id, and keeps its shape
+    seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, who, faces: [...who.values()].map(({ name, color }) => ({ letter: ([...name][0] ?? '?').toUpperCase(), color })), ready, x, y, r, X: 0, Y: 0, R: 0,
+    order: orderOf(at, x, y, parent.parent ? 0.22 : 150), size: sizeOf(at, r, parent.parent ? 0.22 : 150), tile: null, table: NOWHERE,
+  }
+  s.table = s
+  place(s)
+  return s
+}
+type Make = ReturnType<typeof maker>
+/** One that has not been read: what is known of it from the last time. */
+function unread(make: Make, id: string, doc: string, h: Head | undefined, at: Obj, parent: Space, x: number, y: number, r: number, people: number): Space {
+  const s = make({ id, type: 'space', look: at['look'] ?? '', name: h?.name ?? '', color: h?.color ?? null }, at, doc, parent, x, y, r, people, NOBODY, false)
+  if (h?.inside) (s as { brief: Inside }).brief = { things: h.inside.things.map((t) => thing(t, doc)), spaces: h.inside.spaces.map((k) => make(k, k, doc, s, num(k['x'], 0), num(k['y'], 0), size(k['r'], 0.22), 1, NOBODY, false)) }
+  return s
+}
+/** A space inside another that has not been read, out of its place: enough to show it in a circle. */
+export function aside(store: Store, colors: readonly string[], id: string, doc: string, h: Head): Space | undefined {
+  const map = store.doc(MAP)
+  return map && unread(maker(map, colors), id, doc, h, { id, type: 'space' }, empty(), 0, 0, 1, 1)
+}
+
 /** Builds the tree of spaces from the documents. Cheap, and done again only when something changes. */
 export function build(store: Store, colors: readonly string[], heads: ReadonlyMap<string, Head> = new Map()): Space {
-  const root: Space = { id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, look: '', shut: false, brief: null, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1, order: 0, size: 1, tile: null, table: { X: 0, Y: 0, R: 1 } }
-  const map = store.doc(MAP)
+  const root = empty(), map = store.doc(MAP)
   if (!map) return root
-  /** `at` is where its place is written. */
-  const make = (o: Obj, at: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
-    const me = read(map, `mine_${o.id}`), s: Space = {
-      id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(me?.['color']) ?? null, shut: me?.['closed'] === 'name', look: str(o['look']) || o.id, brief: null,
-      // one that has changed document has a new id, and keeps its shape
-      seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, who, faces: [...who.values()].map(({ name, color }) => ({ letter: ([...name][0] ?? '?').toUpperCase(), color })), ready, x, y, r, X: 0, Y: 0, R: 0,
-      order: orderOf(at, x, y, parent.parent ? 0.22 : 150), size: sizeOf(at, r, parent.parent ? 0.22 : 150), tile: null, table: NOWHERE,
-    }
-    s.table = s
-    place(s)
-    return s
-  }
-  const add = (...a: Parameters<typeof make>): Space => { const s = make(...a); a[3].spaces.push(s); return s }
-  const thing = (o: Obj, doc: string): Thing => ({ o, doc, x: num(o['x'], 0), y: num(o['y'], 0), w: size(o['w'], 0.3) }), put = (o: Obj, doc: string, s: Space) => s.things.push(thing(o, doc))
+  const make = maker(map, colors), add = (...a: Parameters<Make>): Space => { const s = make(...a); a[3].spaces.push(s); return s }, put = (o: Obj, doc: string, s: Space) => s.things.push(thing(o, doc))
 
   for (const id in map.objects) {
     const o = read(map, id)
@@ -106,10 +119,7 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
     if (o['parent'] === MAP) put(o, MAP, root)
     if (o.type !== 'place') continue
     const at = [num(o['x'], 0), num(o['y'], 0), size(o['r'], 150)] as const
-    if (store.has(id) && !store.loaded(id)) { const h = heads.get(id), s = add({ id, type: 'space', look: o['look'] ?? '', name: h?.name ?? '', color: h?.color ?? null }, o, id, root, ...at, Math.max(1, store.people(id).length), NOBODY, false)
-      if (h?.inside) (s as { brief: Inside }).brief = { things: h.inside.things.map((t) => thing(t, id)), spaces: h.inside.spaces.map((k) => make(k, k, id, s, num(k['x'], 0), num(k['y'], 0), size(k['r'], 0.22), 1, NOBODY, false)) }
-      continue
-    }
+    if (store.has(id) && !store.loaded(id)) { root.spaces.push(unread(make, id, id, heads.get(id), o, root, ...at, Math.max(1, store.people(id).length))); continue }
     const d = store.doc(id), { base, children } = d ? parse(d, store.rev(id)) : NOTHING
     if (!d || !base) continue
     const inside = store.people(id), people = Math.max(1, inside.length), me = read(map, 'me')

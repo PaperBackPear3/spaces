@@ -37,9 +37,16 @@ export class Camera {
   go(b: Pose): void {
     this.#glide = null
     if (calm) Object.assign(this, b); else this.#flight = { a: { x: this.x, y: this.y, k: this.k }, b: { ...b }, t: performance.now() }
+    this.progress = calm ? 1 : 0
   }
   jump(b: Pose): void { this.stop(); Object.assign(this, b) }
-  enter(s: Space): void { this.go(s.parent ? { x: s.X, y: s.Y, k: this.full / s.R } : this.home(s)) }
+  /** From another view to that one: what is on the screen now has nothing to do with it. */
+  fly(a: Pose, b: Pose): void { this.jump(a); this.go(b) }
+  /** How far the flight is, from 0 to 1: slow at the start and at the end, like everything that moves here. */
+  progress = 1
+  /** Where a space fills the screen. */
+  on(s: Circle): Pose { return { x: s.X, y: s.Y, k: this.full / s.R } }
+  enter(s: Space): void { this.go(s.parent ? this.on(s) : this.home(s)) }
   glide(x: number, y: number): void { if (!calm) this.#glide = { x, y, t: performance.now() } }
   /** The space one is in has moved or changed size: the view goes with it, and so does where it was flying to. `arriving`: one is not there yet, only the end of the flight changes. */
   follow(from: Circle, to: Circle, arriving = false): void {
@@ -63,6 +70,7 @@ export class Camera {
       const q = clamp((t - v.t) / 650, 0, 1), e = q < 0.5 ? 4 * q ** 3 : 1 - (2 - 2 * q) ** 3 / 2, { a, b } = v
       const k = a.k * (b.k / a.k) ** e, s = Math.abs(Math.log(b.k / a.k)) < 0.05 ? e : (1 / a.k - 1 / k) / (1 / a.k - 1 / b.k)
       this.k = k; this.x = a.x + (b.x - a.x) * s; this.y = a.y + (b.y - a.y) * s
+      this.progress = e
       if (q >= 1) this.#flight = null
       return true
     }

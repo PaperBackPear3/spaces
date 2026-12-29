@@ -18,7 +18,7 @@ Ogni cosa a schermo deve rispondere allo stesso modo, così si impara una volta 
 - [ ] Una nota svuotata si può riprendere → `same: a note emptied by mistake comes back`
 - [ ] A partita finita si ricomincia solo da Rigioca → `same: a finished match starts again only when asked`
 - [ ] Il colore di una nota si sceglie dai pastelli → `same: the colour of a note is chosen, not guessed`
-- [ ] Uno spazio si rinomina da fuori → `same: a space is renamed from outside`
+- [ ] Uno spazio si rinomina dal titolo, da dentro (fino alla 0.4 anche da fuori) → `pins: pin is around a space, the name is changed from inside`
 - [ ] Uno spazio si trascina dentro un altro e fuori, con tutto quello che contiene → `move space: into another one, with everything inside`, `move space: out on the map`
 - [ ] Uno spazio condiviso non cambia posto di nascosto agli altri → `move space: a shared one stays where the others see it`
 - [ ] Dal dump: stesse azioni, e si trascina sulla mappa → `dump: the same choices, around the thing`, `dump: dragged onto the map`

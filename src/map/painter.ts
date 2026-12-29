@@ -14,6 +14,7 @@ const NEAR = 0.3
 
 export interface Shape { readonly id: string; readonly w: number; /** Only for what can be turned. */ readonly rot?: number }
 
+const PIN = typeof Path2D === 'undefined' ? (null as never) : new Path2D('M9 4h6l-.8 6.200L17 13.500H7l2.800-3.300zM12 13.500V20')
 /** How long a thing takes to answer that it has been chosen. */
 const POP = 240
 export interface Hit { s: Space; t?: Thing; u?: number; v?: number }
@@ -35,6 +36,8 @@ export class Painter {
   onBroken: (o: Obj, e: unknown) => void = () => {}
   /** What is in the hand, or being written, is neither drawn nor found in its place. */
   hidden: ReadonlySet<string> = new Set()
+  /** Those kept at hand have a pin next to their name. */
+  pinned: ReadonlySet<string> = new Set()
   /** Chosen together: all with their outline. */
   many: ReadonlySet<string> = new Set()
   #chosen: { readonly id: string; readonly from: number } | null = null
@@ -43,7 +46,7 @@ export class Painter {
   /** What is being made bigger or turned, before it is saved. */
   shape: Shape | null = null
   /** How each name fits in its space. Working it out for every name at every frame was half of the time spent on a crowded map. */
-  readonly #fits = new Map<string, { readonly rows: readonly string[]; readonly px: number }>()
+  readonly #fits = new Map<string, { readonly rows: readonly string[]; readonly px: number; /** How wide the last row is, in letters as tall as 1. */ readonly end: number }>()
   /** The font set last by the names, or nothing when somebody else may have changed it. */
   #font = ''
 
@@ -122,6 +125,15 @@ export class Painter {
   forget(): void { this.#fits.clear() }
 
   draw(root: Space): void { this.seen.clear(); this.#font = ''; this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
+  /** A space as a circle as wide as `d`: its colour and the biggest things in it, or its first letter when there is nothing to show. */
+  round(s: Space, d: number): void {
+    const { c } = this, { theme } = this.env, r = d / 2, l = s.shut ? [] : biggest(s.ready ? s : s.brief ?? { things: [], spaces: [] }, 2, (o) => this.ratio(o))
+    this.#font = ''; this.#base = c.getTransform(); c.clearRect(0, 0, d, d); c.save(); c.beginPath(); c.arc(r, r, r, 0, 7); c.clip()
+    c.globalAlpha = 1; theme.space(c, s.seed, colorOf(s), { x: r, y: r, r: d, rx: d, ry: d, open: 0 })
+    if (l.length) this.#glimpse(s, l, { x: r * 0.36, y: r * 0.36, w: r * 1.28, h: r * 1.28 }, 1, 0)
+    else { c.font = this.#title(r * 0.9); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = theme.halo(colorOf(s)); c.lineWidth = r * 0.3; c.fillStyle = theme.palette.ink; const [t = '?'] = s.name || '?', T = t.toUpperCase(); c.strokeText(T, r, r * 1.06); c.fillText(T, r, r * 1.06) }
+    c.restore()
+  }
   /** One that is in the hand: over everything else, wherever it says it is. */
   carried(s: Space): void { this.#font = ''; this.#space(s, 0.85); this.c.globalAlpha = 1 }
 
@@ -259,7 +271,7 @@ export class Painter {
 
   #setFont(font: string): void { if (font !== this.#font) this.c.font = this.#font = font }
 
-  #fit(name: string, r: number, long = 11): { readonly rows: readonly string[]; readonly px: number } {
+  #fit(name: string, r: number, long = 11): { readonly rows: readonly string[]; readonly px: number; readonly end: number } {
     const { c } = this, key = `${r}|${long}|${this.env.theme.titleFont}|${name}`, known = this.#fits.get(key)
     if (known) return known
     let rows = ['']
@@ -277,10 +289,11 @@ export class Painter {
       if (rows.length > most) { rows = rows.slice(0, most); rows[most - 1] = rows[most - 1]!.slice(0, -1) + '…' }
       width = Math.max(...rows.map((l) => c.measureText(l).width))
     }
+    const end = c.measureText(rows.at(-1)!).width / px
     if (width > r * 1.6) px *= (r * 1.6) / width
     // while zooming every frame has its own sizes: they are not worth keeping
     if (this.#fits.size > 2000) this.#fits.clear()
-    const fit = { rows, px }
+    const fit = { rows, px, end }
     this.#fits.set(key, fit)
     return fit
   }
@@ -296,6 +309,10 @@ export class Painter {
     const h = px * 1.12, mid = y - ((rows.length - 1) * h) / 2, y0 = mid + (top + h * 0.6 - mid) * up
     for (let i = 0; i < rows.length; i++) c.strokeText(rows[i]!, x, y0 + i * h)
     for (let i = 0; i < rows.length; i++) c.fillText(rows[i]!, x, y0 + i * h)
+    if (this.pinned.has(s.id) && faces) {
+      const d = px * 0.95, X = x + (fit.end * px) / 2 + px * 0.12, Y = y0 + (rows.length - 1) * h - d * 0.5
+      c.save(); c.translate(X, Y); c.scale(d / 24, d / 24); c.lineCap = 'round'; c.lineWidth = 7; c.stroke(PIN); c.fill(PIN); c.strokeStyle = t.palette.ink; c.lineWidth = 2.2; c.stroke(PIN); c.restore()
+    }
     // one face per person, so a shared space is recognised at a glance
     const d = clamp(px * 0.4, 4, 12), n = faces ? Math.min(s.faces.length, 6) : 0, y1 = y0 + (rows.length - 0.35) * h + d
     for (let i = 0; i < n; i++) {
