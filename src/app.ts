@@ -25,7 +25,7 @@ import { bars, hideAround, placeAround, showAround, showMenu, type Action, type 
 import { icons } from './ui/icons.ts'
 import { pick } from './ui/pick.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
-import { avatar, openSettings, type SettingsHost } from './ui/settings.ts'
+import { avatar, openSettings, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
@@ -569,8 +569,7 @@ gestures(canvas, {
     if (held) return null
     const h = painter.hit(root, cam.wx(x), cam.wy(y))
     if (h) return h.t ? holdThing(h.s, h.t, x, y) : holdSpace(h.s, x, y)
-    newSpace({ x: cam.wx(x), y: cam.wy(y) })
-    return idle
+    return holdEmpty({ x, y })
   },
   mouseDrag(x, y) {
     const h = held ? null : painter.hit(root, cam.wx(x), cam.wy(y))
@@ -591,7 +590,7 @@ gestures(canvas, {
     const h = painter.hit(root, cam.wx(x), cam.wy(y)), on = h ? (h.t?.o.id ?? h.s.id) : null
     const now = performance.now(), twice = on === lastTap.on && now - lastTap.t < 380 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24
     lastTap = { x, y, t: twice || (!h && busy) ? -1e9 : now, on }
-    if (!h) { closeLook(); if (twice) twoTaps({ x, y }); return }
+    if (!h) { closeLook(); if (twice) onEmpty('twice', { x, y }); return }
     if (!h.t) return enter(h.s)
     const { t, s } = h, c = painter.contentOf(t.o), w = t.w * s.R * cam.k
     if (c.tap) {
@@ -745,19 +744,37 @@ function openMenu(at: Point | null): void {
   $('plus').setAttribute('aria-expanded', String(!at)); still = performance.now() + 260; redraw()
 }
 function closeMenu(): void { $('menu').hidden = true; $('plus').setAttribute('aria-expanded', 'false') }
-/** What two taps on an empty spot do: the settings may name one of the entries, otherwise they all show. */
-function twoTaps(at: Point): void {
-  const e = entries().find((e) => e.id === store.object(MAP, 'me')?.['twice'])
+/**
+ * What each gesture on an empty spot does: open the menu (`ask`), or add one of the entries at once.
+ * Only what the person has chosen is written down. The other gesture, if never chosen, does what this one no longer does; chosen the same on purpose, they stay the same.
+ */
+function gestureOf(g: Gesture): string {
+  const me = store.object(MAP, 'me'), pick = (k: string) => { const v = me?.[k]; return v === 'ask' || entries().some((e) => e.id === v) ? (v as string) : undefined }
+  const [first, second] = g === 'twice' ? ['ask', 'space'] : ['space', 'ask']
+  return pick(g) ?? (pick(g === 'twice' ? 'longPress' : 'twice') === first ? second! : first!)
+}
+function onEmpty(g: Gesture, at: Point): void {
+  const id = gestureOf(g), e = entries().find((e) => e.id === id)
   if (e) { e.add({ x: cam.wx(at.x), y: cam.wy(at.y) }); redraw() } else openMenu(at)
+}
+/** A space and the menu come while still holding; the rest when letting go, because the browser gives keyboard, files and clipboard only then. */
+function holdEmpty(at: Point): Grip {
+  const id = gestureOf('longPress')
+  if (id === 'space') { onEmpty('longPress', at); return idle }
+  if (id !== 'ask') return { move() {}, drop: () => onEmpty('longPress', at), cancel() {} }
+  onEmpty('longPress', at); slid = at
+  // like the +: without lifting the finger one can slide onto an entry
+  return { move: (x, y) => light(entryAt(x, y)), drop(x, y) { light(null); entryAt(x, y)?.click() }, cancel: closeMenu }
 }
 
 /* the + is tapped, or held and slid onto an entry: a single gesture */
 let sliding = false, slid = { x: 0, y: 0 }
-const under = (e: PointerEvent): Element | null | undefined => Math.hypot(e.clientX - slid.x, e.clientY - slid.y) < 12 ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest('#menu button')
+const entryAt = (x: number, y: number): HTMLElement | null => (Math.hypot(x - slid.x, y - slid.y) < 12 ? null : (document.elementFromPoint(x, y)?.closest<HTMLElement>('#menu button') ?? null))
+const light = (b: Element | null): void => { for (const k of $('menu').children) k.classList.toggle('on', k === b) }
 $('plus').onpointerdown = (e) => { try { (e.target as Element).releasePointerCapture(e.pointerId) } catch { /* it was not captured */ } sliding = !!$('menu').hidden; slid = { x: e.clientX, y: e.clientY }; if (held) letGo(); if (sliding) openMenu(null); else closeMenu() }
 $('plus').onclick = (e) => { if (e.detail === 0) { if ($('menu').hidden) openMenu(null); else closeMenu() } }
-addEventListener('pointermove', (e) => { if (sliding) { const b = under(e); for (const k of $('menu').children) k.classList.toggle('on', k === b) } })
-addEventListener('pointerup', (e) => { if (!sliding) return; sliding = false; for (const k of $('menu').children) k.classList.remove('on'); (under(e) as HTMLElement | null)?.click() })
+addEventListener('pointermove', (e) => { if (sliding) light(entryAt(e.clientX, e.clientY)) })
+addEventListener('pointerup', (e) => { if (!sliding) return; sliding = false; light(null); entryAt(e.clientX, e.clientY)?.click() })
 addEventListener('pointercancel', () => { sliding = false })
 
 /* ---------- colour: one for everybody and, if you like, one only for you ---------- */
@@ -875,8 +892,8 @@ const settings: SettingsHost = {
   setProfile(p) { change(MAP, 'me', p); void introduce() },
   far: () => (far ? { name: storages.list().find((s) => s.id === using.far)?.name?.() ?? using.far, connected: !!store.far?.signedIn(), connect } : null),
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
-  twice: () => [{ id: '', name: words.askMe }, ...entries().map((e) => ({ id: e.id, name: e.full ?? e.label }))].map((e, _i, all) => ({ ...e, on: e.id === (all.find((k) => k.id === store.object(MAP, 'me')?.['twice'])?.id ?? '') })),
-  setTwice(id) { change(MAP, 'me', { twice: id }) },
+  gesture(g) { const on = gestureOf(g); return [{ id: 'ask', name: words.askMe }, ...entries().map((e) => ({ id: e.id, name: e.full ?? e.label }))].map((c) => ({ ...c, on: c.id === on })) },
+  setGesture(g, id) { change(MAP, 'me', { [g]: id }) },
   setLanguage(id) { void languages.get(id).then(changeLanguage) },
   exportAll() {
     void exportAll(store).then((b) => { const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = `spaces-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10_000) })

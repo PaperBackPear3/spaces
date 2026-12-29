@@ -32,8 +32,13 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #crayon[aria-expanded=true] { background: var(--hot) }
 #me { gap: 0; font: 600 20px/1 var(--title) }
 #settings { position: fixed; inset: 0; overflow: auto; background: #fffefc; padding: calc(14px + var(--t)) max(16px, 50vw - 260px) calc(24px + var(--b)); display: flex; flex-direction: column; gap: 12px }
+/* here nothing is held or dragged: words are words, and can be copied */
+#settings h2, #settings p, #settings ul { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default }
 #settings h2 { font: 600 22px/1.2 var(--title); margin: 14px 0 0 }
 #settings .row h2 { margin: 0 }
+/* the page is long: the way out stays in sight */
+#settings .row { min-height: 52px }
+#settingsClose { position: fixed; top: calc(14px + var(--t)); right: max(16px, 50vw - 260px) }
 #settings p { margin: 0; color: var(--soft) }
 #settings p:empty, .buttons:empty { display: none }
 #news { margin: 0; padding-left: 20px; color: var(--soft) }
@@ -42,7 +47,7 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #profileName::placeholder { color: var(--soft); opacity: 1 }
 #profileColors { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -4px }
 #profileColors button { width: 48px; height: 50px; padding: 0; box-shadow: none; background: none; border-radius: 16px }
-#profileColors button[aria-pressed=true], #languages button[aria-pressed=true], #twice button[aria-pressed=true] { background: #efeaf8 }
+#profileColors button[aria-pressed=true], #languages button[aria-pressed=true], #twice button[aria-pressed=true], #longPress button[aria-pressed=true] { background: #efeaf8 }
 #profileColors svg { width: 42px; height: 42px; stroke: none }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px }
 /* nothing on the map: nothing on screen but the way to begin */

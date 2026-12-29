@@ -24,7 +24,10 @@ Ogni cosa a schermo deve rispondere allo stesso modo, così si impara una volta 
 - [ ] Dal dump: stesse azioni, e si trascina sulla mappa → `dump: the same choices, around the thing`, `dump: dragged onto the map`
 - [ ] Verso il dump: si lascia la cosa sulla sua icona → `dump: dropped on its button, a thing goes in`
 - [ ] Due tocchi su un punto vuoto aprono le voci del + lì, e quello che si crea nasce lì → `twice: two taps on an empty spot open the menu there`
-- [ ] Nelle impostazioni si sceglie cosa fanno → `twice: the settings say what it does`
+- [ ] Nelle impostazioni si sceglie cosa fanno i due tocchi e il tenere premuto. Se cambio uno, l'altro prende un'azione diversa → `twice: the settings say what it does`
+- [ ] Scelti uguali apposta, restano uguali → `hold: the same as two taps, when chosen on purpose`
+- [ ] Con il menu basta un gesto: tieni premuto, scivola, lascia → `hold: with the menu, one gesture is enough`
+- [ ] Il testo delle impostazioni si seleziona → `settings: words can be selected, on the map they cannot`
 - [ ] Dopo un gesto veloce il tocco seguente non va perso → `throw: a thing thrown away is deleted`, `draw: a quick stroke, then done`
 - [ ] Quello che è selezionato si vede subito → by hand: su un telefono vero, contorno e bottoni che escono
 - [ ] Le regole si capiscono senza spiegazioni → by hand: fatto provare a una persona che non ha mai visto l'app

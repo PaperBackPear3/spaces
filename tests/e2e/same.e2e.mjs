@@ -97,8 +97,42 @@ test('twice: one tap, or two on different things, do nothing', async ({ hands, p
   await page.waitForTimeout(450); await hands.hold(await hands.space('Idee di Natale')); await twice(hands, p); await expect(page.locator('#menu'), 'the first one only takes the buttons away').toBeHidden()
 })
 
+/** The page of the settings is longer than a phone: one scrolls to what one is looking for. */
+const pickFor = async (hands, page, gesture, name) => { const b = page.locator(`#${gesture}`).getByRole('button', { name, exact: true }); await b.scrollIntoViewIfNeeded(); await hands.tap(b) }
+const choose = async (hands, page, gesture, name) => { await hands.tap(hands.button('Profilo e impostazioni')); await pickFor(hands, page, gesture, name) }
+const chosen = (page, gesture) => page.locator(`#${gesture} button[aria-pressed=true]`)
+
 test('twice: the settings say what it does', async ({ hands, page }) => {
-  await hands.tap(hands.button('Profilo e impostazioni')); await expect(hands.button('Fammi scegliere')).toHaveAttribute('aria-pressed', 'true')
-  await hands.tap(page.locator('#twice').getByRole('button', { name: 'Nuovo spazio' })); hands.within(2); await hands.tap(hands.button('Chiudi le impostazioni'))
-  await twice(hands, await hands.emptySpot()); expect((await hands.state()).here).toBe('da nominare'); await hands.keyboardNeverOpened()
+  await hands.tap(hands.button('Profilo e impostazioni')); await expect(chosen(page, 'twice')).toHaveText('Fammi scegliere'); await expect(chosen(page, 'longPress')).toHaveText('Nuovo spazio')
+  await pickFor(hands, page, 'twice', 'Nuovo spazio'); hands.within(2)
+  await expect(chosen(page, 'longPress'), 'the other one takes what this one no longer does').toHaveText('Fammi scegliere')
+  await hands.tap(hands.button('Chiudi le impostazioni')); await hands.hold(await hands.emptySpot()); await expect(page.locator('#menu > *')).toHaveCount(9)
+  await page.keyboard.press('Escape'); await twice(hands, await hands.emptySpot()); expect((await hands.state()).here).toBe('da nominare'); await hands.keyboardNeverOpened()
+})
+
+test('hold: the same as two taps, when chosen on purpose', async ({ hands, page }) => {
+  await choose(hands, page, 'twice', 'Nuovo spazio'); await pickFor(hands, page, 'longPress', 'Nuovo spazio')
+  await expect(chosen(page, 'twice')).toHaveText('Nuovo spazio'); await expect(chosen(page, 'longPress')).toHaveText('Nuovo spazio')
+})
+
+test('hold: with the menu, one gesture is enough', async ({ hands, page }) => {
+  await choose(hands, page, 'longPress', 'Fammi scegliere'); await expect(chosen(page, 'twice')).toHaveText('Nuovo spazio'); await hands.tap(hands.button('Chiudi le impostazioni'))
+  await hands.enter('Vacanza'); await hands.drag(await hands.emptySpot({ inside: true }), [hands.button('Calendario')]); hands.within(1)
+  expect((await hands.state()).items.filter((i) => i.type === 'calendar' && i.in === 'Vacanza').length).toBe(2)
+})
+
+test('hold: what needs the keyboard comes when letting go', async ({ hands, page }) => {
+  await choose(hands, page, 'longPress', 'Scrivi'); await hands.tap(hands.button('Chiudi le impostazioni')); await hands.enter('Vacanza')
+  await hands.hold(await hands.emptySpot({ inside: true })); await expect(page.getByLabel('Testo della nota')).toBeFocused(); hands.within(1)
+})
+
+test('settings: words can be selected, on the map they cannot', async ({ hands, page }) => {
+  await hands.tap(hands.button('Profilo e impostazioni'))
+  const select = (s) => page.locator(s).first().evaluate((e) => getComputedStyle(e).userSelect)
+  expect([await select('#news'), await select('#version'), await select('#dataText')]).toEqual(['text', 'text', 'text']); expect(await select('#languages button')).toBe('none'); expect(await select('#map')).toBe('none')
+})
+
+test('settings: the way out is always in sight', async ({ hands, page }) => {
+  await hands.tap(hands.button('Profilo e impostazioni')); await page.locator('#news li').last().scrollIntoViewIfNeeded()
+  await expect(hands.button('Chiudi le impostazioni')).toBeInViewport({ ratio: 1 }); await hands.tap(hands.button('Chiudi le impostazioni')); await expect(page.locator('#settings')).toBeHidden()
 })

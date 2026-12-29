@@ -2,6 +2,7 @@ import { language, words } from '../core/words.ts'
 import type { Release } from '../releases.ts'
 import { $, button, crayonButton } from './dom.ts'
 
+export type Gesture = 'twice' | 'longPress'
 export interface SettingsHost {
   profile(): { name: string; color: string }
   setProfile(p: { name?: string; color?: string }): void
@@ -11,9 +12,9 @@ export interface SettingsHost {
   far(): { name: string; connected: boolean; connect(): void } | null
   readonly languages: readonly { readonly id: string; readonly name: string }[]
   setLanguage(id: string): void
-  /** What two taps on an empty spot can do, and which one they do. */
-  twice(): { readonly id: string; readonly name: string; readonly on: boolean }[]
-  setTwice(id: string): void
+  /** What a gesture on an empty spot can do, and which one it does. */
+  gesture(g: Gesture): { readonly id: string; readonly name: string; readonly on: boolean }[]
+  setGesture(g: Gesture, id: string): void
   exportAll(): void
   importAll(f: File): void
 }
@@ -47,8 +48,9 @@ export function openSettings(host: SettingsHost): void {
 
   // each in its own language, always in sight: who needs it may not read the one in use
   $('languages').replaceChildren(...host.languages.map((l) => { const b = button(l.name, () => host.setLanguage(l.id), '', l.id === language.id); b.lang = l.id; return b }))
-  const twice = () => $('twice').replaceChildren(...host.twice().map((c) => button(c.name, () => { host.setTwice(c.id); twice() }, '', c.on)))
-  twice()
+  // both at once: choosing for one may change the other
+  const gestures = () => { for (const g of ['twice', 'longPress'] as const) $(g).replaceChildren(...host.gesture(g).map((c) => button(c.name, () => { host.setGesture(g, c.id); gestures() }, '', c.on))) }
+  gestures()
   $('appText').textContent = installed() ? '' : iPhone() ? words.installOnPhone : ''
   $('appButtons').replaceChildren(...(install ? [button(words.install, () => { void install?.prompt(); install = null; openSettings(host) })] : []))
   const link = $<HTMLAnchorElement>('demoLink')

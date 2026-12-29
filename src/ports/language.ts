@@ -30,7 +30,9 @@ export interface Words {
   readonly sharedStays: string
   readonly cannotMove: string
   readonly intoDump: string
+  readonly emptySpot: string
   readonly twice: string
+  readonly longPress: string
   readonly askMe: string
   readonly closer: string
   readonly saveFile: string
