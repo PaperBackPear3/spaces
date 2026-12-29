@@ -29,7 +29,7 @@ import { pick } from './ui/pick.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { Watch } from './core/watch.ts'
-import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
+import { $, button, cannot, crayonButton, failed, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
 
@@ -92,7 +92,7 @@ const HEADS = 'spaces.heads', heads = new Map<string, Head>(), unreadable = new 
 if (!demo) try { for (const [id, h] of Object.entries(JSON.parse(localStorage.getItem(HEADS) ?? '{}') as Record<string, Head>)) heads.set(id, h) } catch { /* only a shortcut: they come from the spaces */ }
 function need(id: string): void {
   if (store.loaded(id) || unreadable.has(id)) return
-  store.load(id).catch((e) => { if (unreadable.has(id)) return; unreadable.add(id); console.error(id, e); say(words.cannotOpen(heads.get(id)?.name ?? '')) })
+  store.load(id).catch((e) => { if (unreadable.has(id)) return; unreadable.add(id); console.error(id, e); failed(words.cannotOpen(heads.get(id)?.name ?? '')) })
 }
 function keepHeads(): void {
   let news = false
@@ -111,9 +111,9 @@ function frame(t: number): void {
   scheduled = false
   if (cam.step(t)) dirty = true
   if (carrying) hover(t)
-  if (flying.length || painter.popping) dirty = true
+  if (flying.length || painter.popping || returning) dirty = true
   if (dirty) { dirty = false; paint() }
-  if (!cam.still || carrying || flying.length || painter.popping) { scheduled = true; requestAnimationFrame(frame) }
+  if (!cam.still || carrying || flying.length || painter.popping || returning) { scheduled = true; requestAnimationFrame(frame) }
 }
 
 function refresh(): void {
@@ -166,6 +166,7 @@ function compose(): void {
   ctx.globalAlpha = 1; ctx.fillStyle = sheet(); ctx.fillRect(0, 0, cam.W, cam.H)
   painter.draw(root)
   if (carried) drawCarried()
+  if (returning) drawReturn()
   if (strokes) {
     ctx.lineWidth = PEN; ctx.lineCap = ctx.lineJoin = 'round'
     for (const s of strokes) { theme.stroke(ctx, s.color); ctx.beginPath(); s.points.forEach(([x, y], i) => (i ? ctx.lineTo(cam.sx(x), cam.sy(y)) : ctx.moveTo(cam.sx(x), cam.sy(y)))); ctx.stroke(); ctx.stroke() }
@@ -199,7 +200,7 @@ function showHere(same: boolean): void {
   if (!$('look').hidden) { if (!same) { coloring = null; onlyMe = !!s.mine } paintLook() }
 }
 /** A space seen through a link: says why nothing happens. */
-function onlyLook(doc: string): boolean { if (!store.sealed(doc)) return false; say(words.onlyLook); return true }
+function onlyLook(doc: string): boolean { if (!store.sealed(doc)) return false; cannot(words.onlyLook); return true }
 /** Nothing can be put there. `null` is the middle of the screen. */
 function blocked(p: Point | null): boolean { if (dumpOpen) return false; refresh(); return onlyLook(painter.spaceAt(root, (p ?? cam).x, (p ?? cam).y).doc) }
 const current = (): Space => { refresh(); return painter.spaceAt(root, cam.x, cam.y) }
@@ -274,7 +275,7 @@ function dropAt(sx: number, sy: number): void {
 async function moveTo(h: Held, doc: string, at: Record<string, Json>, done: Done = undoable): Promise<void> {
   if (doc === h.doc) return revise(doc, h.o.id, at, undefined, done)
   const { id, ...fields } = h.o as Record<string, Json>
-  if (typeof fields['ref'] === 'string') { const b = await store.getFile(h.doc, fields['ref']).catch(() => null); if (b) fields['ref'] = await store.putFile(doc, b); else if (fields['type'] === 'link') fields['ref'] = null; else return say(words.cannotMove) } // a link is a link even without its picture
+  if (typeof fields['ref'] === 'string') { const b = await store.getFile(h.doc, fields['ref']).catch(() => null); if (b) fields['ref'] = await store.putFile(doc, b); else if (fields['type'] === 'link') fields['ref'] = null; else return failed(words.cannotMove) } // a link is a link even without its picture
   change(doc, id as string, { ...fields, ...at, [DELETED]: false })
   store.remove(h.doc, id as string)
   done(() => { store.remove(doc, id as string); store.remove(h.doc, id as string, false) })
@@ -300,6 +301,9 @@ function hover(t: number): void {
   if (climbed) { over = null; return }
   const wx = cam.wx(x), wy = cam.wy(y), on = painter.spaceAt(root, wx, wy)
   const target = inTitle && s.parent ? s.parent : closedAt(on, wx, wy) ?? (on !== s && [root, ...pathOf(s)].includes(on) ? on : undefined)
+  // said while there is still time to go elsewhere, and the view does not follow where it cannot be left
+  const moving = carried && target && findSpace(root, carried.id), no = moving && whyNot(moving, target)
+  if (no) { if (over?.id !== target.id) { over = { id: target.id, t: Infinity }; cannot(no) } return }
   if (target?.id !== over?.id) over = target ? { id: target.id, t } : null
   else if (target && t - over!.t > 500) { over = null; enter(target) }
 }
@@ -388,6 +392,8 @@ function holdSpace(s: Space, px: number, py: number, show = true): Grip {
 }
 /** Down in `to`, or into `k` when it was let go over a closed one. */
 function dropSpace(s: Space, to: Space, k: Space | undefined, X: number, Y: number, R: number): void {
+  const no = whyNot(s, k ?? to)
+  if (no) { cannot(no); return glideBack(s, X, Y, R) }
   if (k) return void moveSpace(s, k, freeSpot(k, k.X, k.Y, k.R * 0.22)).then((ok) => { if (ok) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) })
   const r = to.id === s.parent!.id ? s.r : to.parent ? clamp(R / to.R, 0.1, 0.34) : clamp(R, 40, 400)
   let x = (X - to.X) / to.R, y = (Y - to.Y) / to.R
@@ -397,18 +403,39 @@ function dropSpace(s: Space, to: Space, k: Space | undefined, X: number, Y: numb
 }
 /** Where the position of a space is written: on my map when it is one of its own, otherwise with everything else. */
 const homeOf = (s: Space): string => (s.parent!.parent ? s.doc : MAP)
+const quoted = (s: Space): string => words.quote(s.name || words.unnamed)
+/** Why that space cannot go there: who sees it would change. `null` when it can. */
+function whyNot(s: Space, to: Space): string | null {
+  const top = !s.parent!.parent
+  if (to.id === s.parent!.id || (!top && to.parent && to.doc === s.doc)) return null
+  if (s.people < 2 && !store.sealed(s.doc)) return null
+  return top ? words.sharedStays(quoted(s), false) : words.sharedStaysInside(quoted(s), quoted(pathOf(s)[0]!))
+}
+/** What cannot be put there returns by itself to where it was. */
+let returning: { readonly id: string; readonly x: number; readonly y: number; readonly r: number; readonly from: number } | null = null
+const RETURN = 380
+function glideBack(s: Space, x: number, y: number, r: number): void { if (!calm()) { returning = { id: s.id, x, y, r, from: performance.now() }; hide(s.id) } redraw() }
+function drawReturn(): void {
+  const { id, x, y, r, from } = returning!, s = findSpace(root, id), q = Math.min(1, (performance.now() - from) / RETURN), e = 1 - (1 - q) ** 3
+  if (!s || q === 1 || carrying) { returning = null; if (!carrying) hide(); stale = true; return redraw() }
+  const at = { X: s.X, Y: s.Y, R: s.R }
+  s.X = x + (s.X - x) * e; s.Y = y + (s.Y - y) * e; s.R = r + (s.R - r) * e; s.spaces.forEach(place)
+  painter.carried(s)
+  Object.assign(s, at); s.spaces.forEach(place)
+}
 async function moveSpace(s: Space, to: Space, at: Place, done: Done = undoable): Promise<boolean> {
   const { x, y, r } = s, doc = homeOf(s)
   if (onlyLook(doc) || (to.parent && onlyLook(to.doc))) return false
   if (to.id === s.parent!.id) { revise(doc, s.id, { ...at }, { x, y, r }, done); return true }
   if (s.parent!.parent && to.parent && to.doc === s.doc) { revise(doc, s.id, { ...at, parent: to.id }, undefined, done); return true }
-  if (s.people > 1 || store.sealed(s.doc)) { say(words.sharedStays); return false }
+  const no = whyNot(s, to)
+  if (no) { cannot(no); return false }
   try {
     const top = !to.parent, id = await transplant(store, s.doc, s.id, top ? null : to, at), now = top ? MAP : to.doc
     store.remove(doc, s.id)
     done(() => { store.remove(now, id); bringBack(s.id, doc, s.name) })
     return true
-  } catch (e) { console.error(e); say(words.cannotMove); return false }
+  } catch (e) { console.error(e); failed(words.cannotMove); return false }
 }
 
 /* ---------- what is chosen, and what can be done with it: the same way for everything ---------- */
@@ -532,7 +559,7 @@ function closer(s: Space, t: Thing): void {
 /** Downloaded and never opened here: a page made by somebody else would run as if it were ours. */
 async function saveFile(o: Obj, doc: string): Promise<void> {
   const b = await store.getFile(doc, String(o['ref'])).catch(() => null)
-  if (!b) return say(words.cannotOpenFile)
+  if (!b) return failed(words.cannotOpenFile)
   const a = document.createElement('a'), u = URL.createObjectURL(b)
   a.href = u; a.download = String(o['name'] ?? 'file'); a.click(); setTimeout(() => URL.revokeObjectURL(u), 10_000)
 }
@@ -605,7 +632,7 @@ let told2 = false
 function stopPicking(): void { if (picked) { picked = null; showMany() } }
 /** Tapped again, it is not chosen any more. */
 function togglePick(id: string): void {
-  if (!pickable(id)) return void say(words.onlyLook)
+  if (!pickable(id)) return void cannot(words.onlyLook)
   if (picked?.has(id)) { picked.delete(id); showMany() } else { startPicking(id); painter.choose(id, calm()); redraw() }
 }
 interface Several extends Held { readonly s: Space | undefined; readonly from: Space; readonly at: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } }
@@ -621,8 +648,17 @@ function several(ids: Iterable<string>): Several[] {
   }
   return out.sort((a, b) => Number(a.o['z'] ?? 0) - Number(b.o['z'] ?? 0))
 }
+/** Those that stay, and why: one line for all. */
+function sayWhoStays(all: readonly Several[], to: Space | null): boolean {
+  const stay = all.flatMap((a) => (a.s && (to ? whyNot(a.s, to) : a.s.people > 1 || store.sealed(a.s.doc)) ? [a.s] : []))
+  if (!stay.length) return false
+  cannot(stay.length === 1 && to ? whyNot(stay[0]!, to)! : words.sharedStays(new Intl.ListFormat(language.id).format(stay.map(quoted)), stay.length > 1))
+  return true
+}
 /** Into `to`, around that point of it. A single undo brings everything back. */
-async function moveMany(all: readonly Several[], to: Space, x: number, y: number, width: number, max = Infinity, done: Done = undoable): Promise<void> {
+async function moveMany(them: readonly Several[], to: Space, x: number, y: number, width: number, max = Infinity, done: Done = undoable): Promise<void> {
+  const all = them.filter((a) => !a.s || !whyNot(a.s, to))
+  if (!all.length) return
   const from = all[0]!.from, kept = all.every((a) => a.from.id === from.id), stay = kept && from.id === to.id
   const spots = arrange(all.map((a) => a.at), kept, stay ? all.reduce((t, a) => t + a.at.w, 0) / all.length : width, stay ? Infinity : max), backs: (() => void)[] = [], z = Date.now()
   if (to.parent && !stay) { const far = Math.max(...spots.map((p) => Math.hypot(p.x, p.y) + p.w / 2)), room = Math.max(0, 0.92 - far), d = Math.hypot(x, y); if (d > room) { x *= room / d; y *= room / d } }
@@ -647,7 +683,8 @@ function dropMany(sx: number, sy: number): void {
   const to = k ?? s
   if (onlyLook(to.doc)) return
   stopPicking()
-  if (k) { void moveMany(all, k, 0, 0, 0.3, 0.72); say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) }
+  const some = sayWhoStays(all, to)
+  if (k) { void moveMany(all, k, 0, 0, 0.3, 0.72); if (!some) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) }
   else void moveMany(all, s, (x - s.X) / s.R, (y - s.Y) / s.R, all.reduce((t, a) => t + Number(spot(s, x, y, a.s ? 220 : widthOf(a.o))['w']), 0) / all.length, s.parent ? 0.8 : Infinity)
 }
 function deleteMany(ids: readonly string[]): void {
@@ -664,8 +701,8 @@ async function spaceFrom(ids: readonly string[]): Promise<void> {
   if (onlyLook(p.doc)) return
   // a shared one cannot go into another: who sees it would change
   const go = all.filter((a) => !a.s || (a.s.people < 2 && !store.sealed(a.s.doc)))
-  if (!go.length) return void say(words.sharedStays)
-  const left = go.length < all.length
+  const were = all
+  if (!go.length) return void sayWhoStays(all, null)
   all = go; stopPicking()
   const near = all.filter((a) => a.from.id === p.id), mid = (k: 'x' | 'y') => near.reduce((t, a) => t + a.at[k], 0) / near.length
   const r = p.parent ? p.R * 0.22 : Math.min((0.3 * cam.full) / cam.k, 150), X = near.length ? p.X + mid('x') * p.R : cam.x, Y = near.length ? p.Y + mid('y') * p.R : cam.y
@@ -673,7 +710,7 @@ async function spaceFrom(ids: readonly string[]): Promise<void> {
   await moveMany(all, findSpace(root, id)!, 0, 0, 0.36, 0.72, (b) => backs.push(b))
   undoable(() => { for (const b of backs) b(); store.remove(p.parent ? p.doc : MAP, id) })
   refresh(); if (!held && !picked) press(id)
-  if (left) say(words.sharedStays)
+  sayWhoStays(were, null)
 }
 /** What the hand shows: one thing, or a few of them one over the other and how many they are. */
 function handful(): (x: number, y: number) => void {
@@ -695,7 +732,7 @@ function drawHand(x: number, y: number): void { if (drawing?.of !== held) drawin
 /** The one under the finger is chosen too; once it moves, all of them are in the hand. */
 function holdMany(id: string, px: number, py: number): Grip {
   startPicking(id)
-  if (!picked!.has(id)) { say(words.onlyLook); return idle }
+  if (!picked!.has(id)) { cannot(words.onlyLook); return idle }
   let g: Grip | null = null
   const first = (): Several | undefined => several(picked ?? []).at(-1)
   return {
@@ -910,9 +947,9 @@ async function addFile(f: Blob, name: string, p: Point | null = null): Promise<v
     if (f.type.startsWith('image/') && f.type !== 'image/svg+xml') {
       const { blob, aspect } = await shrink(f)
       add({ type: 'photo', ref: await store.putFile(doc, blob), aspect, name, rot: little() }, at, !p)
-    } else if (f.size > 10e6) say(words.fileTooBig)
+    } else if (f.size > 10e6) cannot(words.fileTooBig)
     else add({ type: 'file', ref: await store.putFile(doc, f), name }, at, !p)
-  } catch { say(words.cannotOpenFile) }
+  } catch { failed(words.cannotOpenFile) }
 }
 async function paste(p: Point | null = null): Promise<void> {
   closeMenu()
@@ -925,7 +962,7 @@ async function paste(p: Point | null = null): Promise<void> {
       if (s.trim()) return addText(s, await read('text/html').catch(() => ''), p, !p)
     }
     say(words.clipboardEmpty)
-  } catch { say(words.clipboardRefused) }
+  } catch { cannot(words.clipboardRefused) }
 }
 $('paste').onclick = () => void paste()
 addEventListener('paste', (e) => {
@@ -953,7 +990,7 @@ const choosePhotos = (p: Point | null): void => { pickedAt = p; picker.click() }
 
 function write(p: Point | null): void { if (blocked(p)) return; const n = add({ type: 'note', text: '', color: anyPaper() }, p); edit(n.id, n.forget) }
 interface Entry { readonly id: string; readonly label: string; readonly full?: string; readonly icon: string; /** Where, or `null` for the middle of the screen. */ add(p: Point | null): void }
-async function addContent(id: string, p: Point | null): Promise<void> { try { const c = await contents.get(id); add({ type: id, ...c.create?.(env) }, p) } catch { say(words.needsNetwork) } }
+async function addContent(id: string, p: Point | null): Promise<void> { try { const c = await contents.get(id); add({ type: id, ...c.create?.(env) }, p) } catch { cannot(words.needsNetwork) } }
 /** In rows of three. The last ones are the nearest to the thumb. */
 const entries = (): Entry[] => [
   ...games.list().map((g) => ({ id: g.id, label: g.name?.() ?? g.id, icon: g.icon ?? icons.again, add: (p: Point | null) => { void games.get(g.id).then(redraw, () => {}); add({ type: 'game', game: g.id }, p) } })),
@@ -1154,7 +1191,7 @@ const settings: SettingsHost = {
   exportAll() {
     void exportAll(store).then((b) => { const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = `spaces-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10_000) })
   },
-  importAll(f) { importAll(store, f).then(() => { closeSettings(); cam.enter(current().parent ?? root); redraw(); say(words.copyRestored) }, (e: Error) => say(e.message)) },
+  importAll(f) { importAll(store, f).then(() => { closeSettings(); cam.enter(current().parent ?? root); redraw(); say(words.copyRestored) }, (e: Error) => failed(e.message)) },
 }
 /** Everything already on screen is said again; the rest reads its words when it shows them. */
 function changeLanguage(l: Language): void {
@@ -1184,11 +1221,11 @@ async function introduce(): Promise<void> {
 
 let far: StorageProvider | null = null
 const watch = new Watch(store, MAP, () => far?.sharing)
-store.onSealed = () => say(words.onlyLook)
+store.onSealed = () => cannot(words.onlyLook)
 const FAR = 'spaces.far'
 const remembered = (): boolean => { if (demo) return !!store.far; try { return localStorage.getItem(FAR) === far?.id } catch { return false } }
 const ready = (): void => { far?.prepare?.().catch(() => {}) }
-const failed = (e: unknown): void => { say(e instanceof Error ? e.message : String(e)); showFar() }
+const farFailed = (e: unknown): void => { failed(e instanceof Error ? e.message : String(e)); showFar() }
 /** Sharing shows on a space of the map: what is inside follows it. */
 function showFar(): void {
   const top = !!here?.parent && !here.parent.parent
@@ -1212,14 +1249,14 @@ async function takeName(): Promise<void> {
   if (!$('settings').hidden) openSettings(settings)
 }
 // signIn first, with nothing before it: Google's window opens only straight from the tap
-function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), failed) }
+function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), farFailed) }
 $('cloud').onclick = connect
 $('share').onclick = () => share(current())
 /** A space of the map: what is inside follows it. */
 const shareable = (s: Space): boolean => !!far?.sharing && !!s.parent && !s.parent.parent && !store.sealed(s.id) && !(demo && !store.far)
 function share(s: Space): void {
   if (!far?.sharing) return
-  if (!far.signedIn()) return void far.signIn().then(connected).then(() => say(words.connectedTapAgain), failed)
+  if (!far.signedIn()) return void far.signIn().then(connected).then(() => say(words.connectedTapAgain), farFailed)
   if (inviting?.id === s.id) return closeInvite()
   closeMenu(); closeLook(); press(null); hush()
   inviting = { id: s.id, name: s.name || words.unnamed }
@@ -1249,7 +1286,7 @@ $('inviteClose').onclick = () => {
 // Drive's page opens only straight from the tap
 $('inviteDrive').onclick = () => {
   const { id, name } = inviting!
-  closeInvite(); far!.sharing!.invite(id, name).then(({ link }) => say(words.shareFolder, words.copyLink, () => sendLink(name, link), { stay: true }), failed)
+  closeInvite(); far!.sharing!.invite(id, name).then(({ link }) => say(words.shareFolder, words.copyLink, () => sendLink(name, link), { stay: true }), farFailed)
 }
 $('invite').onsubmit = (e) => {
   e.preventDefault()
@@ -1263,7 +1300,7 @@ $('invite').onsubmit = (e) => {
     else if (mailed) say(words.invitedByMail(email), words.copyLink, () => sendLink(to.name, link))
     else say(words.invitedNoMail, words.copyLink, () => sendLink(to.name, link), { stay: true })
     void store.sync()
-  }, (e: unknown) => { if (inviting === to) tell(e instanceof Error ? e.message : String(e)); else failed(e) }).finally(() => { send.disabled = false; send.textContent = words.inviteSend })
+  }, (e: unknown) => { if (inviting === to) tell(e instanceof Error ? e.message : String(e)); else farFailed(e) }).finally(() => { send.disabled = false; send.textContent = words.inviteSend })
 }
 async function join(id: string): Promise<void> {
   // until now only looked at: from here on it is a space like the others, and it goes to Drive too
@@ -1280,9 +1317,9 @@ async function join(id: string): Promise<void> {
 }
 /** Somebody sent the link of a space of theirs. It opens by itself: there is nothing to sign and nothing to choose. */
 async function looked(link: string): Promise<void> {
-  if (!far?.sharing) return say(words.cannotOpenInvite)
+  if (!far?.sharing) return cannot(words.cannotOpenInvite)
   const doc = await watch.first(link)
-  if (!doc) return say(words.linkClosed, undefined, undefined, { stay: true })
+  if (!doc) return cannot(words.linkClosed, true)
   const { id } = doc, place = store.doc(MAP)?.objects[id], there = !!place && !place[DELETED]?.[0]
   // mine already, or one I was invited to: nothing to add
   if (!there || watch.link(id)) {
@@ -1295,8 +1332,8 @@ async function looked(link: string): Promise<void> {
   if (s) { enter(s); say(watch.link(id) ? words.nowLooking : words.alreadyYours) }
 }
 function invited(invite: string): void {
-  if (!far?.sharing) return say(words.cannotOpenInvite)
-  ready(); say(words.invited, words.enter, () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e) => { failed(e); setTimeout(() => invited(invite), 4000) }) }, { stay: true })
+  if (!far?.sharing) return cannot(words.cannotOpenInvite)
+  ready(); say(words.invited, words.enter, () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e) => { farFailed(e); setTimeout(() => invited(invite), 4000) }) }, { stay: true })
 }
 async function startFar(): Promise<void> {
   const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite'), link = hash.get('look')
@@ -1378,11 +1415,11 @@ addEventListener('keydown', (e) => {
 /* ---------- start ---------- */
 
 let lastError = ''
-store.onError = (e) => { const m = e instanceof Error ? e.message : String(e); if (m !== lastError) { lastError = m; say(m) } }
+store.onError = (e) => { const m = e instanceof Error ? e.message : String(e); if (m !== lastError) { lastError = m; failed(m) } }
 if (!demo) store.notes = (() => { try { return localStorage } catch { return null } })()
 // only the map: what is inside the spaces can wait, and must not be able to stop it
 await store.open(MAP).catch(store.onError)
-if (unsaved) say(words.cannotSave, undefined, undefined, { stay: true })
+if (unsaved) failed(words.cannotSave, true)
 // spaces deleted last time: the moment for undoing is over
 { const m = store.doc(MAP), gone = m ? Object.keys(m.objects).filter((id) => m.objects[id]!['type']?.[0] === 'place' && m.objects[id]![DELETED]?.[0]) : []; store.trashed = new Set(gone); for (const id of gone) if (store.has(id)) store.forget(id).catch(store.onError) }
 if (!demo && 'BroadcastChannel' in globalThis) {
@@ -1400,7 +1437,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !demo) {
   void navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active?.postMessage('fill'))
 }
 
-startFar().catch(failed)
+startFar().catch(farFailed)
 void showAbout(settings)
 
 /** Read only: what a test, or a curious person in the console, can know about the map. */
@@ -1412,7 +1449,7 @@ const state = () => {
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s) })
     for (const t of s.things) if (!inHand(t.o.id)) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

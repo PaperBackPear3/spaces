@@ -94,3 +94,24 @@ test('move space: a shared one stays where the others see it', async ({ hands, p
   await hands.enter('Vacanza'); await hands.drag(await hands.space('Vacanza / Itinerario'), [() => hands.space('Vacanza / Dove dormire')])
   await expect.poll(() => hands.space('Vacanza / Dove dormire / Itinerario'), 'inside the same one it moves').toBeDefined()
 })
+
+test('no: a shared space over another one says why, before and after', { tag: '@layout' }, async ({ hands, page }) => {
+  const was = await hands.space('Vacanza'), xmas = await hands.space(XMAS), card = page.locator('#toast.no'); let early = false
+  await hands.drag(was, [{ x: xmas.x, y: xmas.y, wait: 900 }, async () => { early = await card.isVisible(); return { x: xmas.x + 2, y: xmas.y } }])
+  expect(early, 'it is said before letting go').toBe(true); await expect(card.locator('b')).toHaveText('Non si può'); await expect(card).toContainText('«Vacanza» è condiviso')
+  const now = await hands.state(), back = now.spaces.find((s) => s.path === 'Vacanza'); expect(now.here).toBe(''); expect(back.x).toBeCloseTo(was.x, 0); expect(back.y).toBeCloseTo(was.y, 0)
+  const box = await card.boundingBox(), { width, height } = page.viewportSize(); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width); expect(box.y + box.height).toBeLessThanOrEqual(height)
+  await expect(hands.button('Annulla')).toBeHidden() // nothing has happened: there is nothing to undo
+})
+
+test('no: what lives in a shared space does not leave it, and says why', async ({ hands, page }) => {
+  await hands.enter('Vacanza'); await hands.drag(await hands.space('Vacanza / Dove dormire'), [{ x: page.viewportSize().width - 6, y: 380, wait: 1300 }, { x: page.viewportSize().width / 2, y: page.viewportSize().height - 130 }])
+  await expect(page.locator('#toast.no')).toContainText('«Dove dormire» sta in «Vacanza», che è condiviso'); expect(await hands.space('Vacanza / Dove dormire')).toBeDefined()
+})
+
+test('no: what breaks says so', async ({ hands, page }) => {
+  await page.evaluate(() => { navigator.clipboard.read = () => Promise.reject(new Error('no')) }); await hands.tap(page.locator('#paste')); await expect(page.locator('#toast.no b')).toHaveText('Non si può')
+  await page.locator('#file').setInputFiles({ name: 'rotta.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') }); await expect(page.locator('#toast.no b')).toHaveText('Non ci sono riuscito')
+  // an ordinary line after it is ordinary again
+  await hands.hold(await hands.thing('Ricette') ?? await hands.space('Ricette')); await hands.tap(page.locator('#around').getByRole('button', { name: /mappa/ })); await expect(page.locator('#toast.no')).toHaveCount(0)
+})

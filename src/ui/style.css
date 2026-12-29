@@ -120,6 +120,10 @@ body:has(#look:not([hidden])) #undo { bottom: calc(150px + var(--b)) }
 #copy { position: fixed; left: 14px; bottom: 0; font: 11px/14px var(--text, sans-serif); color: var(--soft); pointer-events: none }
 #toast.up { bottom: auto; top: calc(76px + var(--t)) }
 #toast.on { opacity: 1; visibility: visible }
+#toast > svg { display: none }
+#toast.no { background: #fff; color: var(--soft); box-shadow: 0 4px 22px var(--shadow); padding: 12px 18px 12px 12px; line-height: 1.35 }
+#toast.no > svg { display: block; box-sizing: content-box; padding: 8px; border-radius: 99px; background: var(--hot); color: var(--ink) }
+#toast.no b { display: block; color: var(--ink); font-weight: 600 }
 #toast button { background: none; box-shadow: none; color: #ffe9a8; min-height: 44px; margin: -10px -8px -10px 0; padding: 0 8px }
 
 /* always 26px, then scaled: under 16px iPhone would zoom the page when writing */

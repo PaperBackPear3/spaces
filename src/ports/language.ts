@@ -27,7 +27,15 @@ export interface Words {
   readonly newMatch: string
   readonly today: string
   readonly pickUp: string
-  readonly sharedStays: string
+  /** Titles, over the reason. */
+  readonly cantDoThat: string
+  /** The name of something, inside a sentence. */
+  quote(name: string): string
+  readonly didntWork: string
+  /** Why shared spaces do not go into another: `names` is one, or a few already joined. */
+  sharedStays(names: string, many: boolean): string
+  /** The same for one inside a shared space, which would leave it. */
+  sharedStaysInside(name: string, space: string): string
   readonly cannotMove: string
   readonly intoDump: string
   readonly emptySpot: string

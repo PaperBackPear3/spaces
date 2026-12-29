@@ -40,10 +40,22 @@ export const hush = (): void => $('toast').classList.remove('on')
 /** A line of text that goes away by itself, with at most one thing to do. `stay` keeps it until it is used. */
 export function say(text: string, action?: string, onAction?: () => void, { up = false, stay = false } = {}): void {
   const t = $('toast'), b = t.querySelector('button')!
-  t.querySelector('span')!.textContent = text
+  t.querySelector('span')!.textContent = text; t.classList.remove('no')
   b.hidden = !action; b.textContent = action ?? ''; b.onclick = () => { hush(); onAction?.() }
   t.classList.toggle('up', up); t.classList.add('on')
   clearTimeout(timer); if (!stay) timer = window.setTimeout(hush, action ? 6000 : 3600)
 }
+
+/** Something was asked for and does not happen: what is wrong on top, why under it, with the time to read both. */
+function sorry(title: string, why: string, stay = false): void {
+  say('', undefined, undefined, { stay: true })
+  const t = $('toast'), b = document.createElement('b')
+  b.textContent = title; t.querySelector('span')!.replaceChildren(b, ' ', why); t.classList.add('no')
+  if (!stay) timer = window.setTimeout(hush, 3000 + why.length * 45)
+}
+/** It is not allowed, and it never will be like this. */
+export const cannot = (why: string, stay?: boolean): void => sorry(words.cantDoThat, why, stay)
+/** It should have worked: trying again may be enough. */
+export const failed = (why: string, stay?: boolean): void => sorry(words.didntWork, why, stay)
 
 export const typing = (): boolean => /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName ?? '')

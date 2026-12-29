@@ -20,6 +20,7 @@ export const icons = {
   paste: '<path d="M9 4H6.500A1.500 1.500 0 0 0 5 5.500v14A1.500 1.500 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-14A1.500 1.500 0 0 0 17.500 4H15"/><rect x="9" y="2.500" width="6" height="4" rx="1.200"/>',
   // the page
   back: '<path d="M15 5l-7 7 7 7"/>',
+  no: '<circle cx="12" cy="12" r="7.500"/><path d="M7 7l10 10"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   add: '<path d="M12 5v14M5 12h14"/>',
   dump: '<path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-5a3 3 0 0 1-6 0z"/><path d="M12 3v7M9 7.500l3 3 3-3"/>',

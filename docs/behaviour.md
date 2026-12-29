@@ -21,6 +21,8 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 | **Esc** | Un passo indietro: chiude quello che è aperto, poi esce dallo spazio |
 | **La X** in alto a destra | Chiude una pagina. È sempre in vista |
 
+**Quando non si può.** Una scheda chiara dice "Non si può" e sotto il motivo, con il nome di quello che si stava spostando. Se ci si ferma sopra il posto sbagliato lo dice prima di lasciare. Quello che non può stare lì torna piano dov'era. Se invece qualcosa si è rotto, il titolo è "Non ci sono riuscito" [no: a shared space over another one says why, before and after] [no: what breaks says so].
+
 Due conseguenze:
 - Niente si muove da sotto il dito: se qualcosa deve cambiare misura o posto, aspetta la fine del gesto.
 - "Togliere" non chiede conferma, perché si può annullare.
