@@ -119,9 +119,12 @@ function frame(t: number): void {
 function refresh(): void {
   if (!stale) return
   stale = false
+  const { x, y, k } = cam.aim, was = root as Space | undefined && painter.spaceAt(root, x, y, k)
   root = build(store, P.crayons, heads)
   keepHeads()
   if (sizing) { const s = findSpace(root, sizing.id); if (s) { s.r = sizing.r; place(s) } }
+  // moved from elsewhere, or by going back: who is in it stays in it. If it is gone, what it was in counts
+  for (let p: Space | null | undefined = was; p?.parent; p = p.parent) { const s = findSpace(root, p.id); if (s) { if (s.X !== p.X || s.Y !== p.Y || s.R !== p.R) cam.follow(p, s); break } }
   if (pressed && !findSpace(root, pressed) && !whole(pressed)) press(null)
   // somebody else may have taken them away
   if (picked && !held) { const n = picked.size; for (const id of picked) if (!findSpace(root, id) && !findThing(root, id)) picked.delete(id); if (picked.size !== n) showMany() }

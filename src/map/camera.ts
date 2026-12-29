@@ -3,6 +3,7 @@ import type { Space } from './scene.ts'
 
 const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 interface Pose { x: number; y: number; k: number }
+type Circle = Pick<Space, 'X' | 'Y' | 'R'>
 
 /** Where I am looking: the centre of the screen is at (x, y) on the map, magnified k times. */
 export class Camera {
@@ -34,11 +35,16 @@ export class Camera {
 
   go(b: Pose): void {
     this.#glide = null
-    if (calm) Object.assign(this, b); else this.#flight = { a: { x: this.x, y: this.y, k: this.k }, b, t: performance.now() }
+    if (calm) Object.assign(this, b); else this.#flight = { a: { x: this.x, y: this.y, k: this.k }, b: { ...b }, t: performance.now() }
   }
   jump(b: Pose): void { this.stop(); Object.assign(this, b) }
   enter(s: Space): void { this.go(s.parent ? { x: s.X, y: s.Y, k: this.full / s.R } : this.home(s)) }
   glide(x: number, y: number): void { if (!calm) this.#glide = { x, y, t: performance.now() } }
+  /** The space one is in has moved or changed size: the view goes with it, and so does where it was flying to. */
+  follow(from: Circle, to: Circle): void {
+    const f = to.R / from.R
+    for (const p of this.#flight ? [this, this.#flight.a, this.#flight.b] : [this]) { p.x = to.X + (p.x - from.X) * f; p.y = to.Y + (p.y - from.Y) * f; p.k /= f }
+  }
   stop(): void { this.#flight = this.#glide = null }
   pan(dx: number, dy: number): void { this.x = clamp(this.x - dx / this.k, -6000, 6000); this.y = clamp(this.y - dy / this.k, -6000, 6000) }
   zoom(f: number, px: number, py: number): void {

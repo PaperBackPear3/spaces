@@ -29,6 +29,8 @@ export interface Theme {
   readonly css: Readonly<Record<string, string>>
   /** Distance of the edge from the centre in that direction, with radius 1. Also used to know what was touched. */
   edge(seed: number, angle: number): number
+  /** The directions to go through to trace that edge: its corners, or many when it is a curve. */
+  turns(seed: number): readonly number[]
   space(c: CanvasRenderingContext2D, seed: number, color: string, a: Area): void
   stroke(c: CanvasRenderingContext2D, color: string): void
   /** The glow behind the name of a space. */

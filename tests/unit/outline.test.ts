@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Camera } from '../../src/map/camera.ts'
+import { contains, reach, trace } from '../../src/map/outline.ts'
+import pastel from '../../src/themes/pastel.ts'
+
+const seeds = Array.from({ length: 40 }, (_, i) => i * 0.157)
+
+test('outline: what is traced is what is touched', () => {
+  for (const seed of seeds) {
+    const { least, most } = reach(pastel, seed), points: [number, number][] = []
+    assert.ok(least > 0.8 && most < 1.2, `${seed}: ${least} ${most}`)
+    trace(pastel, seed, 0, 0, 100, 0, (x, y) => points.push([x, y]))
+    // half way along each side too: between two points the line must not leave the edge
+    for (const [i, [x, y]] of points.entries()) { const [u, v] = points[(i + 1) % points.length]!; for (const [a, b] of [[x, y], [(x + u) / 2, (y + v) / 2]] as const) { assert.ok(contains(pastel, seed, 100, a * 0.99, b * 0.99)); assert.ok(!contains(pastel, seed, 100, a * 1.01, b * 1.01)) } }
+  }
+})
+
+test('camera: it follows the space it is in', () => {
+  const c = new Camera(), a = { X: 100, Y: 50, R: 10 }, b = { X: -300, Y: 80, R: 25 }
+  Object.assign(c, { W: 400, H: 800, x: 103, y: 48, k: 40 })
+  const at = (s: typeof a) => [c.sx(s.X), c.sy(s.Y), s.R * c.k].map((v) => +v.toFixed(6)), before = at(a)
+  c.follow(a, b); assert.deepEqual(at(b), before)
+  // on its way there: it arrives where the space is now
+  c.go({ x: b.X, y: b.Y, k: 20 }); c.follow(b, a); assert.deepEqual({ ...c.aim }, { x: a.X, y: a.Y, k: 50 })
+  c.step(performance.now() + 5000); assert.deepEqual(at(a), [200, 400, 500])
+})

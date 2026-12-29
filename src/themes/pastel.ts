@@ -48,6 +48,7 @@ function crayon(c: CanvasRenderingContext2D, color: string, scale: number): Canv
 }
 
 const edge = (s: number, a: number) => 1 + 0.075 * Math.sin(2 * a + s) + 0.05 * Math.sin(3 * a + 2.1 * s) + 0.03 * Math.sin(5 * a + 3.7 * s)
+const TURNS = Array.from({ length: 72 }, (_, i) => (i / 72) * Math.PI * 2)
 const shapes = new Map<number, Path2D>()
 function shapeOf(s: number): Path2D {
   let p = shapes.get(s)
@@ -73,7 +74,7 @@ export default {
     sheets: ['#fffefc', '#fff3f1', '#fff8e0', '#eefaf2', '#eff7fe', '#f6f1fe'],
   },
   css: { '--ink': '#443f5c', '--soft': '#756f8c', '--hot': '#ffc4b8', '--dump': '#fff7dc', '--shadow': '#443f5c24' },
-  edge,
+  edge, turns: () => TURNS,
   halo: (col) => lighten(col, 0.62),
   stroke(c, col) { c.strokeStyle = crayon(c, deepen(col, 1.7), 0.6) },
   space(c, seed, col, { x, y, r, open }) {

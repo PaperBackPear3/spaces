@@ -5,6 +5,7 @@ import { RADIUS } from '../content/paper.ts'
 import { clamp, smooth } from '../core/math.ts'
 import { words } from '../core/words.ts'
 import type { Camera } from './camera.ts'
+import { contains, reach, trace } from './outline.ts'
 import { colorOf, type Space, type Thing } from './scene.ts'
 
 /** How big, compared with the space one is inside of, a space is when it gets read: before it starts to open. */
@@ -62,11 +63,11 @@ export class Painter {
   }
 
   /** From 0 (closed, shows its name) to 1 (open, shows what is inside), depending on how big it is on screen. */
-  openness(s: Space): number { return s.parent ? smooth(0.45, 0.8, (s.R * this.cam.k) / this.cam.full) : 1 }
-  inside(s: Space, x: number, y: number): boolean { return !s.parent || Math.hypot(x - s.X, y - s.Y) < s.R * this.env.theme.edge(s.seed, Math.atan2(y - s.Y, x - s.X)) }
-  /** The deepest open space at that point. */
-  spaceAt(s: Space, x: number, y: number): Space {
-    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (!this.hidden.has(k.id) && this.openness(k) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y) }
+  openness(s: Space, k = this.cam.k): number { return s.parent ? smooth(0.45, 0.8, (s.R * k) / this.cam.full) : 1 }
+  inside(s: Space, x: number, y: number): boolean { return !s.parent || contains(this.env.theme, s.seed, s.R, x - s.X, y - s.Y) }
+  /** The deepest open space at that point, magnified `zoom` times. */
+  spaceAt(s: Space, x: number, y: number, zoom = this.cam.k): Space {
+    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (!this.hidden.has(k.id) && this.openness(k, zoom) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y, zoom) }
     return s
   }
   choicesOf(o: Obj): Choice[] { return this.#safe(o, (k) => k.choices?.(o, this.env) ?? []) }
@@ -110,10 +111,10 @@ export class Painter {
     })
   }
 
-  /** The whole screen is inside it, so nothing behind it can be seen. The edge waves: 0.84 is within every shape. */
+  /** The whole screen is inside it, so nothing behind it can be seen: a little less than its nearest edge, because the line of the edge has holes. */
   #covers(s: Space): boolean {
     const { cam } = this, r = s.R * cam.k
-    return r > cam.full && this.openness(s) === 1 && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.84
+    return r > cam.full && this.openness(s) === 1 && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.985 * reach(this.env.theme, s.seed).least
   }
 
   #inside(s: Space, A: number): void {
@@ -137,8 +138,8 @@ export class Painter {
   }
 
   #space(s: Space, A: number): void {
-    const { c, cam } = this, pop = this.#pop(s.id), x = cam.sx(s.X), y = cam.sy(s.Y), r = s.R * cam.k * (1 + 0.05 * pop)
-    if (r < 3 || x + r * 1.2 < 0 || x - r * 1.2 > cam.W || y + r * 1.2 < 0 || y - r * 1.2 > cam.H) return
+    const { c, cam } = this, pop = this.#pop(s.id), x = cam.sx(s.X), y = cam.sy(s.Y), r = s.R * cam.k * (1 + 0.05 * pop), far = r * (reach(this.env.theme, s.seed).most + 0.04)
+    if (r < 3 || x + far < 0 || x - far > cam.W || y + far < 0 || y - far > cam.H) return
     const open = this.openness(s)
     c.globalAlpha = A
     if (!s.ready && s.R * cam.aim.k > cam.full * NEAR && cam.meets(s.X, s.Y, s.R * 1.15)) this.onNear(s)
@@ -147,7 +148,7 @@ export class Painter {
     if (open < 1) this.#name(s, x, y, r, A * (1 - open))
     if (pop) {
       c.globalAlpha = A
-      this.#outline(pop, (g) => { for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, d = r * this.env.theme.edge(s.seed, a) + g; c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d) } })
+      this.#outline(pop, (g) => trace(this.env.theme, s.seed, x, y, r, g, (x, y) => c.lineTo(x, y)))
     }
   }
 

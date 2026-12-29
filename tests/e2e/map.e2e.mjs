@@ -27,6 +27,18 @@ test('map: in and out with a pinch', async ({ hands }) => {
   await hands.pinch(v, 1 / 5); expect((await hands.state()).here).toBe('')
 })
 
+test('map: moving the space one is in does not throw one out', async ({ hands }) => {
+  const r = await hands.space('Ricette'), to = await hands.emptySpot()
+  await hands.drag(r, [{ ...to, wait: 200 }])
+  expect(Math.hypot((await hands.space('Ricette')).x - r.x, (await hands.space('Ricette')).y - r.y), 'it has been moved').toBeGreaterThan(20)
+  await hands.tap(await hands.space('Ricette')); expect((await hands.state()).here).toBe('Ricette')
+  const inside = await hands.space('Ricette')
+  await hands.tap(hands.button('Annulla')) // it goes back where it was, and so does who is in it
+  const after = await hands.space('Ricette')
+  expect((await hands.state()).here).toBe('Ricette')
+  for (const k of ['x', 'y', 'r']) expect(after[k]).toBeCloseTo(inside[k], 1)
+})
+
 test('map: opening or closing a foldable keeps the place', async ({ hands, page }) => {
   await hands.enter('Vacanza')
   for (const [width, height] of [[400, 900], [780, 860], [860, 780], [594, 368], [400, 900]]) {
