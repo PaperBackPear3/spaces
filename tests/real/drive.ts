@@ -113,8 +113,17 @@ async function together(): Promise<void> {
     const { email } = await B.account(), r = await fetch(`https://www.googleapis.com/drive/v3/files/${folder}/permissions?sendNotificationEmail=false`, { method: 'POST', headers: { Authorization: `Bearer ${anna.s.token()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }) })
     if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
   })
-  $('now').textContent = 'Nella finestra di Google scegli tutti e due i file.'
-  await check('Il secondo account accetta l\'invito', async () => { bea.mine.add((await bea.share.accept(invite)).id); granted = true; return 'dal selettore di Google' })
+  await check('Google dà il permesso anche ai due file nella cartella', () => until('permesso', async () => {
+    const g = await A.lookup(id); return [g!.doc!, g!.pack!].every((f) => (f.permissions ?? []).some((p) => p.id === who[1]))
+  }))
+  const shared = performance.now(), again = $('again') as HTMLButtonElement, since = () => `${Math.round((performance.now() - shared) / 1000)} s dopo la condivisione`
+  for (let n = 1; n <= 5 && !granted; n++) {
+    $('now').textContent = 'Nella finestra di Google scegli tutti e due i file. Se è vuota, chiudila.'
+    await check(`Il secondo account accetta l'invito, tentativo ${n}`, async () => { const at = since(); try { bea.mine.add((await bea.share.accept(invite)).id); granted = true; return at } catch (e) { throw new Error(`${(e as Error).message} (finestra aperta ${at})`) } })
+    if (granted || n === 5) break
+    $('now').textContent = 'Aspetta mezzo minuto, poi premi "Riapri la finestra di Google".'
+    again.hidden = false; await new Promise<void>((ok) => { again.onclick = () => ok() }); again.hidden = true
+  }
   if (!granted) return
   await check('Legge lo spazio e il file', async () => { same((await B.read(id))?.doc, (await A.read(id))?.doc, 'spazio'); same(await print(await B.getFile(id, 'foto')), await print(await A.getFile(id, 'foto')), 'file') })
   for (const [name, d] of [['Il primo', A], ['Il secondo', B]] as const)
