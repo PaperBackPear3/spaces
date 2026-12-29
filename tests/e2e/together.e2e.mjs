@@ -59,6 +59,7 @@ test('together: everything has its place', L, async ({ hands, page }) => {
 })
 
 test('together: one never leaves the space of a pane', L, async ({ hands, page }) => {
+  test.setTimeout(45_000) // a long story
   await open(hands, V, N)
   for (const place of [V, MAP]) {
     await hands.tap(title(page, place ?? 'La mia mappa')); for (let i = 0; i < 2; i++) { const { x, y, w, h } = (await pane(hands, place)).box; await hands.pinch({ x: x + w / 2, y: y + h / 2 }, 0.5) } await page.waitForTimeout(250); await hands.settle(); let p = await pane(hands, place)
@@ -77,6 +78,7 @@ test('together: all there is can be seen', L, async ({ hands, page }) => {
 })
 
 test('together: a pane is the map, only smaller', L, async ({ hands, page }) => {
+  test.setTimeout(45_000) // a long story
   await open(hands, V, N); await hands.twice(await free(hands, N)); await hands.tap(page.locator('#menu').getByRole('button', { name: 'Scrivi' })); await page.keyboard.type('da un riquadro'); await page.getByLabel('Testo della nota').blur(); await hands.settle()
   expect((await at(hands, N, 'da un riquadro')).in).toBe(N); expect((await pane(hands, N)).on).toBe(true); expect(inside({ x: (await at(hands, N, 'da un riquadro')).x, y: (await at(hands, N, 'da un riquadro')).y, w: 0, h: 0 }, (await pane(hands, N)).box)).toBe(true)
   // coloured, moved, thrown away, and back
@@ -117,6 +119,7 @@ test('together: writing and choosing a look stay in sight', L, async ({ hands, p
 })
 
 test('together: things go from one to the other', L, async ({ hands, page }) => {
+  test.setTimeout(45_000) // a long story
   await open(hands, V, N); const l = async (place) => (await pane(hands, place)).items.filter((i) => i.in === place).length, thing = (await pane(hands, N)).items.find((i) => i.in === N), n = await l(V)
   await hands.drag(thing, [await free(hands, V)]); expect((await at(hands, V, thing.text)).in).toBe(V); expect(await l(V)).toBe(n + 1); expect((await pane(hands, V)).on, 'where it went is where I work now').toBe(true); await hands.tap(hands.button('Annulla')); await expect.poll(async () => (await at(hands, N, thing.text)).in).toBe(N)
   // from a space to the map: one of nobody else

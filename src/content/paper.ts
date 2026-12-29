@@ -18,8 +18,10 @@ export function wrap(c: C, env: Env, text: string, size: number, width: number, 
   let out = wrapped.get(key)
   if (out) return out
   if (wrapped.size > 2000) wrapped.clear()
-  c.font = font(env, size * 1000)
-  const limit = width * 1000, measure = (s: string) => c.measureText(s).width
+  // letters that belong to the device may be wider when they are small, as in Safari: they are measured small, or what is written would reach the edge
+  const unit = env.theme.textFont.startsWith('ui-') ? 12 / size : 1000
+  c.font = font(env, size * unit)
+  const limit = width * unit, measure = (s: string) => c.measureText(s).width
   out = []
   for (const paragraph of text.split('\n')) {
     let line = ''
@@ -27,6 +29,7 @@ export function wrap(c: C, env: Env, text: string, size: number, width: number, 
       while (measure(word) > limit && word.length > 1) {
         let i = word.length
         while (i > 1 && measure(word.slice(0, i)) > limit) i--
+        if (i > 2 && word.length - i === 1) i-- // a full stop does not go on a line by itself
         if (line) { out.push(line); line = '' }
         out.push(word.slice(0, i)); word = word.slice(i)
       }

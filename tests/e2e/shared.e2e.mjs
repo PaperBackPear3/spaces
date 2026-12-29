@@ -348,6 +348,7 @@ test('pins: a space to look at can be pinned, not changed', async ({ person, dri
 })
 
 test('together: a space to look at stays as it is', { tag: '@layout' }, async ({ person, drive }) => {
+  test.setTimeout(45_000) // a long story
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
   await bea.tap(page.locator('#pin')); await bea.tap(page.locator('#exit')); await named(bea, 'Mio'); if (!(await bea.state()).here) await bea.tap(await bea.space('Mio')); await wrote(bea, 'cipolle'); await bea.tap(page.locator('#pin'))
   const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), panes = () => page.evaluate(() => window.spaces.panes()), pane = async (n) => (await panes()).find((p) => p.place === n), thing = async (n, text) => (await pane(n)).items.find((i) => i.text === text && i.in === n)

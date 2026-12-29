@@ -30,8 +30,8 @@ export const note: Content = {
   glimpse(c, o, w, env) {
     const text = str(o['text']), h = this.ratio(c, o, env), said = new Set(text.split(/\s+/))
     const at = (k: number): readonly string[] => wrap(c, env, text, NOTE.size * k, NOTE.width, Math.max(1, Math.floor((h - 0.1) / (NOTE.step * k))))
-    // not so big as to break a word
-    const k = [1.75, 1.4].find((k) => at(k).every((l) => l.endsWith('…') || said.has(l.split(' ').at(-1)!))) ?? 1.15, size = NOTE.size * k
+    // not so big as to break a word, or to show only a piece of the first one
+    const k = [1.75, 1.4, 1.15].find((k) => at(k).every((l) => l.endsWith('…') ? l.includes(' ') || said.has(l.slice(0, -1)) : said.has(l.split(' ').at(-1)!))) ?? 1, size = NOTE.size * k
     card(c, env, w, w * h, noteColor(o, env.theme))
     lines(c, env, at(k), w, NOTE.x, 0.09 + size * 0.9, size, NOTE.step * k)
   },
