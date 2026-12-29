@@ -21,6 +21,13 @@ export interface Words {
   readonly edit: string
   readonly open: string
   readonly remove: string
+  readonly recolor: string
+  readonly closer: string
+  readonly saveFile: string
+  readonly straighten: string
+  readonly resizeAndTurn: string
+  readonly takeOff: string
+  readonly howToThrow: string
   readonly closeDump: string
   readonly writeInDump: string
   readonly dumpHint: string

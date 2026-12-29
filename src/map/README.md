@@ -6,6 +6,7 @@ The infinite map.
 - `camera.ts`: where one is looking, and movement.
 - `painter.ts`: draws, and says what is under the finger.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
+- `throw.ts`: whether what was in the hand has been put down or thrown away.
 - `images.ts`: pictures as big as they are seen, within a memory budget; and making them lighter before they travel.
 
 **Why this way.** Existing canvas libraries are made for flat whiteboards, while here spaces live inside spaces and open while zooming; they also weigh from 100 to 700 KB, and some need a licence. What we need is a few hundred lines of Canvas 2D, supported everywhere.

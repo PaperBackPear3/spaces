@@ -11,14 +11,17 @@ import { clamp } from './core/math.ts'
 import { Store } from './core/store.ts'
 import { choose, language, speak, words } from './core/words.ts'
 import { Camera } from './map/camera.ts'
-import { gestures, type Grip } from './map/gestures.ts'
+import { gestures, type Grip, type Twist } from './map/gestures.ts'
 import { Images, shrink } from './map/images.ts'
-import { Painter } from './map/painter.ts'
-import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, type Head, type Space } from './map/scene.ts'
+import { Painter, turned } from './map/painter.ts'
+import { Throw, type Speed } from './map/throw.ts'
+import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, type Head, type Space, type Thing } from './map/scene.ts'
 import type { Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
 import { exportAll, importAll } from './core/backup.ts'
+import { hideAround, placeAround, showAround, type Action } from './ui/around.ts'
+import { undoLast, undoable } from './ui/undo.ts'
 import { avatar, openSettings, type SettingsHost } from './ui/settings.ts'
 import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
@@ -96,8 +99,9 @@ function frame(t: number): void {
   scheduled = false
   if (cam.step(t)) dirty = true
   if (carrying) hover(t)
+  if (flying.length) dirty = true
   if (dirty) { dirty = false; paint() }
-  if (!cam.still || carrying) { scheduled = true; requestAnimationFrame(frame) }
+  if (!cam.still || carrying || flying.length) { scheduled = true; requestAnimationFrame(frame) }
 }
 
 function refresh(): void {
@@ -106,7 +110,7 @@ function refresh(): void {
   root = build(store, P.crayons, heads)
   keepHeads()
   if (moving) { const s = findSpace(root, moving.id); if (s) { s.x = moving.x; s.y = moving.y; place(s) } }
-  if (pressed && !findSpace(root, pressed)) press(null)
+  if (pressed && !findSpace(root, pressed) && !findThing(root, pressed)) press(null)
   avatar(settings)
   document.body.classList.toggle('empty', !root.spaces.length && !root.things.length)
   const names = JSON.stringify(root.spaces.map((s) => [s.id, s.name]))
@@ -137,13 +141,14 @@ function compose(): void {
     for (const s of strokes) { theme.stroke(ctx, s.color); ctx.beginPath(); s.points.forEach(([x, y], i) => (i ? ctx.lineTo(cam.sx(x), cam.sy(y)) : ctx.moveTo(cam.sx(x), cam.sy(y)))); ctx.stroke(); ctx.stroke() }
   }
   if (held) {
-    const w = 124, h = painter.ratio(held.o) * w, m = pointer.mouse
+    const w = HELD, h = painter.ratio(held.o) * w, m = pointer.mouse
     ctx.globalAlpha = 0.94
     painter.thing(held.o, carrying ? pointer.x : m ? pointer.x + w * 0.42 : cam.W / 2, carrying ? pointer.y - (m ? 0 : h * 0.5 + 14) : m ? pointer.y + h * 0.4 : cam.H - 96 - h / 2, w)
     ctx.globalAlpha = 1
   }
   if (editing) placeEditor()
-  if (pressed) placeDelete()
+  if (flying.length) fly()
+  if (pressed && !painter.shape) placeActions()
   const s = painter.spaceAt(root, cam.x, cam.y)
   if (s !== here) { const same = s.id === here?.id; here = s; showHere(same) }
 }
@@ -156,7 +161,7 @@ function showHere(same: boolean): void {
   $('chip').hidden = !s.parent
   $('exit').setAttribute('aria-label', words.leaveSpace(s.name || words.unnamed))
   if (document.activeElement !== name) { name.value = s.name; name.size = Math.max((s.name || words.unnamed).length, 4) }
-  if (!$('look').hidden) { if (!same) onlyMe = !!s.mine; paintLook() }
+  if (!$('look').hidden) { if (!same) { coloring = null; onlyMe = !!s.mine } paintLook() }
 }
 const current = (): Space => { refresh(); return painter.spaceAt(root, cam.x, cam.y) }
 const enter = (s: Space): void => { if (!s.ready) { unreadable.delete(s.id); need(s.id) } cam.enter(s); redraw() }
@@ -179,17 +184,18 @@ function resize(): void {
 /* ---------- things in the hand ---------- */
 
 interface Held { o: Obj; doc: string; parent: string }
+/** How wide a thing is while it is in the hand. */
+const HELD = 124
 let held: Held | null = null, carrying = false, over: { id: string; t: number } | null = null, told = false
 let pointer = { x: 0, y: 0, mouse: false }
 
 function take(o: Obj, doc: string): void {
   held = { o, doc, parent: String(o['parent']) }; painter.hidden = o.id
   closeLook(); $('dock').hidden = true; $('hand').hidden = false
-  $('edit').hidden = o.type !== 'note' || held.parent === DUMP
   const url = String(o['url'] ?? ''), web = o.type === 'link' && /^https?:\/\//i.test(url)
   $('open').hidden = !web
   if (web) $<HTMLAnchorElement>('open').href = url
-  if (!told) { told = true; say(words.howToMove, undefined, undefined, { up: true }) }
+  if (!carrying && !told) { told = true; say(words.howToMove, undefined, undefined, { up: true }) }
   redraw()
 }
 function letGo(): void { held = null; carrying = false; over = null; painter.hidden = null; $('dock').hidden = false; $('hand').hidden = true; hush(); redraw() }
@@ -222,8 +228,8 @@ async function moveTo(h: Held, doc: string, at: Record<string, Json>): Promise<v
   store.remove(h.doc, id as string)
 }
 $('back').onclick = letGo
-$('edit').onclick = () => { const { o } = held!; letGo(); edit(o.id) }
-$('delete').onclick = () => { const { o, doc } = held!; letGo(); store.remove(doc, o.id); say(words.deleted, words.undo, () => store.remove(doc, o.id, false)) }
+$('delete').onclick = () => { const { o, doc } = held!; letGo(); deleteThing(o, doc) }
+function deleteThing(o: Obj, doc: string): void { store.remove(doc, o.id); say(words.deleted); undoable(() => store.remove(doc, o.id, false)) }
 
 /** While carrying: the edge scrolls, stopping on a space goes in, stopping on the title goes out. */
 function hover(t: number): void {
@@ -236,26 +242,67 @@ function hover(t: number): void {
   if (target?.id !== over?.id) over = target ? { id: target.id, t } : null
   else if (target && t - over!.t > 650) { over = null; enter(target) }
 }
-const carry: Grip = {
-  move(x, y) { pointer.x = x; pointer.y = y; redraw() },
-  drop(x, y) { dropAt(x, y) },
-  cancel: letGo,
+function lift(o: Obj, doc: string, x: number, y: number): Grip {
+  const hand = new Throw()
+  pointer = { ...pointer, x, y }; carrying = true; take(o, doc); $('hand').hidden = true
+  return {
+    move(x, y) { pointer.x = x; pointer.y = y; hand.move(x, y, performance.now()); redraw() },
+    drop(x, y) {
+      const v = hand.away(x, y, performance.now(), cam.W, cam.H)
+      if (!v) return dropAt(x, y)
+      letGo(); deleteThing(o, doc)
+      flyAway(x, y, v, (x, y) => painter.thing(o, x, y, HELD))
+    },
+    cancel: letGo,
+  }
 }
-function lift(o: Obj, doc: string, x: number, y: number): Grip { pointer = { ...pointer, x, y }; take(o, doc); carrying = true; $('hand').hidden = true; return carry }
 
-/* ---------- a space held down: move it, or delete it ---------- */
+/* ---------- thrown away: it leaves the screen, and for a while it can come back ---------- */
+
+const flying: { x: number; y: number; v: Speed; from: number; draw(x: number, y: number): void }[] = [], FLIGHT = 420
+function flyAway(x: number, y: number, v: Speed, draw: (x: number, y: number) => void): void {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) flying.push({ x, y, v, from: performance.now(), draw })
+  redraw()
+}
+function fly(): void {
+  const now = performance.now()
+  while (flying.length && now - flying[0]!.from > FLIGHT) flying.shift()
+  for (const f of flying) { const t = now - f.from; ctx.globalAlpha = 1 - t / FLIGHT; f.draw(f.x + f.v.vx * t, f.y + f.v.vy * t) }
+  ctx.globalAlpha = 1
+}
+
+/* ---------- a thing or a space being touched: drag it, or choose from what appears around it ---------- */
 
 let moving: { id: string; x: number; y: number } | null = null, pressed: string | null = null
+const SHAPES = {
+  open: '<path d="M5 12h13M12.500 6.500L18 12l-5.500 5.500"/>', edit: '<path d="M5 6h14M5 12h14M5 18h8"/>', color: '<path d="M4 20l1.500-5.500L15 5l4 4-9.500 9.500zM13 7l4 4"/>',
+  save: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>', closer: '<circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20M11 8.500v5M8.500 11h5"/>',
+  straight: '<path d="M4 19h16"/><rect x="6" y="6" width="12" height="9" rx="1.500"/>',
+  remove: '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5.500M13.500 11v5.500"/>',
+}
 
-function holdSpace(s: Space, px: number, py: number): Grip {
-  const from = { x: s.x, y: s.y }, id = s.id
-  let moved = false
-  painter.raised = id; press(id); redraw()
-  const stop = () => { moving = null; painter.raised = null; stale = true; redraw() }
+function holdThing(s: Space, t: Thing, px: number, py: number): Grip {
+  let g: Grip | null = null
+  press(t.o.id)
   return {
     move(x, y) {
+      if (!g) { if (Math.hypot(x - px, y - py) < 8) return; press(null); g = lift(t.o, t.doc, x, y) }
+      g.move(x, y)
+    },
+    drop(x, y) { g?.drop(x, y) },
+    cancel() { if (g) g.cancel(); else press(null) },
+  }
+}
+function holdSpace(s: Space, px: number, py: number, show = true): Grip {
+  const from = { x: s.x, y: s.y }, id = s.id, hand = new Throw()
+  let moved = false
+  if (show) press(id)
+  const stop = () => { moving = null; if (moved) painter.raised = null; stale = true; redraw() }
+  return {
+    move(x, y) {
+      hand.move(x, y, performance.now())
       if (!moved && Math.hypot(x - px, y - py) < 8) return
-      moved = true; press(null)
+      if (!moved) { moved = true; press(null); painter.raised = id }
       const s = findSpace(root, id), p = s?.parent
       if (!s || !p) return
       let nx = from.x + (x - px) / cam.k / p.R, ny = from.y + (y - py) / cam.k / p.R
@@ -263,37 +310,113 @@ function holdSpace(s: Space, px: number, py: number): Grip {
       if (p.parent) { const d = Math.hypot(nx, ny), max = 1 - s.r * 0.8; if (d > max) { nx *= max / d; ny *= max / d } }
       moving = { id, x: nx, y: ny }; s.x = nx; s.y = ny; place(s); redraw()
     },
-    drop() {
-      const m = moving, s = findSpace(root, id)
+    drop(x, y) {
+      const m = moving, s = findSpace(root, id), v = moved ? hand.away(x, y, performance.now(), cam.W, cam.H) : null
       stop()
-      if (m && s) change(s.parent!.parent ? s.doc : MAP, id, { x: m.x, y: m.y })
+      if (!m || !s) return
+      if (!v) return change(s.parent!.parent ? s.doc : MAP, id, { x: m.x, y: m.y })
+      // it comes back where it was, not where it was thrown from
+      const r = s.R * cam.k, color = colorOf(s), { seed } = s, sx = cam.sx(s.X), sy = cam.sy(s.Y)
+      deleteSpace(s); flyAway(sx, sy, v, (x, y) => theme.space(ctx, seed, color, { x, y, r, open: 0 }))
     },
     cancel() { press(null); stop() },
   }
 }
-/** Shows the delete button on that space, or takes it away. */
+
+/** Shows around that thing or space what can be done with it, or takes everything away. */
 function press(id: string | null): void {
+  if (pressed || id) painter.raised = id
   pressed = id
-  const b = $('deleteSpace'), s = id ? findSpace(root, id) : undefined
-  b.hidden = !s
-  if (!s) return
-  hush(); closeLook()
-  const leave = !s.parent!.parent && s.people > 1
-  b.querySelector('span')!.textContent = leave ? words.takeOffMyMap : words.remove
-  b.onclick = () => { press(null); deleteSpace(s) }
+  const s = id ? findSpace(root, id) : undefined, f = id && !s ? findThing(root, id) : undefined
+  if (!s && !f) { pressed = null; hideAround(); return }
+  hush(); closeLook(); closeMenu(); redraw()
+  if (s) showAround(s.name || words.unnamed, spaceActions(s)); else showAround(painter.contentOf(f!.t.o).describe(f!.t.o), thingActions(f!.s, f!.t), shapes(f!.t.o))
+  placeActions() // now, not at the next frame: a quick finger may already be on its way
+  if (f && !shown) { shown = true; say(words.howToThrow) }
 }
-function placeDelete(): void {
-  const s = findSpace(root, pressed!), b = $('deleteSpace')
-  if (!s) return
-  const w = b.offsetWidth, x = clamp(cam.sx(s.X) - w / 2, 12, cam.W - w - 12), y = clamp(cam.sy(s.Y) + s.R * cam.k * 0.38, 76, cam.H - 140)
-  b.style.transform = `translate(${x}px,${y}px)`
+let shown = false
+/** Every action closes the circle, except those one may want to repeat. */
+const action = (label: string, icon: string, act: () => void, more: Partial<Action> = {}): Action => ({ label, icon, act: () => { press(null); act(); redraw() }, ...more })
+function spaceActions(s: Space): Action[] {
+  const leave = !s.parent!.parent && s.people > 1
+  return [
+    action(words.open, SHAPES.open, () => enter(s)),
+    action(words.recolor, SHAPES.color, () => openLook(s.id)),
+    action(leave ? words.takeOff : words.remove, SHAPES.remove, () => deleteSpace(s), leave ? { full: words.takeOffMyMap } : {}),
+  ]
+}
+function thingActions(s: Space, t: Thing): Action[] {
+  const { o, doc } = t, url = String(o['url'] ?? ''), list: Action[] = []
+  if (o.type === 'note') {
+    list.push(action(words.edit, SHAPES.edit, () => edit(o.id)))
+    list.push({ label: words.recolor, icon: SHAPES.color, act() { const n = findThing(root, o.id)?.t.o; if (n) change(doc, o.id, { bg: (Number(n['bg'] ?? 0) + 1) % NOTE_COLORS.length }) } })
+  }
+  if (o.type === 'link' && /^https?:\/\//i.test(url)) list.push(action(words.open, SHAPES.open, () => {}, { href: url }))
+  if (o.type === 'photo') list.push(action(words.closer, SHAPES.closer, () => closer(s, t)))
+  if (o.type === 'file') list.push(action(words.saveFile, SHAPES.save, () => void saveFile(o, doc)))
+  if (turned(o)) list.push(action(words.straighten, SHAPES.straight, () => { change(doc, o.id, { rot: 0 }); refresh(); press(o.id) }))
+  list.push(action(words.remove, SHAPES.remove, () => deleteThing(o, doc)))
+  return list
+}
+function placeActions(): void {
+  const s = findSpace(root, pressed!), f = s ? undefined : findThing(root, pressed!)
+  if (s) { const d = 2 * s.R * cam.k; return placeAround({ x: cam.sx(s.X), y: cam.sy(s.Y), w: d, h: d }, cam.W, cam.H) }
+  if (!f) return
+  const w = f.t.w * f.s.R * cam.k, h = painter.ratio(f.t.o) * w, a = turned(f.t.o), c = Math.abs(Math.cos(a)), d = Math.abs(Math.sin(a))
+  placeAround({ x: cam.sx(f.s.X + f.t.x * f.s.R), y: cam.sy(f.s.Y + f.t.y * f.s.R), w: w * c + h * d, h: w * d + h * c }, cam.W, cam.H)
+}
+
+/* pictures and drawings can be made bigger and turned; the rest has parts to touch or words to read */
+const shapes = (o: Obj): boolean => o.type === 'photo' || o.type === 'drawing'
+/** Nearly straight becomes straight: by hand nobody gets there exactly. */
+const settle = (a: number): number => { const q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2), b = Math.abs(a - q) < 0.07 ? q : a; return Math.atan2(Math.sin(b), Math.cos(b)) }
+function reshape(id: string): Twist | null {
+  const f = findThing(root, id)
+  if (!f || !shapes(f.t.o)) return null
+  const { s, t } = f, rot = turned(t.o), f0 = s.R * cam.k, big = s.parent ? 1.8 : 1200, small = Math.min(t.w, 36 / f0)
+  hideAround()
+  return {
+    move(scale, angle) { painter.shape = { id, w: clamp(t.w * scale, small, Math.max(big, t.w)), rot: settle(rot + angle) }; redraw() },
+    end() {
+      const n = painter.shape
+      painter.shape = null
+      if (n) change(t.doc, id, { w: n.w, rot: n.rot })
+      refresh(); press(findThing(root, id) ? id : null); redraw()
+    },
+  }
+}
+{
+  const b = $('shape')
+  let twist: Twist | null = null, c = { x: 0, y: 0 }, from = { d: 1, a: 0 }
+  const polar = (e: PointerEvent) => ({ d: Math.max(8, Math.hypot(e.clientX - c.x, e.clientY - c.y)), a: Math.atan2(e.clientY - c.y, e.clientX - c.x) })
+  b.onpointerdown = (e) => {
+    const f = pressed ? findThing(root, pressed) : undefined
+    if (!f || !(twist = reshape(f.t.o.id))) return
+    b.setPointerCapture(e.pointerId); b.hidden = false // it holds the finger until the end
+    c = { x: cam.sx(f.s.X + f.t.x * f.s.R), y: cam.sy(f.s.Y + f.t.y * f.s.R) }; from = polar(e)
+  }
+  b.onpointermove = (e) => { if (twist) { const p = polar(e); twist.move(p.d / from.d, p.a - from.a); b.style.translate = `${e.clientX - 23}px ${e.clientY - 23}px` } }
+  b.onpointerup = b.onpointercancel = () => { twist?.end(); twist = null }
+}
+/** Until it fills the screen. */
+function closer(s: Space, t: Thing): void {
+  const w = t.w * s.R, h = painter.ratio(t.o) * w
+  cam.go({ x: s.X + t.x * s.R, y: s.Y + t.y * s.R, k: Math.min((cam.W * 0.92) / w, ((cam.H - 180) * 0.96) / h) })
+}
+/** Downloaded and never opened here: a page made by somebody else would run as if it were ours. */
+async function saveFile(o: Obj, doc: string): Promise<void> {
+  const b = await store.getFile(doc, String(o['ref'])).catch(() => null)
+  if (!b) return say(words.cannotOpenFile)
+  const a = document.createElement('a'), u = URL.createObjectURL(b)
+  a.href = u; a.download = String(o['name'] ?? 'file'); a.click(); setTimeout(() => URL.revokeObjectURL(u), 10_000)
 }
 function deleteSpace(s: Space): void {
   const top = !s.parent!.parent, doc = top ? MAP : s.doc, inside = pathOf(current()).some((k) => k.id === s.id)
   if (inside) enter(s.parent!)
   need(s.id) // if it comes back, it has to come back whole
   store.remove(doc, s.id)
-  say(top && s.people > 1 ? words.takenOffMyMap : words.spaceDeleted, words.undo, () => {
+  say(top && s.people > 1 ? words.takenOffMyMap : words.spaceDeleted)
+  undoable(() => {
     store.remove(doc, s.id, false)
     if (top && store.loaded(s.id)) store.change(s.id, s.id, { name: store.object(s.id, s.id)?.['name'] ?? s.name }) // another tab may have cleaned it up meanwhile
     refresh()
@@ -335,7 +458,10 @@ const idle: Grip = { move() {}, drop() {}, cancel() {} }
 gestures(canvas, {
   touch(x, y, mouse) {
     if (typing()) (document.activeElement as HTMLElement).blur()
-    closeMenu(); press(null); cam.stop(); pointer = { x, y, mouse }
+    // a second finger may be coming: what is chosen stays chosen while it is being touched
+    const at = pressed && painter.hit(root, cam.wx(x), cam.wy(y))
+    if (!at || (at.t?.o.id ?? at.s.id) !== pressed) press(null)
+    closeMenu(); cam.stop(); pointer = { x, y, mouse }
     if (!strokes) return null
     const list = strokes, line: Line = { color: penColor, points: [[cam.wx(x), cam.wy(y)]] }
     list.push(line); redraw()
@@ -344,29 +470,28 @@ gestures(canvas, {
   hold(x, y) {
     if (held) return null
     const h = painter.hit(root, cam.wx(x), cam.wy(y))
-    if (h?.t) return lift(h.t.o, h.t.doc, x, y)
-    if (h) return holdSpace(h.s, x, y)
+    if (h) return h.t ? holdThing(h.s, h.t, x, y) : holdSpace(h.s, x, y)
     newSpace(cam.wx(x), cam.wy(y))
     return idle
   },
   mouseDrag(x, y) {
     const h = held ? null : painter.hit(root, cam.wx(x), cam.wy(y))
-    return h?.t ? lift(h.t.o, h.t.doc, x, y) : null
+    return !h ? null : h.t ? lift(h.t.o, h.t.doc, x, y) : holdSpace(h.s, x, y, false)
+  },
+  menu(x, y) {
+    if (held || strokes) return
+    const h = painter.hit(root, cam.wx(x), cam.wy(y))
+    closeMenu(); press(h ? (h.t?.o.id ?? h.s.id) : null)
   },
   hover(x, y) { pointer = { x, y, mouse: true }; if (held) redraw() },
   pan(dx, dy) { cam.pan(dx, dy); redraw() },
+  twist() { return pressed ? reshape(pressed) : null },
   glide(x, y) { cam.glide(x, y); redraw() },
   zoom(f, x, y) { cam.zoom(f, x, y); redraw() },
   tap(x, y) {
     const now = performance.now(), twice = now - lastTap.t < 380 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24
     lastTap = { x, y, t: now }
-    if (held) {
-      if (twice && held.parent !== DUMP) {
-        if (held.o.type === 'note') { const { id } = held.o; letGo(); return edit(id) }
-        if (!$('open').hidden) { $('open').click(); return letGo() }
-      }
-      return dropAt(x, y)
-    }
+    if (held) return dropAt(x, y)
     const h = painter.hit(root, cam.wx(x), cam.wy(y))
     if (!h) return closeLook()
     if (!h.t) return enter(h.s)
@@ -376,7 +501,8 @@ gestures(canvas, {
       if (c.comfort && w < c.comfort * 0.75) { cam.go({ x: s.X + t.x * s.R, y: s.Y + t.y * s.R, k: (cam.k * Math.min(360, cam.W * 0.84)) / w }); return redraw() }
       try { if (c.tap(t.o, h.u!, h.v!, env)) return redraw() } catch (e) { painter.onBroken(t.o, e) }
     }
-    take(t.o, t.doc)
+    if (twice && t.o.type === 'note') return edit(t.o.id)
+    press(t.o.id)
   },
 })
 
@@ -491,11 +617,13 @@ addEventListener('pointercancel', () => { sliding = false })
 /* ---------- colour: one for everybody and, if you like, one only for you ---------- */
 
 let onlyMe = false
+/** The space being coloured from outside, without going in. */
+let coloring: string | null = null
 const text = (label: string, act: () => void, pressed?: boolean, cls = ''): HTMLButtonElement => button(label, () => { act(); redraw(); if (!$('look').hidden) paintLook() }, 'text ' + cls, pressed)
 const mine = (s: Space, color: string | null): void => change(MAP, `mine_${s.id}`, { type: 'mine', color })
 let painted = ''
 function paintLook(): void {
-  const s = current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
+  const s = (coloring && findSpace(root, coloring)) || current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
   // buttons replaced under a finger lose the tap: they change only when what they show does
   const now = JSON.stringify([s.id, colorOf(s), s.mine, s.people > 1, onlyMe, !!strokes, penColor, sheet()])
   if (now === painted && options.childElementCount + colors.childElementCount) return
@@ -513,13 +641,16 @@ function paintLook(): void {
   }
   colors.scrollLeft = keep
 }
-function closeLook(): void { if ($('look').hidden || strokes) return; $('look').hidden = true; $('dock').hidden = !!held; $('crayon').setAttribute('aria-expanded', 'false') }
+function closeLook(): void { if ($('look').hidden || strokes) return; coloring = null; $('look').hidden = true; $('dock').hidden = !!held; $('crayon').setAttribute('aria-expanded', 'false') }
 $('crayon').onclick = () => {
   if (strokes) return endDrawing()
   if (held) letGo()
   if (!$('look').hidden) return closeLook()
-  closeMenu(); hush(); press(null)
-  onlyMe = !!current().mine; $('look').hidden = false; $('dock').hidden = true; $('crayon').setAttribute('aria-expanded', 'true'); paintLook()
+  openLook(null)
+}
+function openLook(id: string | null): void {
+  closeMenu(); hush(); press(null); coloring = id
+  onlyMe = !!((id && findSpace(root, id)) || current()).mine; $('look').hidden = false; $('dock').hidden = true; $('crayon').setAttribute('aria-expanded', 'true'); paintLook()
 }
 
 /* ---------- drawing ---------- */
@@ -677,6 +808,7 @@ addEventListener('keydown', (e) => {
     return $('exit').click()
   }
   if (dumpOpen || !$('settings').hidden || typing()) return
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undoLast() }
   const m = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key]
   if (m) cam.go({ x: cam.x + (m[0] * cam.W * 0.3) / cam.k, y: cam.y + (m[1] * cam.H * 0.3) / cam.k, k: cam.k })
   if (e.key === '+' || e.key === '=') cam.zoom(1.3, cam.W / 2, cam.H / 2)
@@ -719,7 +851,7 @@ const state = () => {
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s) })
     for (const t of s.things) if (t.o.id !== held?.o.id) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || flying.length > 0, held: held ? contentOf(held.o).describe(held.o) : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

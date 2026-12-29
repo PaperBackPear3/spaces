@@ -3,7 +3,7 @@
 Playwright on Chromium, on phone, flip, fold, tablet (touch) and computer (mouse).
 
 - `hands.mjs`: the hands. Real touches, pinch included, and it **counts them**: `hands.within(2)` fails if an action starts to cost one tap more. It also fails on any error, browser dialog or request to other sites.
-- `first-open`, `map`, `spaces`, `things`, `color`, `games`, `settings`, `language`: what a person can do.
+- `first-open`, `map`, `spaces`, `things`, `around`, `color`, `games`, `settings`, `language`: what a person can do.
 - `independent`: spaces are read only when needed, and what breaks stops nothing else.
 - `shared`: two people in two browsers on the same fake Drive.
 

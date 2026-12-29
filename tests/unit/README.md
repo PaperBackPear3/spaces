@@ -8,6 +8,7 @@ Node's own test runner, straight on the TypeScript files: nothing to install or 
 - `store.test.ts`: reading on demand, failures that stay where they are, no useless downloads.
 - `images.test.ts`: pictures prepared as big as needed, within the memory budget.
 - `session.test.ts`: signing in with one tap, whenever it comes.
+- `around.test.ts`: where the actions go, on thousands of positions, and what counts as a throw.
 - `releases.test.ts`: the version, its news and `package.json` agree.
 - `calendar.test.ts`
 - `languages.test.ts`: what the compiler cannot see in a translation. `italian.ts` chooses the language for the tests that read words.

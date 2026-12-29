@@ -60,7 +60,7 @@ test('delete space: a shared one only leaves my map', async ({ hands }) => {
 test('delete space: touching elsewhere takes the button away', async ({ hands, page }) => {
   await hands.hold(await hands.space('Idee di Natale')); await expect(hands.button('Elimina')).toBeVisible()
   await hands.tap(await hands.emptySpot())
-  await expect(page.locator('#deleteSpace')).toBeHidden(); expect(await hands.space('Idee di Natale')).toBeDefined()
+  await expect(page.locator('#around')).toBeHidden(); expect(await hands.space('Idee di Natale')).toBeDefined()
 })
 
 test('move space: hold and drag, one gesture', async ({ hands, page }) => {
@@ -68,5 +68,5 @@ test('move space: hold and drag, one gesture', async ({ hands, page }) => {
   await hands.drag(a, [{ x: a.x - 60, y: a.y + 40 }])
   const b = await hands.space('Idee di Natale')
   expect(b.x - a.x).toBeCloseTo(-60, 0); expect(b.y - a.y).toBeCloseTo(40, 0); hands.within(1)
-  await expect(page.locator('#deleteSpace')).toBeHidden()
+  await expect(page.locator('#around')).toBeHidden()
 })

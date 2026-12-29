@@ -39,11 +39,10 @@ test('spaces: opening the map reads none of them, going in reads that one', asyn
 test('spaces: dropping something on one not read yet keeps what was inside', async ({ visit, page }) => {
   const hands = await visit(nine())
   await hands.tap(await hands.space('Cinque')); await expect.poll(() => hands.thing('nota Cinque')).toBeDefined()
-  await hands.tap(await hands.thing('nota Cinque')); await page.evaluate(() => document.getElementById('exit').click()); await hands.settle()
-  await hands.tap(await hands.space('Uno'))
-  await expect.poll(async () => (await hands.state()).items.filter((i) => i.in === 'Uno').map((i) => i.text).sort()).toEqual(['nota Cinque', 'nota Uno'])
-  await page.evaluate(() => window.spaces.flush()); await page.reload(); await hands.settle(); await hands.tap(await hands.space('Uno'))
-  await expect.poll(async () => (await hands.state()).items.filter((i) => i.in === 'Uno').length).toBe(2)
+  await hands.drag(await hands.thing('nota Cinque'), [{ x: 80, y: 38, wait: 1700 }, () => hands.space('Due')])
+  await expect.poll(async () => (await hands.state()).items.filter((i) => i.in === 'Due').map((i) => i.text).sort()).toEqual(['nota Cinque', 'nota Due'])
+  await page.evaluate(() => window.spaces.flush()); await page.reload(); await hands.settle(); await hands.tap(await hands.space('Due'))
+  await expect.poll(async () => (await hands.state()).items.filter((i) => i.in === 'Due').length).toBe(2)
 })
 
 test('failures: a space that cannot be read leaves the others working', async ({ visit, page }) => {
@@ -76,7 +75,7 @@ test('failures: without storage on the device the app still works, and says so',
 
 test('spaces: one deleted before being read comes back whole', async ({ visit, page }) => {
   const hands = await visit(nine())
-  await hands.hold(await hands.space('Uno')); await hands.tap(page.locator('#deleteSpace')); expect(await names(hands)).not.toContain('Uno')
+  await hands.hold(await hands.space('Uno')); await hands.tap(hands.button('Elimina')); expect(await names(hands)).not.toContain('Uno')
   await hands.tap(hands.button('Annulla')); expect(await names(hands)).toContain('Uno')
   await page.evaluate(() => window.spaces.flush()); await page.reload(); await hands.settle(); await hands.tap(await hands.space('Uno'))
   await expect.poll(async () => (await hands.thing('nota Uno'))?.in).toBe('Uno')

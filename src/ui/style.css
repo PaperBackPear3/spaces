@@ -48,7 +48,17 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #menu button { flex: 1 0 auto }
 #menu button.wide { flex-basis: 100%; justify-content: flex-start }
 #menu button.on { background: var(--hot) }
-#deleteSpace { position: fixed; left: 0; top: 0; color: #a63a2e; will-change: transform }
+
+/* what can be done with a thing, around the thing itself */
+#around > * { position: fixed; left: 0; top: 0; width: 70px; height: 70px; padding: 0 4px; flex-direction: column; gap: 5px; font-size: 13px; text-align: center; will-change: translate; animation: pop .16s ease-out }
+#around > :last-child { color: #a63a2e }
+@keyframes pop { from { scale: .5; opacity: 0 } }
+#shape { position: fixed; left: 0; top: 0; width: 46px; height: 46px; padding: 0; background: var(--hot); touch-action: none; cursor: nwse-resize; will-change: translate }
+#undo { position: fixed; left: 14px; bottom: calc(14px + var(--b)); width: 64px; height: 64px; padding: 26px 0 0; font-size: 13px }
+#undo svg { position: absolute; inset: 0; width: 64px; height: 64px }
+#undo circle { stroke: var(--hot); stroke-width: 4; stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: center }
+body:has(#look:not([hidden]), #hand:not([hidden])) #undo { bottom: calc(150px + var(--b)) }
+@media (prefers-reduced-motion: reduce) { #around > * { animation: none } }
 
 #look { position: fixed; left: 50%; bottom: calc(16px + var(--b)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); background: #fffffff2; border-radius: 26px; box-shadow: 0 4px 22px var(--shadow); padding: 10px 0; display: grid; gap: 4px }
 #look div { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 2px 12px }

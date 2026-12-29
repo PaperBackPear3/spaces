@@ -1,15 +1,21 @@
 /** Whatever takes over the finger: a thing being carried, the pen, a space being moved. */
 export interface Grip { move(x: number, y: number): void; drop(x: number, y: number): void; cancel(): void }
+/** Two fingers on something: how much further apart they are, and how much they have turned, since they came down. */
+export interface Twist { move(scale: number, angle: number): void; end(): void }
 export interface Handlers {
   touch(x: number, y: number, mouse: boolean): Grip | null
   hold(x: number, y: number): Grip | null
   /** A mouse picks things up without waiting. */
   mouseDrag(x: number, y: number): Grip | null
   hover(x: number, y: number): void
+  /** The right button of a mouse. */
+  menu(x: number, y: number): void
   tap(x: number, y: number): void
   pan(dx: number, dy: number): void
   glide(vx: number, vy: number): void
   zoom(f: number, x: number, y: number): void
+  /** A second finger has come down: `null` when the two of them are for the map. */
+  twist(): Twist | null
 }
 
 const HOLD = 430, SLOP = 6
@@ -19,8 +25,12 @@ export function gestures(el: HTMLElement, on: Handlers): void {
   const pointers = new Map<number, { x: number; y: number }>()
   let moved = 0, multi = false, grip: Grip | null = null, early = false, timer = 0, start = { x: 0, y: 0 }
   let pinch: { x: number; y: number; d: number } | null = null, speed: { x: number; y: number; t: number } | null = null
+  let twist: Twist | null = null, from = { d: 1, a: 0 }
+  const pair = () => { const [p, q] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.hypot(p.x - q.x, p.y - q.y) || 1, a: Math.atan2(q.y - p.y, q.x - p.x) } }
 
   el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && (e.button === 2 || e.ctrlKey)) return on.menu(e.clientX, e.clientY)
+    if (e.button > 0) return
     try { el.setPointerCapture(e.pointerId) } catch { /* the pointer is already gone */ }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     clearTimeout(timer)
@@ -32,6 +42,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
       multi = true; pinch = null
       // the first finger of a pinch had just started a pen stroke: throw it away
       if (grip && early && moved < 12) { grip.cancel(); grip = null }
+      if (!grip && !twist && pointers.size === 2 && (twist = on.twist())) from = pair()
     }
   })
 
@@ -47,8 +58,8 @@ export function gestures(el: HTMLElement, on: Handlers): void {
       if (e.pointerType === 'mouse' && !speed && (grip = on.mouseDrag(start.x, start.y))) { grip.move(p.x, p.y); return }
       on.pan(dx, dy); speed = { x: dx, y: dy, t: performance.now() }
     } else if (pointers.size > 1) {
-      const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]
-      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }
+      const m = pair()
+      if (twist) return twist.move(m.d / from.d, m.a - from.a)
       if (pinch) { on.pan(m.x - pinch.x, m.y - pinch.y); on.zoom(m.d / pinch.d, m.x, m.y) }
       pinch = m
     }
@@ -57,6 +68,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
   const end = (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId)) return
     clearTimeout(timer); pinch = null
+    if (twist && pointers.size < 2) { twist.end(); twist = null }
     if (pointers.size) return
     // the system can take the finger away at any time (a swipe from the edge, a call): nothing must be lost
     const ok = e.type === 'pointerup', g = grip

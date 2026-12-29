@@ -36,11 +36,14 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Entrare in uno spazio                | tocco, pizzico o rotella                                                        | 1      |
 | Nuovo spazio                         | tieni premuto su un punto vuoto: nasce "da nominare" e ci sei già dentro        | 1      |
 | Dargli un nome                       | tocchi il titolo e scrivi                                                       | 1      |
-| Spostare uno spazio                  | lo tieni premuto e lo trascini                                                  | 1      |
-| Cancellare uno spazio                | lo tieni premuto, poi Elimina                                                   | 2      |
+| Spostare uno spazio                  | lo tieni premuto e lo trascini; con il mouse lo trascini e basta                | 1      |
+| Cancellare una cosa o uno spazio     | lo lanci fuori dallo schermo; oppure lo tieni premuto, poi Elimina              | 1 o 2  |
+| Riprendere quello che hai cancellato | Annulla, in basso a sinistra per 30 secondi                                     | 1      |
+| Vedere cosa si può fare con una cosa | la tocchi: le azioni compaiono attorno a lei                                    | 1      |
+| Ingrandire o ruotare una foto        | la tocchi, poi tiri la maniglia; oppure due dita                                | 2      |
 | Incollare                            | tasto Incolla                                                                   | 1      |
 | Scrivere, disegnare, foto, giochi    | premi +, scivoli sulla voce e lasci; oppure due tocchi                          | 1 o 2  |
-| Spostare una cosa                    | la trascini; fermandoti su uno spazio ci entri, fermandoti sul titolo esci      | 1      |
+| Spostare una cosa                    | la tieni premuta e la trascini; fermandoti su uno spazio ci entri, sul titolo esci | 1      |
 | Cambiare colore a uno spazio         | tasto pastello, poi il colore                                                   | 2      |
 | Cambiare lingua                      | profilo, poi la lingua                                                          | 2      |
 | Dump                                 | un tocco per aprirlo, sempre su una pagina vuota                                | 1      |

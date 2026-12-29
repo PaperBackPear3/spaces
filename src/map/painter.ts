@@ -9,7 +9,10 @@ import { colorOf, type Space, type Thing } from './scene.ts'
 /** How big, compared with the space one is inside of, a space is when it gets read: before it starts to open. */
 const NEAR = 0.3
 
+export interface Shape { readonly id: string; readonly w: number; readonly rot: number }
 export interface Hit { s: Space; t?: Thing; u?: number; v?: number }
+
+export const turned = (o: Obj): number => (typeof o['rot'] === 'number' && Number.isFinite(o['rot']) ? o['rot'] : 0)
 
 /** Draws the map. It does not know what things are: it asks each content to draw itself, and the theme how a space is coloured. */
 export class Painter {
@@ -26,7 +29,10 @@ export class Painter {
   onBroken: (o: Obj, e: unknown) => void = () => {}
   /** What is in the hand, or being written, is not drawn in its place. */
   hidden: string | null = null
+  /** What is being touched stands out a little. */
   raised: string | null = null
+  /** What is being made bigger or turned, before it is saved. */
+  shape: Shape | null = null
 
   constructor(c: CanvasRenderingContext2D, cam: Camera, env: Env, contentOf: (o: Obj) => Content) { this.c = c; this.cam = cam; this.env = env; this.#contentOf = contentOf }
 
@@ -53,7 +59,9 @@ export class Painter {
   /** What is under the finger: a thing, a closed space, or nothing. */
   hit(s: Space, x: number, y: number): Hit | null {
     for (let i = s.things.length - 1; i >= 0; i--) {
-      const t = s.things[i]!, w = t.w * s.R, h = this.ratio(t.o), u = (x - (s.X + t.x * s.R)) / w + 0.5, v = (y - (s.Y + t.y * s.R)) / w + h / 2
+      // the point is turned back as much as the thing is turned
+      const t = s.things[i]!, w = t.w * s.R, h = this.ratio(t.o), a = -turned(t.o), dx = (x - (s.X + t.x * s.R)) / w, dy = (y - (s.Y + t.y * s.R)) / w
+      const u = dx * Math.cos(a) - dy * Math.sin(a) + 0.5, v = dx * Math.sin(a) + dy * Math.cos(a) + h / 2
       if (u >= 0 && u <= 1 && v >= 0 && v <= h) return { s, t, u, v }
     }
     for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
@@ -65,7 +73,7 @@ export class Painter {
   thing(o: Obj, x: number, y: number, w: number): void {
     const { c } = this
     this.#safe(o, (k) => {
-      c.save(); c.translate(x, y); if (typeof o['rot'] === 'number') c.rotate(o['rot'])
+      c.save(); c.translate(x, y); c.rotate(turned(o))
       c.translate(-w / 2, (-w * k.ratio(c, o, this.env)) / 2)
       k.draw(c, o, w, this.env)
       c.restore()
@@ -85,9 +93,9 @@ export class Painter {
     const { cam } = this, f = s.R * cam.k
     for (const t of s.things) {
       if (t.o.id === this.hidden) continue
-      const w = t.w * f, x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
+      const now = this.shape?.id === t.o.id ? this.shape : null, w = (now?.w ?? t.w) * f, x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
       if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
-      this.c.globalAlpha = A; this.thing(t.o, x, y, w)
+      this.c.globalAlpha = A; this.thing(now ? { ...t.o, rot: now.rot } : t.o, x, y, t.o.id === this.raised && !now ? w * 1.05 : w)
     }
   }
 
