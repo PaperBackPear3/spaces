@@ -176,6 +176,8 @@ export default {
     exampleMap: 'Example map',
     backToMyMap: 'Back to my map',
     newIn: (version) => `What’s new in version ${version}`,
+    sourceCode: 'Code, AGPL 3.0 licence',
+    fontLicences: 'Font licences',
 
     cannotSave: 'I can’t save here: what you do is lost when you close',
     deviceUnreadable: 'I can’t read the data on this device: reload the page',

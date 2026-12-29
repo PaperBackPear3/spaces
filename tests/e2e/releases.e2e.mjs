@@ -21,3 +21,10 @@ test('releases: the news speak the chosen language', async ({ fresh, page }) => 
   for (const n of last.notes.en) await expect(page.locator('#news')).toContainText(n)
   await expect(page.locator('#news')).not.toContainText(last.notes.it[0])
 })
+
+test('licence: the app says where its code is, and carries the licences of its fonts', { tag: '@layout' }, async ({ hands, page }) => {
+  await hands.tap(hands.button('Profilo e impostazioni')); const code = page.locator('#code'), fonts = page.locator('#licences')
+  await code.scrollIntoViewIfNeeded(); await expect(code).toContainText('AGPL 3.0'); expect(await code.getAttribute('href')).toBe('https://github.com/PaperBackPear3/spaces')
+  const text = await (await page.request.get(await fonts.evaluate((a) => a.href))).text(); for (const w of ['Figtree Project Authors', 'Playpen Sans Project Authors', 'SIL OPEN FONT LICENSE', 'Affero']) expect(text).toContain(w)
+  const { width } = page.viewportSize(); for (const l of [code, fonts]) { const b = await l.boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width) }
+})

@@ -208,6 +208,8 @@ export interface Words {
   readonly exampleMap: string
   readonly backToMyMap: string
   readonly newIn: (version: string) => string
+  readonly sourceCode: string
+  readonly fontLicences: string
 
   /* saving and documents */
   readonly cannotSave: string

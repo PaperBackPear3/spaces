@@ -102,4 +102,8 @@ La prima volta: `npx playwright install chromium`.
 
 Come si pubblica una versione nuova: [docs/releases.md](docs/releases.md). Cosa è cambiato si legge nelle impostazioni dell'app.
 
-Caratteri: Playpen Sans e Figtree, licenza OFL 1.1.
+## Licenza
+
+Il codice è sotto [AGPL 3.0](LICENSE): si può usare, cambiare e distribuire, ma chi ne fa una versione sua, anche solo come sito, deve dare il codice delle sue modifiche con la stessa licenza. Il nome "spaces" e i contenuti delle persone non ne fanno parte.
+
+I caratteri Playpen Sans e Figtree hanno la loro licenza, OFL 1.1, che accompagna l'app in [public/licenses.txt](public/licenses.txt). Una libreria nuova entra solo se la sua licenza va d'accordo con la AGPL 3.0, e se chiede di essere citata va aggiunta lì.
