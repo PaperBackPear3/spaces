@@ -18,6 +18,7 @@ Per portare qualcosa fuori da uno spazio dentro un altro bisogna fermarsi sul ti
 - [ ] Da una cosa scelta, un tocco su "Scegli altre", poi un tocco per ciascuna → `many: chosen one by one, with a finger too`
 - [ ] Si scelgono anche in spazi diversi, e muovere la mappa non le perde → `many: from different spaces`
 - [ ] Con il mouse: Maiusc e clic, Maiusc e trascina un riquadro → `many: with a mouse, shift adds and draws a frame`
+- [ ] Annullando "Nuovo spazio" da dentro si torna fuori, non su un pezzo vuoto → `many: going back from inside the new space leads out of it`
 - [ ] Con il dito: si tiene premuto il vuoto e si trascina un riquadro → `many: a frame with a finger, holding an empty spot`
 - [ ] Trascinandone una si muovono tutte, e restano disposte come erano → `many: dragged together, they keep their places`
 - [ ] Sposta le prende in mano: un tocco dove si vogliono → `many: picked up and put down with a tap`

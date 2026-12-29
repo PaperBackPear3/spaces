@@ -598,10 +598,12 @@ function newSpace(at0: Point | null = null): void {
   const { x, y } = at0 ?? cam, p = painter.spaceAt(root, x, y), r = p.parent ? p.R * 0.22 : Math.min((0.3 * cam.full) / cam.k, 150)
   const id = born(p, freeSpot(p, x, y, r)), s = findSpace(root, id)!
   enter(s)
-  undoable(() => {
-    if (pathOf(current()).some((k) => k.id === id)) enter(findSpace(root, p.id) ?? root)
-    store.remove(p.parent ? p.doc : MAP, id)
-  })
+  undoable(() => unborn(id, p))
+}
+/** It goes away again, and who is in it goes back out: otherwise one is left looking at nothing. */
+function unborn(id: string, p: Space): void {
+  if (pathOf(current()).some((k) => k.id === id)) enter(findSpace(root, p.id) ?? root)
+  store.remove(p.parent ? p.doc : MAP, id)
 }
 /** An empty space in `p`, in a colour nobody there has. */
 function born(p: Space, at: Place): string {
@@ -711,7 +713,7 @@ async function spaceFrom(ids: readonly string[]): Promise<void> {
   const r = p.parent ? p.R * 0.22 : Math.min((0.3 * cam.full) / cam.k, 150), X = near.length ? p.X + mid('x') * p.R : cam.x, Y = near.length ? p.Y + mid('y') * p.R : cam.y
   const id = born(p, freeSpot(p, X, Y, r, new Set(all.map((a) => a.s?.id ?? a.o.id)))), backs: (() => void)[] = []
   await moveMany(all, findSpace(root, id)!, 0, 0, 0.36, 0.72, (b) => backs.push(b))
-  undoable(() => { for (const b of backs) b(); store.remove(p.parent ? p.doc : MAP, id) })
+  undoable(() => { for (const b of backs) b(); unborn(id, p) })
   refresh(); if (!held && !picked) press(id)
   sayWhoStays(were, null)
 }

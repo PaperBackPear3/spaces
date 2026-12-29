@@ -113,6 +113,13 @@ test('many: into a new space', async ({ hands, page }) => {
   await hands.tap(hands.button('Annulla')); await expect.poll(async () => [(await at(a)).in, (await at(b)).in]).toEqual(['Vacanza', 'Vacanza']); expect((await hands.state()).spaces.length).toBe(before)
 })
 
+test('many: going back from inside the new space leads out of it', async ({ hands }) => {
+  const { a, at } = await two(hands); await hands.tap(hands.button('Nuovo spazio')); await expect.poll(async () => (await at(a)).in).toBe('Vacanza / da nominare')
+  await hands.enter('Vacanza / da nominare'); await hands.tap(hands.button('Annulla')); await expect.poll(async () => (await hands.state()).moving).toBe(false)
+  const s = await hands.state(), v = s.spaces.find((k) => k.path === 'Vacanza'); expect(s.here).toBe('Vacanza'); expect((await at(a)).in).toBe('Vacanza')
+  const { width, height } = hands.page.viewportSize(); expect(Math.hypot(v.x - width / 2, v.y - height / 2), 'the space it was in is in the middle, as when one enters it').toBeLessThan(60)
+})
+
 test('many: let go of the choice', async ({ hands, page }) => {
   const { a } = await two(hands)
   await hands.tap(await hands.emptySpot({ inside: true })); expect((await hands.state()).picked).toEqual([]); await expect(page.locator('#many')).toBeHidden()
