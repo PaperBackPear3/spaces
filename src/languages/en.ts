@@ -104,6 +104,7 @@ export default {
     install: 'Install',
     exampleMap: 'Example map',
     backToMyMap: 'Back to my map',
+    newIn: (version) => `What’s new in version ${version}`,
 
     cannotSave: 'I can’t save here: what you do is lost when you close',
     deviceUnreadable: 'I can’t read the data on this device: reload the page',
@@ -125,7 +126,6 @@ export default {
     chooseBoth: 'Choose both files',
     pickerFailed: 'Google Drive’s window did not open: try again',
     signInAgain: 'Your Google Drive sign-in has expired: tap to sign in again',
-    preparingSignIn: 'Getting Google sign-in ready: try again in a moment',
     offline: 'I can’t reach Google Drive: check your connection',
     driveFull: 'Your Google Drive is full: free up some room and try again',
     driveNotAllowed: 'Whoever manages this Google account does not allow Drive with this app',

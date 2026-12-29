@@ -1,4 +1,5 @@
 import { language, words } from '../core/words.ts'
+import type { Release } from '../releases.ts'
 import { $, button, crayonButton } from './dom.ts'
 
 export interface SettingsHost {
@@ -19,6 +20,8 @@ let install: InstallPrompt | null = null
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e as InstallPrompt })
 const installed = (): boolean => matchMedia('(display-mode: standalone)').matches
 const iPhone = (): boolean => /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+const newsIn = (r: Release, id: string): readonly string[] => (id in r.notes ? r.notes[id as keyof Release['notes']] : r.notes.en)
 
 /** Who I am and where my things are. One page, no sub-pages: everything is one tap away. */
 export function openSettings(host: SettingsHost): void {
@@ -45,7 +48,9 @@ export function openSettings(host: SettingsHost): void {
   $('appButtons').replaceChildren(...(install ? [button(words.install, () => { void install?.prompt(); install = null; openSettings(host) })] : []))
   const link = $<HTMLAnchorElement>('demoLink')
   link.href = host.demo ? './' : '?demo'; link.textContent = host.demo ? words.backToMyMap : words.exampleMap
-  $('version').textContent = `spaces ${__VERSION__}`
+  $('version').textContent = words.newIn(__VERSION__)
+  // read only by who opens this page, so the list of versions can grow without weighing on the map
+  void import('../releases.ts').then(({ releases }) => $('news').replaceChildren(...newsIn(releases[0]!, language.id).map((n) => { const li = document.createElement('li'); li.textContent = n; return li })), () => {})
   page.hidden = false
 }
 

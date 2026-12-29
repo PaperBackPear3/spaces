@@ -1,3 +1,5 @@
-# .github
+# .github/workflows
 
-One workflow, `publish.yml`: at every push it checks types, logic and gestures; on `main`, if all is green, it publishes the site on GitHub Pages. One and not two, so that what is published is exactly what was tested.
+One workflow, `publish.yml`. At every push it checks types, logic and gestures. On `main`, when the version in `package.json` has no tag yet and everything is green, it also publishes the site on GitHub Pages, tags the commit and writes the release from `src/releases.ts`.
+
+**Why this way.** One workflow and not two, so that what is published is exactly what was tested. The version number is the only switch: nobody has to remember a second step, and an ordinary push never changes the site. How to make a release is in [docs/releases.md](../../docs/releases.md).

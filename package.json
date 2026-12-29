@@ -12,7 +12,8 @@
     "test": "node --test 'tests/unit/*.test.ts'",
     "e2e": "playwright test",
     "deliver": "node scripts/deliver.mjs",
-    "measure": "node scripts/measure.mjs"
+    "measure": "node scripts/measure.mjs",
+    "artifact": "node scripts/artifact.mjs"
   },
   "devDependencies": {
     "@fontsource/figtree": "6.0.0",

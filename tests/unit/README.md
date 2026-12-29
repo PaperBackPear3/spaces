@@ -5,6 +5,10 @@ Node's own test runner, straight on the TypeScript files: nothing to install or 
 - `storage-contract.ts`: what every storage must do. Run on each provider by `storage.test.ts`.
 - `fake-drive.ts`: a Google Drive in memory, with people, permissions given file by file, limits and errors. Written from Google's documentation: it proves our logic, not their service.
 - `games.test.ts`: rules every game must respect, then those of each one.
+- `store.test.ts`: reading on demand, failures that stay where they are, no useless downloads.
+- `images.test.ts`: pictures prepared as big as needed, within the memory budget.
+- `session.test.ts`: signing in with one tap, whenever it comes.
+- `releases.test.ts`: the version, its news and `package.json` agree.
 - `calendar.test.ts`
 - `languages.test.ts`: what the compiler cannot see in a translation. `italian.ts` chooses the language for the tests that read words.
 

@@ -104,6 +104,7 @@ export default {
     install: 'Installa',
     exampleMap: 'Mappa di esempio',
     backToMyMap: 'Torna alla mia mappa',
+    newIn: (version) => `Novità della versione ${version}`,
 
     cannotSave: 'Qui non posso salvare: quello che fai si perde quando chiudi',
     deviceUnreadable: 'Non riesco a leggere i dati su questo dispositivo: ricarica la pagina',
@@ -125,7 +126,6 @@ export default {
     chooseBoth: 'Scegli tutti e due i file',
     pickerFailed: 'La finestra di Google Drive non si è aperta: riprova',
     signInAgain: 'L’accesso a Google Drive è scaduto: tocca per entrare di nuovo',
-    preparingSignIn: 'Sto preparando l’accesso a Google: riprova fra un momento',
     offline: 'Non riesco a raggiungere Google Drive: controlla la connessione',
     driveFull: 'Lo spazio su Google Drive è finito: libera un po’ di posto e riprova',
     driveNotAllowed: 'Chi gestisce questo account Google non permette di usare Drive con questa app',

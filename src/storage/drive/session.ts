@@ -1,6 +1,5 @@
-import { words } from '../../core/words.ts'
 import type { Browser, Token } from './browser.ts'
-import { DriveError, signInAgain } from './errors.ts'
+import { signInAgain } from './errors.ts'
 
 export const SCOPE = 'https://www.googleapis.com/auth/drive.file'
 /** A token about to end would fail halfway through a save. */
@@ -24,11 +23,8 @@ export function session(browser: Browser, clientId: string) {
     /** Not `async` on purpose: Safari opens Google's window only if nothing waits between the tap and the request. */
     signIn(): Promise<void> {
       if (signedIn()) return Promise.resolve()
-      if (!ask) {
-        prepare().catch(() => {})
-        return Promise.reject(new DriveError(words.preparingSignIn, { reason: 'notReady' }))
-      }
-      return ask().then(accept)
+      // tapped before Google's script arrived: one tap must do. At worst a strict browser blocks the window, says so, and the next tap finds it ready
+      return (ask ? ask() : prepare().then(() => ask!())).then(accept)
     },
     token(): string {
       if (!signedIn()) throw signInAgain()

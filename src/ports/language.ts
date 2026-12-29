@@ -117,6 +117,7 @@ export interface Words {
   readonly install: string
   readonly exampleMap: string
   readonly backToMyMap: string
+  readonly newIn: (version: string) => string
 
   /* saving and documents */
   readonly cannotSave: string
@@ -141,7 +142,6 @@ export interface Words {
   readonly chooseBoth: string
   readonly pickerFailed: string
   readonly signInAgain: string
-  readonly preparingSignIn: string
   readonly offline: string
   readonly driveFull: string
   readonly driveNotAllowed: string

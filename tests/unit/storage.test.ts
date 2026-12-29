@@ -41,9 +41,8 @@ storageContract('drive without visible labels', async () => { const x = await to
 
 test('signIn asks Google inside the tap, with nothing in between', async () => {
   const b = new FakeBrowser(new FakeDrive(), 'anna'), s = drive(CONFIG, b)
-  await assert.rejects(s.signIn(), /riprova fra un momento/)
-  assert.equal(b.asked, 0)
   await s.prepare()
+  assert.equal(b.asked, 0)
   const p = s.signIn()
   assert.equal(b.asked, 1)
   await p

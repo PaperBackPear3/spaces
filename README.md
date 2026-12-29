@@ -20,7 +20,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | -------------------------------------------------------------------- | ---------------------------------------------------- |
 | Spazi dentro spazi, colore per tutti o solo per me                   | Altri aspetti oltre al pastello                      |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
-| Tris, Forza 4, Quadretti, anche a distanza di giorni                 | Altri giochi                                         |
+| Tris, Forza 4, Quadretti, in due, anche a distanza di giorni         | [Giochi in più di due](src/games/README.md), carte   |
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
 | Profilo, copia di sicurezza, uso senza rete                          | Notifiche                                            |
 | Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
@@ -94,5 +94,7 @@ npm run measure      # quanto dura un fotogramma
 ```
 
 La prima volta: `npx playwright install chromium`.
+
+Come si pubblica una versione nuova: [docs/releases.md](docs/releases.md). Cosa è cambiato si legge nelle impostazioni dell'app.
 
 Caratteri: Playpen Sans e Figtree, licenza OFL 1.1.
