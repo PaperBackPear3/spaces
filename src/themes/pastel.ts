@@ -67,7 +67,7 @@ export default {
   titleFont: '"Playpen Sans"',
   textFont: 'Figtree',
   palette: {
-    ink: '#443f5c', muted: '#756f8c', paper: '#ffffff', line: '#e2dcf2', highlight: '#ffe59a',
+    ink: '#443f5c', muted: '#756f8c', paper: '#ffffff', line: '#e2dcf2', highlight: '#ffe59a', chosen: '#ffc4b8',
     players: ['#f08a80', '#86a8e8'],
     crayons: ['#ffb9b0', '#ffcfae', '#ffe59a', '#d3e8ae', '#b4e6d0', '#b3def5', '#bccbf7', '#d6c6f6', '#fbc2dc', '#eddcc6'],
     sheets: ['#fffefc', '#fff3f1', '#fff8e0', '#eefaf2', '#eff7fe', '#f6f1fe'],

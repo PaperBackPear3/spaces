@@ -6,10 +6,30 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
-    version: '0.2.0', date: '2026-12-29',
+    version: '0.3.0', date: '2026-12-29',
     notes: {
-      it: ['Tocca una cosa e le azioni compaiono attorno a lei, non più in fondo', 'Lancia via una cosa o uno spazio per eliminarli', 'Annulla resta 30 secondi, in basso a sinistra', 'Foto e disegni si ingrandiscono, si ruotano e si allineano', 'I file si possono scaricare', 'Con il mouse trascini subito anche gli spazi, e il tasto destro mostra le azioni'],
-      en: ['Tap a thing and what you can do appears around it, no longer at the bottom', 'Throw a thing or a space away to delete it', 'Undo stays for 30 seconds, at the bottom left', 'Photos and drawings can be resized, turned and straightened', 'Files can be downloaded', 'With a mouse you can drag spaces at once too, and the right button shows the actions'],
+      it: [
+        'Le stesse regole per tutto: tieni premuto o tasto destro e le azioni compaiono attorno, due tocchi fanno la prima',
+        'Trascina per spostare, lancia via per eliminare, tira il pallino per ingrandire: vale per ogni cosa e per gli spazi',
+        'Annulla riporta indietro ogni modifica per 30 secondi, in basso a sinistra',
+        'Due tocchi su un punto vuoto aprono le voci del + proprio lì. Nelle impostazioni scegli cosa fanno',
+        'Uno spazio si trascina dentro un altro, o fuori, con tutto quello che contiene',
+        'Uno spazio si rinomina e si colora senza entrarci, una nota si colora con i pastelli',
+        'Dal dump si trascina sulla mappa, e verso il dump si lascia sulla sua icona',
+        'Foto e disegni si ruotano e si allineano. Foto e file si scaricano',
+        'Una partita finita ricomincia solo con Rigioca',
+      ],
+      en: [
+        'The same rules for everything: hold it or right click and what you can do appears around it, two taps do the first one',
+        'Drag to move, throw away to delete, pull the round handle to make bigger: for every thing and for spaces',
+        'Undo brings back any change for 30 seconds, at the bottom left',
+        'Two taps on an empty spot open what the + offers, right there. Choose what they do in the settings',
+        'A space can be dragged into another one, or out, with everything inside',
+        'Rename and colour a space without going in, and colour a note with the crayons',
+        'Drag from the dump onto the map, and drop on its button to put a thing in the dump',
+        'Photos and drawings can be turned and straightened. Photos and files can be downloaded',
+        'A finished match starts again only with Again',
+      ],
     },
   },
   {

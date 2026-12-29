@@ -12,7 +12,9 @@ test('games: two taps and you play right away', async ({ hands }) => {
   await expect(async () => { await hands.tap(cell(await thing(hands, id), 4)); expect(moves(await thing(hands, id))).toBe(1) }).toPass({ timeout: 4000 })
   for (const i of [0, 1, 2, 7]) await hands.tap(cell(await thing(hands, id), i))
   expect(moves(await thing(hands, id)), 'one tap per move').toBe(5)
-  await hands.tap(cell(await thing(hands, id), 8)); expect((await thing(hands, id)).o.match, 'won: one tap to play again').toBe(1)
+  await hands.tap(cell(await thing(hands, id), 8)); expect((await thing(hands, id)).o.match, 'won: a tap does not wipe it away').toBeUndefined()
+  await hands.tap(hands.button('Rigioca')); expect((await thing(hands, id)).o.match).toBe(1)
+  await hands.tap(hands.button('Annulla')); expect((await thing(hands, id)).o.match ?? 0, 'and it comes back').toBe(0)
 })
 
 test('games: with others I play only my turn', async ({ hands, page }) => {

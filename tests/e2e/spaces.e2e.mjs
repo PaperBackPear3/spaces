@@ -70,3 +70,27 @@ test('move space: hold and drag, one gesture', async ({ hands, page }) => {
   expect(b.x - a.x).toBeCloseTo(-60, 0); expect(b.y - a.y).toBeCloseTo(40, 0); hands.within(1)
   await expect(page.locator('#around')).toBeHidden()
 })
+
+const XMAS = 'Idee di Natale', insideOf = async (hands, path) => { const s = await hands.state(); return [...s.items.filter((i) => i.in === path).map((i) => i.text), ...s.spaces.filter((k) => k.path.startsWith(path + ' / ')).map((k) => k.name)].sort() }
+
+test('move space: into another one, with everything inside', async ({ hands }) => {
+  const before = await insideOf(hands, XMAS); expect(before.length).toBeGreaterThan(1)
+  await hands.drag(await hands.space(XMAS), [() => hands.space('La città nebbiosa')]); hands.within(1)
+  const now = `La città nebbiosa / ${XMAS}`
+  await expect.poll(() => hands.space(now)).toBeDefined(); expect(await hands.space(XMAS), 'no copies left behind').toBeUndefined(); expect(await insideOf(hands, now)).toEqual(before)
+  await hands.tap(hands.button('Annulla')); expect(await hands.space(now)).toBeUndefined(); expect(await insideOf(hands, XMAS)).toEqual(before)
+})
+
+test('move space: out on the map', async ({ hands }) => {
+  await hands.drag(await hands.space(XMAS), [() => hands.space('La città nebbiosa')]); await expect.poll(() => hands.space(`La città nebbiosa / ${XMAS}`)).toBeDefined()
+  const inside = await insideOf(hands, `La città nebbiosa / ${XMAS}`)
+  await hands.enter('La città nebbiosa'); await hands.drag(await hands.space(`La città nebbiosa / ${XMAS}`), [{ x: 80, y: 38, wait: 1700 }, () => hands.emptySpot()]); hands.within(1)
+  await expect.poll(() => hands.space(XMAS)).toBeDefined(); expect(await insideOf(hands, XMAS)).toEqual(inside); expect(await hands.space(`La città nebbiosa / ${XMAS}`)).toBeUndefined()
+})
+
+test('move space: a shared one stays where the others see it', async ({ hands, page }) => {
+  await hands.drag(await hands.space('Vacanza'), [() => hands.space(XMAS)])
+  await expect(page.locator('#toast')).toContainText('condiviso'); expect(await hands.space('Vacanza')).toBeDefined(); expect(await hands.space(`${XMAS} / Vacanza`)).toBeUndefined()
+  await hands.enter('Vacanza'); await hands.drag(await hands.space('Vacanza / Itinerario'), [() => hands.space('Vacanza / Dove dormire')])
+  await expect.poll(() => hands.space('Vacanza / Dove dormire / Itinerario'), 'inside the same one it moves').toBeDefined()
+})

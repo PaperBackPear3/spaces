@@ -25,6 +25,7 @@ export class Hands {
   async #point(where) {
     if (!where.boundingBox) return where
     await expect(where).toBeVisible()
+    await where.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => {})))) // one aims at a button when it has stopped
     const b = await where.boundingBox()
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
   }
@@ -52,8 +53,15 @@ export class Hands {
     await this.#down(from.x, from.y); await this.page.waitForTimeout(550)
     const { width, height } = this.page.viewportSize(), reach = (p, d, size) => (d > 0 ? size - 12 - p : d < 0 ? p - 12 : 0)
     const far = Math.max(reach(from.x, dx, width), reach(from.y, dy, height))
-    for (let i = 1; i <= 5; i++) await this.#move(from.x + (dx * far * i) / 5, from.y + (dy * far * i) / 5)
-    await this.#up(); await this.settle()
+    // a hand has its own pace, whatever the computer is busy with: 16 ms between one point and the next
+    const start = Date.now() / 1000, at = (i) => ({ x: from.x + (dx * far * i) / 5, y: from.y + (dy * far * i) / 5 }), timestamp = (i) => start + i * 0.016
+    for (let i = 1; i <= 5; i++) {
+      if (this.touch) await this.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(i)], timestamp: timestamp(i) })
+      else await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at(i), button: 'left', buttons: 1, timestamp: timestamp(i) })
+    }
+    if (this.touch) await this.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: timestamp(6) })
+    else { await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at(5), button: 'left', buttons: 0, clickCount: 1, timestamp: timestamp(6) }); await this.page.mouse.move(at(5).x, at(5).y); await this.page.mouse.up() }
+    await this.settle()
   }
 
   /** Two fingers; on a computer it is the wheel. */
@@ -71,18 +79,20 @@ export class Hands {
     await this.#up(); await this.settle()
   }
 
-  /** A point of the map with nothing on it: no spaces, no things, no buttons. */
-  async emptySpot() {
-    return this.page.evaluate(() => {
+  /** A point of the map with nothing on it: no spaces, no things, no buttons. With `inside`, well within the space one is in. */
+  async emptySpot({ inside = false } = {}) {
+    return this.page.evaluate((inside) => {
       const s = window.spaces.state(), map = document.getElementById('map')
+      const me = inside && s.spaces.find((k) => k.path === s.here)
       const near = s.here ? s.spaces.filter((k) => k.path.startsWith(s.here + ' / ')) : s.spaces
       for (let y = 90; y < innerHeight - 100; y += 12) for (let x = 24; x < innerWidth - 24; x += 12) {
+        if (me && Math.hypot(me.x - x, me.y - y) > me.r * 0.75) continue
         if (near.some((k) => Math.hypot(k.x - x, k.y - y) < k.r * 1.2)) continue
         if (s.items.some((i) => Math.abs(i.x - x) < i.w / 2 + 8 && Math.abs(i.y - y) < i.h / 2 + 8)) continue
         if (document.elementFromPoint(x, y) === map) return { x, y }
       }
       return null
-    })
+    }, inside)
   }
 
   button(name) { return this.page.getByRole('button', { name, exact: true }) }

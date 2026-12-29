@@ -17,50 +17,48 @@
 
 <header id="bar">
 <div id="chip" hidden>
-  <button id="exit" data-label="leave"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="exit" data-label="leave"><svg viewBox="0 0 24 24" data-icon="back"></svg></button>
   <input id="name" data-label="spaceName" data-hint="unnamed" maxlength="40" autocomplete="off" enterkeyhint="done">
 </div>
 <div id="corner">
-  <button class="ico" id="share" data-label="share" data-title="share" hidden><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.500"/><path d="M3 19c.5-3.500 3-5 6-5s5.500 1.500 6 5M18 8v6M15 11h6"/></svg></button>
-  <button class="ico" id="cloud" data-label="resumeSync" data-title="resumeSync" hidden><svg viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.5-8 5.500 5.500 0 0 1 10.700 1A3.500 3.500 0 0 1 17 18.500M12 20v-7M9.500 15.500L12 13l2.500 2.500"/></svg></button>
-  <button class="ico" id="crayon" data-label="colorButton" data-title="colorButton" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 20l1.500-5.500L15 5l4 4-9.500 9.500zM13 7l4 4M5.500 14.500l4 4"/></svg></button>
-  <button class="ico" id="me" data-label="profile" data-title="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span></span></button>
+  <button class="ico" id="share" data-label="share" data-title="share" hidden><svg viewBox="0 0 24 24" data-icon="share"></svg></button>
+  <button class="ico" id="cloud" data-label="resumeSync" data-title="resumeSync" hidden><svg viewBox="0 0 24 24" data-icon="cloud"></svg></button>
+  <button class="ico" id="crayon" data-label="colorButton" data-title="colorButton" aria-expanded="false"><svg viewBox="0 0 24 24" data-icon="color"></svg></button>
+  <button class="ico" id="me" data-label="profile" data-title="profile"><svg viewBox="0 0 24 24" data-icon="person"></svg><span></span></button>
 </div>
 </header>
 
 <div class="dock" id="dock">
-  <button class="ico" id="paste" data-label="pasteClipboard" data-title="paste"><svg viewBox="0 0 24 24"><path d="M9 4H6.500A1.500 1.500 0 0 0 5 5.500v14A1.500 1.500 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-14A1.500 1.500 0 0 0 17.500 4H15"/><rect x="9" y="2.500" width="6" height="4" rx="1.200"/><path d="M12 10v7M9 14l3 3 3-3"/></svg></button>
-  <div class="anchor">
-    <div id="menu" hidden></div>
-    <button class="ico hot" id="plus" data-label="add" aria-expanded="false" data-title="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-  </div>
-  <button class="ico" id="toDump" data-label="openDump" data-title="dump"><svg viewBox="0 0 24 24"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-5a3 3 0 0 1-6 0z"/><path d="M12 3v7M9 7.500l3 3 3-3"/></svg></button>
+  <button class="ico" id="paste" data-label="pasteClipboard" data-title="paste"><svg viewBox="0 0 24 24" data-icon="paste"></svg></button>
+  <button class="ico hot" id="plus" data-label="add" aria-expanded="false" data-title="add"><svg viewBox="0 0 24 24" data-icon="add"></svg></button>
+  <button class="ico" id="toDump" data-label="openDump" data-title="dump"><svg viewBox="0 0 24 24" data-icon="dump"></svg></button>
 </div>
-<div class="dock" id="hand" hidden>
-  <button id="back" data-text="putBack"></button><a class="button" id="open" target="_blank" rel="noopener noreferrer" data-text="open"></a><button id="delete" data-text="remove"></button>
-</div>
-<div id="around" role="toolbar" hidden></div>
-<button id="shape" data-label="resizeAndTurn" data-title="resizeAndTurn" hidden><svg viewBox="0 0 24 24"><path d="M9.500 14.500L19 5M13.500 5H19v5.500M5 12.500a7 7 0 0 0 6.500 6.500M5 16v-3.500h3.500"/></svg></button>
-<button id="undo" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29.500" pathLength="1"/><path d="M27 15l-5 5 5 5M22 20h13a6 6 0 0 1 0 12h-6"/></svg><span data-text="undo"></span></button>
-<div id="look" role="toolbar" data-label="colorButton" hidden><div id="colors"></div><div id="options"></div></div>
 
 <div id="dump" hidden>
-  <div class="row"><button id="dumpAll"></button><button class="ico" id="dumpClose" data-label="closeDump"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="row"><button id="dumpAll"></button><button class="ico" id="dumpClose" data-label="closeDump"><svg viewBox="0 0 24 24" data-icon="close"></svg></button></div>
   <textarea id="dumpText" data-label="writeInDump" data-hint="dumpHint"></textarea>
   <div id="grid"></div>
   <div class="dock" id="dumpDock"><button class="hot" id="dumpPaste" data-text="paste"></button><button id="dumpFile" data-text="photoOrFile"></button></div>
 </div>
 
+<div id="around" role="toolbar" hidden></div>
+<div id="menu" role="toolbar" data-label="add" hidden></div>
+<button id="shape" hidden></button>
+<button id="undo" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29.500" pathLength="1"/><path d="M27 15l-5 5 5 5M22 20h13a6 6 0 0 1 0 12h-6"/></svg><span data-text="undo"></span></button>
+<div id="look" role="toolbar" data-label="colorButton" hidden><div id="colors"></div><div id="options"></div></div>
+
 <div id="settings" role="dialog" data-label="profile" hidden>
-  <div class="row"><h2 data-text="you"></h2><button class="ico" id="settingsClose" data-label="closeSettings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="row"><h2 data-text="you"></h2><button class="ico" id="settingsClose" data-label="closeSettings"><svg viewBox="0 0 24 24" data-icon="close"></svg></button></div>
   <input id="profileName" data-label="yourName" data-hint="yourNameHint" maxlength="30" autocomplete="nickname" enterkeyhint="done">
   <div id="profileColors"></div>
   <h2 data-text="yourData"></h2><p id="dataText"></p><div class="buttons" id="dataButtons"></div>
   <h2 data-text="app"></h2><div class="buttons" id="languages" role="group" data-label="language"></div><p id="appText"></p><div class="buttons"><span class="buttons" id="appButtons"></span><a class="button" id="demoLink" href="?demo"></a></div>
+  <h2 data-text="twice"></h2><div class="buttons" id="twice" role="group" data-label="twice"></div>
   <h2 id="version"></h2><ul id="news"></ul>
 </div>
 
 <textarea id="inline" data-label="noteText" hidden></textarea>
+<input id="rename" data-label="rename" data-hint="unnamed" maxlength="40" autocomplete="off" enterkeyhint="done" hidden>
 <div id="toast" role="status"><span></span><button hidden></button></div>
 <input type="file" id="file" hidden multiple>
 </body>

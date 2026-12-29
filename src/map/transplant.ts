@@ -1,0 +1,38 @@
+import { newId, read, type Json, type Obj } from '../core/document.ts'
+import type { Store } from '../core/store.ts'
+import { MAP } from './scene.ts'
+
+export interface Place { readonly x: number; readonly y: number; readonly r: number }
+
+/**
+ * Copies a space, with everything inside, to another document: into the space `to`, or out on the map with a document of its own.
+ * Everything gets a new id: going back and forth, the same one would find what it had left behind the time before.
+ * The original is not touched. It fails, having changed nothing, when a file is not on this device and cannot be fetched.
+ * Returns the id of the copy.
+ */
+export async function transplant(store: Store, doc: string, id: string, to: { readonly id: string; readonly doc: string } | null, at: Place): Promise<string> {
+  const d = await store.load(doc), space = d && read(d, id)
+  if (!d || !space) throw new Error(`${id} is not here`)
+  const children = new Map<string, Obj[]>()
+  for (const k in d.objects) { const o = k === d.id ? undefined : read(d, k); if (o) { const p = String(o['parent']); (children.get(p) ?? children.set(p, []).get(p)!).push(o) } }
+  const inside: Obj[] = [], ids = new Map([[id, newId()]])
+  for (const next = [id]; next.length;) for (const o of children.get(next.pop()!) ?? []) if (!ids.has(o.id)) { ids.set(o.id, newId()); inside.push(o); next.push(o.id) }
+
+  const root = ids.get(id)!, target = to?.doc ?? root, refs = new Map<string, string>()
+  for (const { ref } of inside as (Obj & { ref?: Json })[]) if (typeof ref === 'string') {
+    const b = await store.getFile(doc, ref)
+    if (!b) throw new Error(`${ref} is not here`)
+    refs.set(ref, await store.putFile(target, b))
+  }
+  // the shape of its edge comes from the first id it had
+  const look = space['look'] ?? id, base: Record<string, Json> = { type: 'space', name: space['name'] ?? '', color: space['color'] ?? null, look }
+  store.change(target, root, to ? { ...base, parent: to.id, ...at } : base)
+  for (const { id: old, ...fields } of inside) {
+    const o = fields as Record<string, Json>
+    store.change(target, ids.get(old)!, { ...o, parent: ids.get(String(o['parent']))!, ...(typeof o['ref'] === 'string' && { ref: refs.get(o['ref'])! }) })
+  }
+  if (!to) store.change(MAP, root, { type: 'place', look, ...at })
+  // the colours only I see
+  for (const [old, now] of ids) { const mine = store.object(MAP, `mine_${old}`)?.['color']; if (mine) store.change(MAP, `mine_${now}`, { type: 'mine', color: mine }) }
+  return root
+}

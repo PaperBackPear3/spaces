@@ -1,3 +1,4 @@
+import { icons } from './icons.ts'
 import { language, words, type Text } from '../core/words.ts'
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T
@@ -21,9 +22,10 @@ export const crayonButton = (label: string, color: string, pressed: boolean, onT
 export const sheetButton = (label: string, color: string, pressed: boolean, onTap: () => void): HTMLButtonElement =>
   picture(label, `<rect x="-31" y="-39" width="62" height="78" rx="7" fill="${hex(color)}" stroke="#443f5c" stroke-opacity=".25" stroke-width="2.5"/>`, pressed, onTap)
 
-/** Puts the words into the page. `index.html` says which one goes where: data-text inside, data-label for screen readers, data-title, data-hint in an empty field. */
+/** Puts the words into the page. `index.html` says which one goes where: data-text inside, data-label for screen readers, data-title, data-hint in an empty field, data-icon for a drawing. */
 export function fillPage(): void {
   document.documentElement.lang = language.id
+  for (const s of document.querySelectorAll<SVGElement>('[data-icon]')) s.innerHTML = icons[s.dataset['icon'] as keyof typeof icons]
   for (const e of document.querySelectorAll<HTMLElement>('[data-text],[data-label],[data-title],[data-hint]')) {
     const { text, label, title, hint } = e.dataset as { [k: string]: Text | undefined }
     if (text) e.textContent = words[text]

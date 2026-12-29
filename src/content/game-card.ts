@@ -35,7 +35,7 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
     ratio: (_c, o) => (open(o)?.g.ratio ?? 1) * INNER + PAD + CAPTION,
     draw(c, o, w, env) {
       const p = env.theme.palette, h = w * this.ratio(c, o, env), m = open(o)
-      card(c, w, h, p.paper, 0.07)
+      card(c, w, h, p.paper)
       if (!m) return
       c.save(); c.translate(w * PAD, w * PAD); m.g.draw(c, m.s, w * INNER, p); c.restore()
       const r = m.g.result(m.s), who = r ? r.winner : m.g.turn(m.s), y = h - w * 0.045, shared = people(o) > 1
@@ -53,7 +53,7 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
       const m = open(o)
       if (!m) return true
       const k = matchOf(o)
-      if (m.g.result(m.s)) { env.change(o.id, { match: k + 1 }); return true }
+      if (m.g.result(m.s)) return false // finished: a stray tap must not wipe the result away
       const x = (u - PAD) / INNER, y = (v - PAD) / INNER
       if (y > m.g.ratio) return false // the caption is the handle for picking the card up
       const move = x < 0 || x > 1 || y < 0 ? null : m.g.hit(m.s, x, y), t = m.g.turn(m.s)
@@ -62,6 +62,7 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
       env.change(o.id, { [moveField(k, m.n)]: move, ...(people(o) > 1 && o[`s${k}_${t}`] === undefined && { [`s${k}_${t}`]: env.me }) })
       return true
     },
+    choices: (o, env) => (movesOf(o).length ? [{ label: words.newMatch, icon: 'again', act: () => env.change(o.id, { match: matchOf(o) + 1 }) }] : []),
     describe: (o) => games.list().find((g) => g.id === o['game'])?.name?.() ?? words.game,
   }
 }

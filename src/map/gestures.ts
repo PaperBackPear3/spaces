@@ -1,5 +1,6 @@
 /** Whatever takes over the finger: a thing being carried, the pen, a space being moved. */
-export interface Grip { move(x: number, y: number): void; drop(x: number, y: number): void; cancel(): void }
+/** `t` is when the finger moved, not when we got to know: on a slow phone the two are far apart. */
+export interface Grip { move(x: number, y: number, t: number): void; drop(x: number, y: number, t: number): void; cancel(): void }
 /** Two fingers on something: how much further apart they are, and how much they have turned, since they came down. */
 export interface Twist { move(scale: number, angle: number): void; end(): void }
 export interface Handlers {
@@ -51,11 +52,11 @@ export function gestures(el: HTMLElement, on: Handlers): void {
     if (!p) { if (e.pointerType === 'mouse') on.hover(e.clientX, e.clientY); return }
     const dx = e.clientX - p.x, dy = e.clientY - p.y
     p.x = e.clientX; p.y = e.clientY; moved += Math.hypot(dx, dy)
-    if (grip) { if (pointers.size === 1) grip.move(p.x, p.y); return }
+    if (grip) { if (pointers.size === 1) grip.move(p.x, p.y, e.timeStamp); return }
     if (pointers.size === 1 && !multi) {
       if (moved <= SLOP) return
       clearTimeout(timer)
-      if (e.pointerType === 'mouse' && !speed && (grip = on.mouseDrag(start.x, start.y))) { grip.move(p.x, p.y); return }
+      if (e.pointerType === 'mouse' && !speed && (grip = on.mouseDrag(start.x, start.y))) { grip.move(p.x, p.y, e.timeStamp); return }
       on.pan(dx, dy); speed = { x: dx, y: dy, t: performance.now() }
     } else if (pointers.size > 1) {
       const m = pair()
@@ -73,7 +74,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
     // the system can take the finger away at any time (a swipe from the edge, a call): nothing must be lost
     const ok = e.type === 'pointerup', g = grip
     grip = null
-    if (g) { if (ok) g.drop(e.clientX, e.clientY); else g.cancel() }
+    if (g) { if (ok) g.drop(e.clientX, e.clientY, e.timeStamp); else g.cancel() }
     else if (ok && !multi) { if (moved <= SLOP) on.tap(e.clientX, e.clientY); else if (speed && performance.now() - speed.t < 60) on.glide(speed.x, speed.y) }
   }
   el.addEventListener('pointerup', end)
@@ -83,5 +84,8 @@ export function gestures(el: HTMLElement, on: Handlers): void {
     const d = e.deltaY * (e.deltaMode ? 18 : 1)
     on.zoom(Math.exp(-Math.min(120, Math.max(-120, d)) * (e.ctrlKey ? 0.011 : 0.0026)), e.clientX, e.clientY)
   }, { passive: false })
+  // the browser must not see a scroll in a finger that lets go while moving: on Linux and Android it would then
+  // swallow the next tap, wherever it is, as if it were there to stop the scrolling
+  for (const g of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(g, (e) => { if (e.cancelable) e.preventDefault() }, { passive: false })
   for (const g of ['gesturestart', 'gesturechange', 'contextmenu']) addEventListener(g, (e) => e.preventDefault())
 }

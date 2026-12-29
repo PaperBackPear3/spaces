@@ -7,6 +7,8 @@ export interface Palette {
   /** One per player. Their marks must differ in shape too, for people who do not tell colours apart. */
   readonly players: readonly [string, string]
   readonly highlight: string
+  /** Around what has been chosen. */
+  readonly chosen: string
   /** The pastels a space can be coloured with. */
   readonly crayons: readonly string[]
   readonly sheets: readonly string[]

@@ -79,7 +79,7 @@ export default {
     const p = env.theme.palette, now = new Date(), n = shown(o, now), m = monthOf(n), most = count(o, m.prefix, env.me)
     const current = now.getFullYear() * 12 + now.getMonth(), today = n === current ? now.getDate() : n < current ? 32 : 0
     const q = w * SIDE, h = w * HEIGHT, readable = w >= 60
-    card(c, w, w * RATIO, p.paper, .07)
+    card(c, w, w * RATIO, p.paper)
     c.lineCap = c.lineJoin = 'round'
     c.strokeStyle = p.muted
     c.lineWidth = w * .013
@@ -144,6 +144,11 @@ export default {
     const field = `${m.prefix}${String(d).padStart(2, '0')}_${env.me}`
     env.change(o.id, { [field]: o[field] !== true })
     return true
+  },
+
+  choices(o, env) {
+    const now = new Date(), today = now.getFullYear() * 12 + now.getMonth()
+    return shown(o, now) === today ? [] : [{ label: words.today, icon: 'today', act: () => env.change(o.id, { month: format(today) }) }]
   },
 
   describe(o) {

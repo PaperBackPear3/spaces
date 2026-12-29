@@ -17,15 +17,15 @@ import { memory } from './storage/memory.ts'
 import pastel from './themes/pastel.ts'
 
 export const games = new Registry<Game>('games').add(
-  { id: 'tictactoe', name: () => words.tictactoe, load: async () => (await import('./games/tictactoe.ts')).default as Game },
-  { id: 'connect4', name: () => words.connect4, load: async () => (await import('./games/connect4.ts')).default as Game },
-  { id: 'dots', name: () => words.dots, load: async () => (await import('./games/dots.ts')).default as Game },
+  { id: 'tictactoe', name: () => words.tictactoe, icon: '<path d="M9.500 4v16M14.500 4v16M4 9.500h16M4 14.500h16"/>', load: async () => (await import('./games/tictactoe.ts')).default as Game },
+  { id: 'connect4', name: () => words.connect4, icon: '<rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="9.500" r="1.500"/><circle cx="15" cy="9.500" r="1.500"/><circle cx="9" cy="14.500" r="1.500"/><circle cx="15" cy="14.500" r="1.500"/>', load: async () => (await import('./games/connect4.ts')).default as Game },
+  { id: 'dots', name: () => words.dots, icon: '<path d="M6 6h12v12M6 6v12"/><circle cx="6" cy="6" r="1.300"/><circle cx="18" cy="6" r="1.300"/><circle cx="6" cy="18" r="1.300"/><circle cx="18" cy="18" r="1.300"/>', load: async () => (await import('./games/dots.ts')).default as Game },
 )
 
 /** The basic ones are built in: they show on the first frame. The others load when needed. */
 export const contents = new Registry<Content>('contents').add(
   ...[note, link, photo, file, drawing].map((c) => ({ id: c.type, load: async () => c })),
-  { id: 'calendar', name: () => words.calendar, load: async () => (await import('./content/calendar.ts')).default as Content },
+  { id: 'calendar', name: () => words.calendar, icon: '<rect x="4.500" y="6" width="15" height="13.500" rx="2.500"/><path d="M4.500 10.500h15M8.500 3.500V7M15.500 3.500V7"/>', load: async () => (await import('./content/calendar.ts')).default as Content },
 )
 
 /** Always needed, so built in: one file less that may not arrive. */

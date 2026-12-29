@@ -65,7 +65,8 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
   const add = (o: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, faces: readonly Face[], ready = true): Space => {
     const s: Space = {
       id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(read(map, `mine_${o.id}`)?.['color']) ?? null,
-      seed: seedOf(o.id), parent, spaces: [], things: [], people, faces, ready, x, y, r, X: 0, Y: 0, R: 0,
+      // one that has changed document has a new id, and keeps its shape
+      seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, faces, ready, x, y, r, X: 0, Y: 0, R: 0,
     }
     parent.spaces.push(s)
     place(s)
@@ -79,7 +80,7 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
     if (o['parent'] === MAP) put(o, MAP, root)
     if (o.type !== 'place') continue
     const at = [num(o['x'], 0), num(o['y'], 0), size(o['r'], 150)] as const
-    if (store.has(id) && !store.loaded(id)) { add({ id, type: 'space', ...heads.get(id) }, id, root, ...at, Math.max(1, store.people(id).length), [], false); continue }
+    if (store.has(id) && !store.loaded(id)) { add({ id, type: 'space', look: o['look'] ?? '', ...heads.get(id) }, id, root, ...at, Math.max(1, store.people(id).length), [], false); continue }
     const d = store.doc(id), { base, children } = d ? parse(d, store.rev(id)) : NOTHING
     if (!d || !base) continue
     const inside = store.people(id), people = Math.max(1, inside.length), me = read(map, 'me')

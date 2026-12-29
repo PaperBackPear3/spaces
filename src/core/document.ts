@@ -17,7 +17,7 @@ export interface Doc {
   objects: Record<string, Fields>
 }
 
-/** An object as the rest of the app reads it: values only. */
+/** An object as the rest of the app reads it: values only. A field cannot be taken away, so `null` means that it is not there. */
 export type Obj = { readonly id: string; readonly type: string } & { readonly [field: string]: Json | undefined }
 
 export const DELETED = '_deleted'
@@ -67,7 +67,7 @@ export function read(d: Doc, id: string): Obj | undefined {
   const fields = d.objects[id]
   if (!fields || fields[DELETED]?.[0] || typeof fields['type']?.[0] !== 'string') return undefined
   const o: Record<string, Json> = { id }
-  for (const k in fields) if (k !== 'id') o[k] = fields[k]![0]
+  for (const k in fields) if (k !== 'id' && fields[k]![0] !== null) o[k] = fields[k]![0]
   return o as Obj
 }
 

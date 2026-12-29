@@ -29,7 +29,7 @@ test('color: a space of my own does not ask for whom', async ({ hands }) => {
 test('color: it is the only thing to choose', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await hands.tap(hands.button('Colore'))
   const names = await page.locator('#look button').evaluateAll((b) => b.map((k) => k.getAttribute('aria-label') ?? k.textContent))
-  expect(names.filter((n) => !/^Colore \d+$/.test(n))).toEqual(['Per tutti', 'Solo per me', 'Elimina spazio'])
+  expect(names.filter((n) => !/^Colore \d+$/.test(n))).toEqual(['Per tutti', 'Solo per me'])
 })
 
 test('color: a change from elsewhere does not replace the buttons under the finger', async ({ hands, page }) => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { HANDLE, SIZE, around, corner } from '../../src/ui/around.ts'
+import { HANDLE, SIZE, around, corner, grid } from '../../src/ui/around.ts'
 import { Throw } from '../../src/map/throw.ts'
 
 test('around: whatever the thing and the screen, the buttons are on screen and apart', () => {
@@ -15,6 +15,17 @@ test('around: whatever the thing and the screen, the buttons are on screen and a
         for (const b of p.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= SIZE)
       }
     }
+})
+
+test('around: the menu too, out of any point of any screen', () => {
+  for (const [W, H] of [[320, 568], [390, 844], [844, 390], [780, 860], [1440, 900]] as const) for (const n of [1, 4, 9, 11]) for (let x = 0; x <= W; x += 31) for (let y = 0; y <= H; y += 29) {
+    const p = grid(n, { x, y }, W, H)
+    assert.equal(p.length, n)
+    for (const [i, a] of p.entries()) {
+      assert.ok(a.x - SIZE / 2 >= 0 && a.x + SIZE / 2 <= W && a.y - SIZE / 2 >= 70 && a.y + SIZE / 2 <= H - 80, `${W}x${H} ${n} ${x},${y}`)
+      for (const b of p.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= SIZE)
+    }
+  }
 })
 
 test('around: with room to spare they do not cover the middle of the thing', () => {

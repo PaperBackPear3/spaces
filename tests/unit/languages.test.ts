@@ -20,7 +20,7 @@ for (const l of LANGUAGES) {
 
   test(`${l.id}: texts with something inside do show it`, () => {
     const w = l.words
-    for (const f of [w.leaveSpace, w.movedInto, w.cannotOpen, w.connectTo, w.savedAlsoOn, w.take, w.unknownThing, w.mapPictures, w.spaceFile]) assert.match(f('Orto'), /Orto/)
+    for (const f of [w.leaveSpace, w.movedInto, w.cannotOpen, w.connectTo, w.savedAlsoOn, w.unknownThing, w.mapPictures, w.spaceFile]) assert.match(f('Orto'), /Orto/)
     for (const f of [w.color, w.crayon, w.sheet, w.myColor, w.seeAll]) assert.match(f(7), /7/)
     assert.ok(w.cannotOpen('').trim())
     assert.match(w.calendarBest('May', 1, [5]), /May.*5/); assert.match(w.calendarBest('May', 3, [5, 9]), /3.*5, 9/)

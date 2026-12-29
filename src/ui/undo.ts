@@ -2,11 +2,24 @@ import { $ } from './dom.ts'
 
 /** Long enough to notice, look for it and change one's mind. */
 const TIME = 30_000
-const done: { back: () => void; until: number }[] = []
-let timer = 0
+interface Done { readonly back: () => void; readonly until: number }
+const done: Done[] = []
+let timer = 0, together: (() => void)[] | null = null
 
-/** What was deleted can come back for half a minute, one thing at a time, from the latest. */
-export function undoable(back: () => void): void { done.push({ back, until: Date.now() + TIME }); show() }
+/** What was just done can be undone for half a minute, one step at a time, from the latest. The answer forgets it. */
+export function undoable(back: () => void): () => void {
+  if (together) { together.unshift(back); return () => {} }
+  const u = { back, until: Date.now() + TIME }
+  done.push(u); show()
+  return () => { const i = done.indexOf(u); if (i >= 0) { done.splice(i, 1); show() } }
+}
+/** Several changes that the person sees as one. */
+export function asOne(f: () => void): void {
+  if (together) return f()
+  const all = (together = [] as (() => void)[])
+  try { f() } finally { together = null }
+  if (all.length) undoable(() => all.forEach((b) => b()))
+}
 export function undoLast(): void { const u = done.pop(); show(); u?.back() }
 
 function show(): void {

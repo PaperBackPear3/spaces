@@ -3,9 +3,11 @@ import type { Env } from '../ports/content.ts'
 type C = CanvasRenderingContext2D
 export const font = (env: Env, px: number, weight = 600): string => `${weight} ${px}px ${env.theme.textFont},system-ui,sans-serif`
 
-export function card(c: C, w: number, h: number, fill: string, radius = 0.05): void {
-  c.fillStyle = '#443f5c1c'; c.beginPath(); c.roundRect(w * 0.012, w * 0.03, w, h, w * radius); c.fill()
-  c.fillStyle = fill; c.beginPath(); c.roundRect(0, 0, w, h, w * radius); c.fill()
+/** How round the corners are, compared with the width: the same for everything that is a sheet. */
+export const RADIUS = 0.06
+export function card(c: C, w: number, h: number, fill: string): void {
+  c.fillStyle = '#443f5c1c'; c.beginPath(); c.roundRect(w * 0.012, w * 0.03, w, h, w * RADIUS); c.fill()
+  c.fillStyle = fill; c.beginPath(); c.roundRect(0, 0, w, h, w * RADIUS); c.fill()
 }
 
 const wrapped = new Map<string, string[]>()

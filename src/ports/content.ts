@@ -1,6 +1,18 @@
 import type { Json, Obj } from '../core/document.ts'
 import type { Theme } from './theme.ts'
 
+export type Icon = 'open' | 'edit' | 'name' | 'color' | 'copy' | 'save' | 'closer' | 'straight' | 'again' | 'today' | 'move' | 'remove' | 'space' | 'draw' | 'photo' | 'paste'
+/** Something that can be done with a thing: a round button around it. */
+export interface Choice {
+  readonly label: string
+  readonly icon: Icon
+  /** A link to another site, instead of something to do here. */
+  readonly href?: string
+  /** It makes sense only on the map, not in the dump. */
+  readonly onMap?: boolean
+  act?(): void
+}
+
 /** What a content type may ask from the app. */
 export interface Env {
   readonly theme: Theme
@@ -11,6 +23,12 @@ export interface Env {
   /** The picture behind a file reference, or `undefined` until it is ready: the app redraws by itself. `w` is the width it is drawn with: only that much is prepared. */
   image(id: string, ref: string, w: number): (CanvasImageSource & { width: number; height: number }) | undefined
   notify(text: string): void
+  /** Ready-made things to do, for `choices`. */
+  edit(id: string): void
+  recolor(id: string): void
+  copy(text: string): void
+  save(id: string): void
+  closer(id: string): void
 }
 
 /**
@@ -30,6 +48,13 @@ export interface Content {
   draw(c: CanvasRenderingContext2D, o: Obj, w: number, env: Env): void
   /** Tap, with u from 0 to 1 and v from 0 to `ratio`. True when the tap was used here; otherwise the object is picked up. */
   tap?(o: Obj, u: number, v: number, env: Env): boolean
+  /**
+   * What can be done with it, at most two or three: the first is the main one, and two taps do it.
+   * Moving, resizing, straightening and deleting are the same for everything, and the app adds them.
+   */
+  choices?(o: Obj, env: Env): Choice[]
+  /** It can be turned, not only made bigger: for pictures, where there is nothing to read or to touch. */
+  readonly turns?: boolean
   /** What a screen reader says. */
   describe(o: Obj): string
 }

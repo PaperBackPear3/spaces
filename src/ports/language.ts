@@ -17,15 +17,27 @@ export interface Words {
   readonly add: string
   readonly openDump: string
   readonly dump: string
-  readonly putBack: string
   readonly edit: string
   readonly open: string
   readonly remove: string
   readonly recolor: string
+  readonly copy: string
+  readonly copied: string
+  readonly rename: string
+  readonly newMatch: string
+  readonly today: string
+  readonly pickUp: string
+  readonly sharedStays: string
+  readonly cannotMove: string
+  readonly intoDump: string
+  readonly twice: string
+  readonly askMe: string
   readonly closer: string
   readonly saveFile: string
   readonly straighten: string
   readonly resizeAndTurn: string
+  readonly resize: string
+  readonly space: string
   readonly takeOff: string
   readonly howToThrow: string
   readonly closeDump: string
@@ -47,9 +59,7 @@ export interface Words {
   leaveSpace(name: string): string
   readonly enter: string
   readonly newSpace: string
-  readonly spaceCreated: string
   readonly spaceDeleted: string
-  readonly deleteSpace: string
   /** A shared space goes away only from my map. */
   readonly takeOffMyMap: string
   readonly takenOffMyMap: string
@@ -91,7 +101,6 @@ export interface Words {
   readonly newPage: string
   seeAll(n: number): string
   /** Takes one thing out of the dump, to put it somewhere. */
-  take(thing: string): string
 
   /* games: under the board there is room for about 25 letters */
   readonly tictactoe: string

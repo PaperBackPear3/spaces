@@ -26,10 +26,30 @@ test('dump: one tap to open it, always on an empty page', async ({ hands, page }
   await hands.tap(open); await expect(sheet).toHaveValue(''); await expect(page.locator('#grid button')).toHaveCount(0)
 })
 
-test('dump: from there into a space', async ({ hands, page }) => {
-  await hands.tap(hands.button('Apri il dump')); await hands.tap(page.getByRole('button', { name: /^Vedi tutto/ }))
-  await hands.tap(hands.button('Prendi: chiamare il dentista')); await hands.tap(await hands.space('Ricette')); hands.within(4)
-  expect((await hands.thing('chiamare il dentista')).in).toBe('Ricette')
+const openAll = async (hands, page) => { await hands.tap(hands.button('Apri il dump')); await hands.tap(page.getByRole('button', { name: /^Vedi tutto/ })) }
+const DENTIST = 'chiamare il dentista'
+
+test('dump: dragged onto the map', async ({ hands, page }) => {
+  await openAll(hands, page)
+  await hands.drag(hands.button(DENTIST), [async () => ({ ...(await hands.space('Ricette')), wait: 100 })]); hands.within(3)
+  expect((await hands.thing(DENTIST)).in).toBe('Ricette'); await expect(page.locator('#dump')).toBeHidden()
+  await hands.tap(hands.button('Annulla')); expect(await hands.thing(DENTIST)).toBeUndefined(); expect((await hands.state()).dump).toBe(2)
+})
+
+test('dump: the same choices, around the thing', async ({ hands, page }) => {
+  await openAll(hands, page); const card = hands.button(DENTIST), choices = page.locator('#around > *')
+  await hands.tap(card); await expect(choices).toHaveText(['Sposta', 'Colora', 'Copia', 'Elimina'])
+  await hands.tap(hands.button('Colora')); await hands.tap(hands.button('Colore 4'))
+  await hands.hold(card); await expect(choices).toHaveCount(4); await hands.tap(hands.button('Elimina')); expect((await hands.state()).dump).toBe(1)
+  await hands.tap(hands.button('Annulla')); expect((await hands.state()).dump).toBe(2)
+  await hands.tap(card); await hands.tap(hands.button('Sposta')); await hands.tap(await hands.space('Ricette')); expect((await hands.thing(DENTIST)).in).toBe('Ricette')
+})
+
+test('dump: dropped on its button, a thing goes in', async ({ hands }) => {
+  await hands.enter('Vacanza')
+  await hands.drag(await hands.thing('la spiaggia giusta'), [hands.button('Apri il dump')]); hands.within(1)
+  expect(await hands.thing('la spiaggia giusta')).toBeUndefined(); expect((await hands.state()).dump).toBe(3)
+  await hands.tap(hands.button('Annulla')); expect((await hands.thing('la spiaggia giusta')).in).toBe('Vacanza'); expect((await hands.state()).dump).toBe(2)
 })
 
 test('move: into an inner space, one gesture', async ({ hands }) => {
@@ -60,5 +80,12 @@ test('draw: two taps and you draw', async ({ hands }) => {
   await hands.tap(hands.button('Aggiungi')); await hands.tap(hands.button('Disegna')); hands.within(2)
   const v = await hands.space('Vacanza')
   await hands.drag({ x: v.x - 40, y: v.y - 20 }, [{ x: v.x + 40, y: v.y + 30 }], { grab: 0 }); await hands.tap(hands.button('Fatto'))
+  expect((await hands.thing('disegno')).in).toBe('Vacanza')
+})
+
+test('draw: a quick stroke, then done', async ({ hands }) => {
+  await hands.enter('Vacanza'); await hands.tap(hands.button('Aggiungi')); await hands.tap(hands.button('Disegna'))
+  const v = await hands.space('Vacanza')
+  await hands.fling({ x: v.x - 60, y: v.y }, { x: 0.6, y: 0 }); await hands.tap(hands.button('Fatto'))
   expect((await hands.thing('disegno')).in).toBe('Vacanza')
 })

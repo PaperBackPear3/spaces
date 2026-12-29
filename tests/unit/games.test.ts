@@ -7,7 +7,7 @@ import tictactoe from '../../src/games/tictactoe.ts'
 import type { Game, Player } from '../../src/ports/game.ts'
 import type { Palette } from '../../src/ports/theme.ts'
 
-const P: Palette = { ink: 'ink', muted: 'muted', paper: 'paper', line: 'line', players: ['first', 'second'], highlight: 'highlight', crayons: [], sheets: [] }
+const P: Palette = { ink: 'ink', muted: 'muted', paper: 'paper', line: 'line', players: ['first', 'second'], highlight: 'highlight', chosen: '', crayons: [], sheets: [] }
 const COLORS = new Set([P.ink, P.muted, P.paper, P.line, ...P.players, P.highlight])
 
 /** A fake canvas that complains about broken numbers, drawing outside the board and handwritten colours. */

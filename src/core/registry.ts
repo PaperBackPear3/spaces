@@ -6,6 +6,8 @@ export interface Provider<T> {
   readonly id: string
   /** Only for what people can choose. A function, because the language can change. */
   name?(): string
+  /** Its drawing on the button that adds it: 24 by 24, only lines, like `src/ui/icons.ts`. Here because the provider may not be loaded yet. */
+  readonly icon?: string
   load(): Promise<T>
 }
 

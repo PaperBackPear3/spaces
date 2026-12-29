@@ -1,6 +1,7 @@
-import type { Content, Env } from '../ports/content.ts'
+import type { Choice, Content, Env } from '../ports/content.ts'
 import type { Obj } from '../core/document.ts'
 import { broken } from '../content/basic.ts'
+import { RADIUS } from '../content/paper.ts'
 import { clamp, smooth } from '../core/math.ts'
 import { words } from '../core/words.ts'
 import type { Camera } from './camera.ts'
@@ -9,7 +10,10 @@ import { colorOf, type Space, type Thing } from './scene.ts'
 /** How big, compared with the space one is inside of, a space is when it gets read: before it starts to open. */
 const NEAR = 0.3
 
-export interface Shape { readonly id: string; readonly w: number; readonly rot: number }
+export interface Shape { readonly id: string; readonly w: number; /** Only for what can be turned. */ readonly rot?: number }
+
+/** How long a thing takes to answer that it has been chosen. */
+const POP = 240
 export interface Hit { s: Space; t?: Thing; u?: number; v?: number }
 
 export const turned = (o: Obj): number => (typeof o['rot'] === 'number' && Number.isFinite(o['rot']) ? o['rot'] : 0)
@@ -27,16 +31,25 @@ export class Painter {
   onNear: (s: Space) => void = () => {}
   /** Something could not be drawn. The canvas may have been left in disorder: better to start it again. */
   onBroken: (o: Obj, e: unknown) => void = () => {}
-  /** What is in the hand, or being written, is not drawn in its place. */
+  /** What is in the hand, or being written, is neither drawn nor found in its place. */
   hidden: string | null = null
-  /** What is being touched stands out a little. */
-  raised: string | null = null
+  #chosen: { readonly id: string; readonly from: number } | null = null
   /** What is being made bigger or turned, before it is saved. */
   shape: Shape | null = null
 
   constructor(c: CanvasRenderingContext2D, cam: Camera, env: Env, contentOf: (o: Obj) => Content) { this.c = c; this.cam = cam; this.env = env; this.#contentOf = contentOf }
 
   contentOf(o: Obj): Content { return this.#broken.has(o) ? broken : this.#contentOf(o) }
+  /** What is chosen jumps up a little and gets an outline that closes in on it: the same for a thing and for a space. */
+  choose(id: string | null, calm = false): void { if (id !== this.#chosen?.id) this.#chosen = id === null ? null : { id, from: calm ? -Infinity : performance.now() } }
+  get popping(): boolean { return !!this.#chosen && performance.now() - this.#chosen.from < POP }
+  /** From 0 to 1, going a bit further before coming back. */
+  #pop(id: string): number {
+    if (this.#chosen?.id !== id) return 0
+    const t = Math.min(1, (performance.now() - this.#chosen.from) / POP) - 1
+    return 1 + 2.7 * t ** 3 + 1.7 * t ** 2
+  }
+
   /** Runs what a content does; if it fails, that thing is shown as broken and nothing else notices. */
   #safe<T>(o: Obj, f: (k: Content) => T): T {
     try { return f(this.contentOf(o)) } catch (e) {
@@ -51,24 +64,39 @@ export class Painter {
   inside(s: Space, x: number, y: number): boolean { return !s.parent || Math.hypot(x - s.X, y - s.Y) < s.R * this.env.theme.edge(s.seed, Math.atan2(y - s.Y, x - s.X)) }
   /** The deepest open space at that point. */
   spaceAt(s: Space, x: number, y: number): Space {
-    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (this.openness(k) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y) }
+    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (k.id !== this.hidden && this.openness(k) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y) }
     return s
   }
+  choicesOf(o: Obj): Choice[] { return this.#safe(o, (k) => k.choices?.(o, this.env) ?? []) }
   ratio(o: Obj): number { return this.#safe(o, (k) => k.ratio(this.c, o, this.env)) }
 
   /** What is under the finger: a thing, a closed space, or nothing. */
   hit(s: Space, x: number, y: number): Hit | null {
     for (let i = s.things.length - 1; i >= 0; i--) {
       // the point is turned back as much as the thing is turned
+      if (s.things[i]!.o.id === this.hidden) continue
       const t = s.things[i]!, w = t.w * s.R, h = this.ratio(t.o), a = -turned(t.o), dx = (x - (s.X + t.x * s.R)) / w, dy = (y - (s.Y + t.y * s.R)) / w
       const u = dx * Math.cos(a) - dy * Math.sin(a) + 0.5, v = dx * Math.sin(a) + dy * Math.cos(a) + h / 2
       if (u >= 0 && u <= 1 && v >= 0 && v <= h) return { s, t, u, v }
     }
-    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
+    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (k.id !== this.hidden && this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
     return null
   }
 
   draw(root: Space): void { this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
+  /** One that is in the hand: over everything else, wherever it says it is. */
+  carried(s: Space): void { this.#space(s, 0.85); this.c.globalAlpha = 1 }
+
+  /** Drawn with the same crayon as everything else, in the colour of the buttons that matter. */
+  #outline(pop: number, trace: (gap: number) => void): void {
+    const { c } = this, A = c.globalAlpha
+    c.save(); c.globalAlpha = A * clamp(pop, 0, 1); c.lineWidth = 5; c.lineJoin = c.lineCap = 'round'
+    c.beginPath(); trace(7 + 16 * (1 - pop)); c.closePath()
+    // a plain line under the crayon, whose grain would leave holes around something small
+    c.strokeStyle = this.env.theme.palette.chosen; c.stroke()
+    this.env.theme.stroke(c, this.env.theme.palette.chosen); c.stroke(); c.stroke()
+    c.restore()
+  }
 
   thing(o: Obj, x: number, y: number, w: number): void {
     const { c } = this
@@ -83,31 +111,42 @@ export class Painter {
   /** The whole screen is inside it, so nothing behind it can be seen. The edge waves: 0.84 is within every shape. */
   #covers(s: Space): boolean {
     const { cam } = this, r = s.R * cam.k
-    return r > cam.full && this.openness(s) === 1 && s.id !== this.raised && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.84
+    return r > cam.full && this.openness(s) === 1 && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.84
   }
 
   #inside(s: Space, A: number): void {
     // from the one that hides the others onwards
     const from = Math.max(0, s.spaces.findLastIndex((k) => this.#covers(k)))
-    for (let i = from; i < s.spaces.length; i++) this.#space(s.spaces[i]!, A)
+    for (let i = from; i < s.spaces.length; i++) if (s.spaces[i]!.id !== this.hidden) this.#space(s.spaces[i]!, A)
     const { cam } = this, f = s.R * cam.k
     for (const t of s.things) {
       if (t.o.id === this.hidden) continue
-      const now = this.shape?.id === t.o.id ? this.shape : null, w = (now?.w ?? t.w) * f, x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
+      const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
       if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
-      this.c.globalAlpha = A; this.thing(now ? { ...t.o, rot: now.rot } : t.o, x, y, t.o.id === this.raised && !now ? w * 1.05 : w)
+      const o = now?.rot === undefined ? t.o : { ...t.o, rot: now.rot }
+      this.c.globalAlpha = A; this.thing(o, x, y, w)
+      if (pop) {
+        const { c } = this, h = w * this.ratio(o)
+        c.save(); c.translate(x, y); c.rotate(turned(o))
+        this.#outline(pop, (g) => c.roundRect(-w / 2 - g, -h / 2 - g, w + 2 * g, h + 2 * g, w * RADIUS + g))
+        c.restore()
+      }
     }
   }
 
   #space(s: Space, A: number): void {
-    const { c, cam } = this, up = s.id === this.raised, x = cam.sx(s.X), y = cam.sy(s.Y), r = s.R * cam.k * (up ? 1.05 : 1)
+    const { c, cam } = this, pop = this.#pop(s.id), x = cam.sx(s.X), y = cam.sy(s.Y), r = s.R * cam.k * (1 + 0.05 * pop)
     if (r < 3 || x + r * 1.2 < 0 || x - r * 1.2 > cam.W || y + r * 1.2 < 0 || y - r * 1.2 > cam.H) return
     const open = this.openness(s)
-    c.globalAlpha = A * (up ? 0.85 : 1)
+    c.globalAlpha = A
     if (!s.ready && s.R * cam.aim.k > cam.full * NEAR && cam.meets(s.X, s.Y, s.R * 1.15)) this.onNear(s)
     if (!s.spaces.some((k) => this.#covers(k))) this.env.theme.space(c, s.seed, colorOf(s), { x, y, r, open })
     if (open > 0) this.#inside(s, A * open)
     if (open < 1) this.#name(s, x, y, r, A * (1 - open))
+    if (pop) {
+      c.globalAlpha = A
+      this.#outline(pop, (g) => { for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, d = r * this.env.theme.edge(s.seed, a) + g; c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d) } })
+    }
   }
 
   #name(s: Space, x: number, y: number, r: number, A: number): void {

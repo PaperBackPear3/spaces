@@ -7,6 +7,12 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
 
 export const NOTE_COLORS = ['#ffffff', '#ffefb8', '#dff1fb', '#fde0ec']
+/** A crayon is too strong to read on: a note takes half of it. Older notes only have the number of their paper. */
+export function noteColor(o: Obj): string {
+  const c = str(o['color'])
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return NOTE_COLORS[num(o['bg'], 0)] ?? NOTE_COLORS[0]!
+  return '#' + [1, 3, 5].map((i) => Math.round((parseInt(c.slice(i, i + 2), 16) + 255) / 2).toString(16).padStart(2, '0')).join('')
+}
 /** Where the text sits inside a note: the field used for writing goes exactly there. */
 export const NOTE = { x: 0.09, y: 0.075, width: 0.82, size: 0.105, step: 0.14 }
 
@@ -14,9 +20,13 @@ export const note: Content = {
   type: 'note',
   ratio: (c, o, env) => Math.max(0.42, 0.2 + wrap(c, env, str(o['text']), NOTE.size, NOTE.width, 14).length * NOTE.step),
   draw(c, o, w, env) {
-    card(c, w, w * this.ratio(c, o, env), NOTE_COLORS[num(o['bg'], 0)] ?? NOTE_COLORS[0]!, 0.04)
+    card(c, w, w * this.ratio(c, o, env), noteColor(o))
     lines(c, env, wrap(c, env, str(o['text']), NOTE.size, NOTE.width, 14), w, NOTE.x, 0.185, NOTE.size, NOTE.step)
   },
+  choices: (o, env) => [
+    { label: words.edit, icon: 'edit', onMap: true, act: () => env.edit(o.id) }, { label: words.recolor, icon: 'color', act: () => env.recolor(o.id) },
+    { label: words.copy, icon: 'copy', act: () => env.copy(str(o['text'])) },
+  ],
   describe: (o) => str(o['text']),
 }
 
@@ -26,10 +36,15 @@ export const link: Content = {
   ratio: (c, o, env) => 0.29 + wrap(c, env, str(o['text']), 0.1, 0.76, 3).length * 0.13,
   draw(c, o, w, env) {
     const p = env.theme.palette
-    card(c, w, w * this.ratio(c, o, env), p.paper, 0.09)
+    card(c, w, w * this.ratio(c, o, env), p.paper)
     c.fillStyle = p.players[0]; c.beginPath(); c.arc(w * 0.13, w * 0.125, w * 0.045, 0, 7); c.fill()
     lines(c, env, [site(str(o['url']))], w, 0.21, 0.155, 0.08, 0.1, p.muted, 400)
     lines(c, env, wrap(c, env, str(o['text']), 0.1, 0.76, 3), w, 0.09, 0.32, 0.1, 0.13)
+  },
+  choices(o, env) {
+    const url = str(o['url'])
+    // other people's documents may hold anything: only the web is opened
+    return [...(/^https?:\/\//i.test(url) ? [{ label: words.open, icon: 'open' as const, href: url }] : []), { label: words.copy, icon: 'copy', act: () => env.copy(url) }]
   },
   describe: (o) => str(o['text']),
 }
@@ -39,10 +54,12 @@ export const photo: Content = {
   ratio: (_c, o) => num(o['aspect'], 0.75) * 0.9 + 0.1,
   draw(c, o, w, env) {
     const h = w * this.ratio(c, o, env), m = w * 0.05, im = env.image(o.id, str(o['ref']), w)
-    card(c, w, h, env.theme.palette.paper, 0.025)
-    if (im) c.drawImage(im, m, m, w - 2 * m, h - 2 * m)
-    else { c.fillStyle = env.theme.palette.line; c.fillRect(m, m, w - 2 * m, h - 2 * m) }
+    card(c, w, h, env.theme.palette.paper)
+    c.beginPath(); c.roundRect(m, m, w - 2 * m, h - 2 * m, w * 0.025)
+    if (im) { c.save(); c.clip(); c.drawImage(im, m, m, w - 2 * m, h - 2 * m); c.restore() } else { c.fillStyle = env.theme.palette.line; c.fill() }
   },
+  turns: true,
+  choices: (o, env) => [{ label: words.closer, icon: 'closer', onMap: true, act: () => env.closer(o.id) }, { label: words.saveFile, icon: 'save', act: () => env.save(o.id) }],
   describe: (o) => str(o['name']) || words.photo,
 }
 
@@ -50,10 +67,11 @@ export const file: Content = {
   type: 'file',
   ratio: () => 0.48,
   draw(c, o, w, env) {
-    card(c, w, w * 0.48, env.theme.palette.paper, 0.07)
+    card(c, w, w * 0.48, env.theme.palette.paper)
     c.fillStyle = env.theme.palette.players[1]; c.beginPath(); c.roundRect(w * 0.08, w * 0.1, w * 0.2, w * 0.28, w * 0.03); c.fill()
     lines(c, env, wrap(c, env, str(o['name']), 0.09, 0.56, 3), w, 0.35, 0.18, 0.09, 0.12)
   },
+  choices: (o, env) => [{ label: words.saveFile, icon: 'save', act: () => env.save(o.id) }],
   describe: (o) => str(o['name']),
 }
 
@@ -70,6 +88,8 @@ export const drawing: Content = {
       c.stroke(); c.stroke()
     }
   },
+  turns: true,
+  choices: (o, env) => [{ label: words.closer, icon: 'closer', onMap: true, act: () => env.closer(o.id) }],
   describe: () => words.drawing,
 }
 
@@ -96,4 +116,4 @@ export const broken: Content = {
 }
 
 /** While the code of a content type is on its way. */
-export const waiting: Content = { type: '…', ratio: () => 1, draw: (c, _o, w, env) => card(c, w, w, env.theme.palette.paper, 0.07), describe: () => '' }
+export const waiting: Content = { type: '…', ratio: () => 1, draw: (c, _o, w, env) => card(c, w, w, env.theme.palette.paper), describe: () => '' }
