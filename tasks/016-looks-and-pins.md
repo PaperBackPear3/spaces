@@ -83,12 +83,22 @@ Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito.
 - [ ] Con una cosa in mano, il bordo dello schermo fa salire di un livello, come oggi, anche se è anche il bordo di una mattonella → `tiles: resting on the edge of the screen still goes up`
 - [ ] Uno spazio da guardare si riordina sulla mia mappa, ma non dentro → `tiles: a space to look at moves only on my map`
 - [ ] Con tutto lo schermo pieno si può ancora creare uno spazio, aprire il menu e scegliere più cose → `tiles: a full map can still be added to`
-- [ ] Si incastrano sempre, senza buchi e senza coprirsi, con ogni miscuglio delle tre misure, da uno a dodici spazi, anche girando o aprendo il telefono; tra loro c'è solo lo spazio scelto, uguale ovunque. Se il miscuglio non riempie il rettangolo, si allungano le ultime → `tiles: any mix of sizes fits together`
+- [ ] Si incastrano sempre, senza buchi e senza coprirsi, con ogni miscuglio delle tre misure, da uno a dodici spazi, anche girando o aprendo il telefono; tra loro c'è solo lo spazio scelto, uguale ovunque. Le mattonelle si dividono il rettangolo in proporzione alla loro misura, quindi un buco non può esistere → `tiles: any mix of sizes fits together`
 - [ ] Quando una cambia misura, arriva, si sposta o se ne va, le altre chiudono il buco: si muovono in poche, l'ordine resta, e il numero di quelle che cambiano posto non supera quello misurato → `tiles: few of them move`
 - [ ] Quelle che si muovono scivolano al loro posto, non saltano → `tiles: they glide to their place`
 - [ ] Mentre si tira la maniglia si vede già dove andranno le altre, prima di lasciare → `tiles: while pulling, one sees how they will settle`
 - [ ] Lo spazio tra le mattonelle e il margine attorno contano come vuoto → `tiles: the gap counts as empty`
 - [ ] Una condivisa portata al centro di un'altra dice perché non può e torna scivolando al suo posto → `tiles: a shared one does not go in`
+- [ ] Vale anche dopo aver girato o aperto il telefono, senza ricordi dello schermo di prima → `tiles: after turning the device too`
+- [ ] Quella che si tira resta dov'era mentre le altre si sistemano → `tiles: the one that changes size stays where it was`
+- [ ] Annullando, o riaprendo l'app domani, si ritrova esattamente la disposizione di prima → `tiles: going back finds exactly what there was`
+- [ ] Anche dentro uno spazio gli spazi sono mattonelle; note, foto e giochi stanno insieme in una mattonella loro, e restano dove li metto → `tiles: inside too, and the things have one of their own`
+- [ ] Aggiungendo una cosa, o lasciandola vicino al bordo, le altre note e foto non si spostano → `tiles: what is added moves nothing else`
+- [ ] Entrando in una mattonella, quelle accanto restano chiuse e non vengono lette → `tiles: what is around stays closed`
+- [ ] Una cosa portata fuori passando dal titolo arriva sulla mappa, non nella mattonella che sta sotto il titolo → `tiles: out by the title, not into what is under it`
+- [ ] Nel menu compaiono Mattonelle, Quaderno e la riga Disposizione: Libera, A incastro, Con aria → `recipe: each look is a picture with its name`, `recipe: one tap on an ingredient, and the map changes at once`
+- [ ] Anche in Mattonelle e Quaderno le parole si leggono: contrasto almeno 4,5 sui colori che si vedono davvero → `looks: words can be read on the colours that are drawn, tiles too`
+- [ ] Zoom e trascinamento restano fluidi con le mattonelle → by hand: su un telefono, mappa vera
 - [ ] Aggiungendo uno spazio si capisce dove sono finiti gli altri → by hand: una persona che non conosce l'app, con sette spazi
 
 ### Passo 4: l'interno già da fuori

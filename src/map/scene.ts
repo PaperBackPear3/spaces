@@ -12,8 +12,10 @@ export const DUMP = 'dump'
 export interface Thing { readonly o: Obj; readonly doc: string; readonly x: number; readonly y: number; readonly w: number }
 export interface Face { readonly letter: string; readonly color: string }
 export interface Person { readonly name: string; readonly color: string }
-const NOBODY: ReadonlyMap<string, Person> = new Map()
-export interface Space {
+const NOBODY: ReadonlyMap<string, Person> = new Map(), NOWHERE: Frame = { X: 0, Y: 0, R: 1 }
+/** A place on the whole map: what is in it is told from its middle, against its radius. */
+export interface Frame { X: number; Y: number; R: number }
+export interface Space extends Frame {
   readonly id: string
   readonly doc: string
   readonly name: string
@@ -32,8 +34,13 @@ export interface Space {
   readonly ready: boolean
   /** Inside its parent, which has radius 1. */
   x: number; y: number; r: number
-  /** On the whole map. */
-  X: number; Y: number; R: number
+  /** Among the tiles: which comes first, and how many shares it takes. They have their own numbers, so moving a tile moves nothing in another look. */
+  readonly order: number
+  size: number
+  /** When it is a tile: half its width and half its height on the map, and how big it is, against the screen, when one is in the space around it. */
+  tile: { hw: number; hh: number; rest: number } | null
+  /** Where its things lie: on the space itself, or on the part of it that the tiles leave free. */
+  table: Frame
 }
 
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
@@ -42,6 +49,11 @@ const size = (v: unknown, d: number) => (num(v, d) > 0 ? num(v, d) : d)
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d)
 /** The other people's documents may hold anything: a colour the theme cannot read must not reach it. */
 const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined)
+
+/** From left to right and then down, as one reads: said by where a space is and by nothing else, so the others do not move it. */
+const orderOf = (o: Obj, x: number, y: number, unit: number): number => num(o['order'], (y + 0.35 * x) / unit)
+/** The three sizes of a tile. Until somebody chooses, the nearest to how big the space is. */
+const sizeOf = (o: Obj, r: number, unit: number): number => { const v = o['size']; return v === 1 || v === 2 || v === 4 ? v : r < unit * 0.7 ? 1 : r < unit * 1.4 ? 2 : 4 }
 
 /** What a closed space shows. Kept aside, so the map can be drawn without reading what is inside. */
 export interface Head { readonly name: string; readonly color: string }
@@ -63,15 +75,18 @@ function parse(d: Doc, rev: number): Parsed {
 
 /** Builds the tree of spaces from the documents. Cheap, and done again only when something changes. */
 export function build(store: Store, colors: readonly string[], heads: ReadonlyMap<string, Head> = new Map()): Space {
-  const root: Space = { id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1 }
+  const root: Space = { id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1, order: 0, size: 1, tile: null, table: { X: 0, Y: 0, R: 1 } }
   const map = store.doc(MAP)
   if (!map) return root
-  const add = (o: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
+  /** `at` is where its place is written. */
+  const add = (o: Obj, at: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
     const s: Space = {
       id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(read(map, `mine_${o.id}`)?.['color']) ?? null,
       // one that has changed document has a new id, and keeps its shape
       seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, who, faces: [...who.values()].map(({ name, color }) => ({ letter: ([...name][0] ?? '?').toUpperCase(), color })), ready, x, y, r, X: 0, Y: 0, R: 0,
+      order: orderOf(at, x, y, parent.parent ? 0.22 : 150), size: sizeOf(at, r, parent.parent ? 0.22 : 150), tile: null, table: NOWHERE,
     }
+    s.table = s
     parent.spaces.push(s)
     place(s)
     return s
@@ -84,7 +99,7 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
     if (o['parent'] === MAP) put(o, MAP, root)
     if (o.type !== 'place') continue
     const at = [num(o['x'], 0), num(o['y'], 0), size(o['r'], 150)] as const
-    if (store.has(id) && !store.loaded(id)) { add({ id, type: 'space', look: o['look'] ?? '', ...heads.get(id) }, id, root, ...at, Math.max(1, store.people(id).length), NOBODY, false); continue }
+    if (store.has(id) && !store.loaded(id)) { add({ id, type: 'space', look: o['look'] ?? '', ...heads.get(id) }, o, id, root, ...at, Math.max(1, store.people(id).length), NOBODY, false); continue }
     const d = store.doc(id), { base, children } = d ? parse(d, store.rev(id)) : NOTHING
     if (!d || !base) continue
     const inside = store.people(id), people = Math.max(1, inside.length), me = read(map, 'me')
@@ -95,10 +110,10 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
     const fill = (s: Space, path: ReadonlySet<string>) => {
       for (const c of children.get(s.id) ?? []) {
         if (c.type !== 'space') put(c, id, s)
-        else if (!path.has(c.id)) fill(add(c, id, s, num(c['x'], 0), num(c['y'], 0), size(c['r'], 0.22), people, who), new Set(path).add(c.id))
+        else if (!path.has(c.id)) fill(add(c, c, id, s, num(c['x'], 0), num(c['y'], 0), size(c['r'], 0.22), people, who), new Set(path).add(c.id))
       }
     }
-    fill(add(base, id, root, ...at, people, who), new Set([id]))
+    fill(add(base, o, id, root, ...at, people, who), new Set([id]))
   }
   root.things.sort((a, b) => num(a.o['z'], 0) - num(b.o['z'], 0))
   return root
@@ -109,6 +124,14 @@ export function place(s: Space): void {
   const p = s.parent
   if (p) { s.X = p.X + s.x * p.R; s.Y = p.Y + s.y * p.R; s.R = s.r * p.R }
   s.spaces.forEach(place)
+}
+
+/** The radius that the numbers inside a space are told against. The map itself has none: there they are pixels. */
+export const unit = (s: Space): number => (s.parent ? s.R : 1)
+/** Takes it somewhere else, with everything inside as it is. */
+export function put(s: Space, X: number, Y: number, R: number): void {
+  const from = { X: s.X, Y: s.Y, R: s.R }, f = R / from.R, move = (q: Frame): void => { q.X = X + (q.X - from.X) * f; q.Y = Y + (q.Y - from.Y) * f; q.R *= f }
+  for (const k of all(s)) { move(k); if (k.table !== k) move(k.table); if (k.tile) k.tile = { ...k.tile, hw: k.tile.hw * f, hh: k.tile.hh * f } }
 }
 
 export const colorOf = (s: Space): string => s.mine ?? s.color

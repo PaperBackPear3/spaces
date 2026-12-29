@@ -7,11 +7,13 @@ import { looks as engine, themeOf } from '../../src/themes/engine.ts'
 import { deepen, lighten } from '../../src/themes/color.ts'
 import { shapeOf } from '../../src/themes/hand.ts'
 import { CRAYONS, depth, FILLS, heaviest, PALETTES, SHEETS } from '../../src/themes/ingredients.ts'
+import mosaic from '../../src/themes/mosaic.ts'
+import notebook from '../../src/themes/notebook.ts'
 import pastel from '../../src/themes/pastel.ts'
 import { colorsFrom } from '../../src/themes/photo.ts'
 import type { Recipe } from '../../src/ports/theme.ts'
 
-const looks = { pastel, cutouts }
+const looks = { pastel, cutouts }, all = { ...looks, mosaic, notebook }
 const light = (h: string): number => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number]; return 0.2126 * r + 0.7152 * g + 0.0722 * b }
 const contrast = (a: string, b: string): number => { const [x, y] = [light(a), light(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
 
@@ -34,6 +36,7 @@ test('looks: a broken recipe becomes pastel, value by value', () => {
   for (const bad of [undefined, null, 'cutouts', 7, [], {}, { shape: 'constructor', fill: '__proto__', edge: 3, palette: ['tempera'], letters: null }]) assert.equal(themeOf(bad), usual)
   const mixed = themeOf({ ...cutouts, shape: 'from the future', extra: { a: 1 } })
   assert.equal(mixed.edge(1, 2), usual.edge(1, 2)); assert.equal(mixed.palette.ink, themeOf(cutouts).palette.ink); assert.equal(mixed.titleFont, themeOf(cutouts).titleFont)
+  const { layout, ...before } = cutouts; assert.equal(themeOf(before), themeOf(cutouts), `a look saved before the tiles is ${layout}`); assert.equal(themeOf({ ...pastel, layout: 'piled' }).tiles, null)
   assert.equal(themeOf({ ...cutouts }), themeOf(cutouts), 'the same recipe is the same look, whoever wrote it')
 })
 
@@ -54,9 +57,11 @@ function read4(recipe: Recipe): void {
   for (const c of CRAYONS) { const k = t.tint(c); on('a space', lighten(k, f.base)); on('its heaviest stroke', heaviest(k, f, depth(k, f, ink))); on('behind a name', t.halo(c)); on('a note', noteColor({ id: 'n', type: 'note', color: c }, t)) }
 }
 
+test('looks: words can be read on the colours that are drawn, tiles too', () => { for (const recipe of Object.values(all)) read4(recipe) })
+
 test('recipe: the dice only throws what can be read', () => {
   let look: Recipe = pastel; const seen = new Set<string>()
-  for (let i = 0; i < 3000; i++) { const next = engine.random(look); assert.notEqual(themeOf(next), themeOf(look), 'never the same twice in a row'); read4(next); seen.add(themeOf(next).id); look = next }
+  for (let i = 0; i < 3000; i++) { const next = engine.random(look); assert.notEqual(themeOf(next), themeOf(look), 'never the same twice in a row'); assert.equal(next.layout === 'free', next.shape !== 'square', 'only squares fit one against the other'); read4(next); seen.add(themeOf(next).id); look = next }
   assert.ok(seen.size > 500, `${seen.size} different ones`)
   // by hand one can also put together what the dice never would
   for (const fill of engine.parts.fill) for (const palette of Object.keys(PALETTES)) read4({ ...pastel, fill, palette: palette as Recipe['palette'] })

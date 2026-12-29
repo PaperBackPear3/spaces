@@ -14,7 +14,8 @@ export interface Palette {
   readonly sheets: readonly string[]
 }
 
-export interface Area { readonly x: number; readonly y: number; readonly r: number; readonly open: number }
+/** Where a space is on screen: a circle, or stretched to `rx` and `ry`, and then `r` is only how big its strokes are. */
+export interface Area { readonly x: number; readonly y: number; readonly r: number; readonly open: number; readonly rx?: number; readonly ry?: number }
 
 /** What a look is made of. Every language has a name for each. */
 export interface Ingredients {
@@ -23,6 +24,8 @@ export interface Ingredients {
   readonly edge: 'crayon' | 'none' | 'ink' | 'stitched' | 'shadow'
   readonly palette: 'pastel' | 'majolica' | 'tempera' | 'highlighter' | 'sand' | 'photo'
   readonly letters: 'hand' | 'round' | 'book' | 'typewriter'
+  /** Where the spaces are: where people put them, or as tiles that fill the screen, with room between them or not. */
+  readonly layout: 'free' | 'tiles' | 'spaced'
 }
 export type Part = keyof Ingredients
 /** Taken from a photo. */
@@ -33,6 +36,8 @@ export interface Recipe extends Ingredients {
   readonly radii?: readonly number[]
   /** For the palette `photo`, in the same way. */
   readonly colors?: Colors
+  /** What is drawn on the sheet, when it is not plain. */
+  readonly ground?: 'squared'
 }
 
 /** What the map looks like. The map knows where things are, the theme knows how they are drawn. */
@@ -42,6 +47,8 @@ export interface Theme {
   readonly palette: Palette
   readonly titleFont: string
   readonly textFont: string
+  /** When the spaces are tiles: how many pixels are left between one and the next. */
+  readonly tiles: number | null
   /** How this look shows a colour that has been saved: its own version of the crayons and of the sheets, any other colour as it is. */
   tint(color: string): string
   /** The sheets of paper that lie on the map: how round their corners are, compared with their width, the colour of their shadow, and of the line around them when there is one. */
@@ -52,6 +59,8 @@ export interface Theme {
   edge(seed: number, angle: number): number
   /** The directions to go through to trace that edge: its corners, or many when it is a curve. */
   turns(seed: number): readonly number[]
+  /** What the sheet everything lies on has drawn on it: `x`, `y` and `r` move and grow with the map. */
+  ground(c: CanvasRenderingContext2D, W: number, H: number, at: { readonly x: number; readonly y: number; readonly r: number }): void
   space(c: CanvasRenderingContext2D, seed: number, color: string, a: Area): void
   stroke(c: CanvasRenderingContext2D, color: string): void
   /** The glow behind the name of a space. */

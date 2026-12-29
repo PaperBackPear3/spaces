@@ -15,9 +15,11 @@ import { Camera } from './map/camera.ts'
 import { arrange } from './map/arrange.ts'
 import { gestures, type Grip, type Twist } from './map/gestures.ts'
 import { Images, shrink } from './map/images.ts'
+import { body } from './map/outline.ts'
 import { Painter, turned } from './map/painter.ts'
 import { Throw, type Speed } from './map/throw.ts'
-import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, type Head, type Space, type Thing } from './map/scene.ts'
+import { Tiles, byOrder, orders, type Border, type Setting } from './map/tiles.ts'
+import { DUMP, MAP, all, build, colorOf, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
@@ -66,7 +68,7 @@ const env: Env = {
   image(id, ref, w) {
     // what is in the hand does not grow with the map
     if (held && inHand(id)) return images.get(whole(id)?.doc ?? held.doc, ref, w * D)
-    const f = findThing(root, id), stays = !f || cam.meets(f.s.X + f.t.x * f.s.R, f.s.Y + f.t.y * f.s.R, f.t.w * f.s.R)
+    const f = findThing(root, id), stays = !f || cam.meets(f.s.table.X + f.t.x * f.s.table.R, f.s.table.Y + f.t.y * f.s.table.R, f.t.w * f.s.table.R)
     return images.get(f?.t.doc ?? MAP, ref, stays ? (w * D * cam.aim.k) / cam.k : 0)
   },
   notify: (text) => say(text),
@@ -91,6 +93,7 @@ const painter = new Painter(ctx, cam, env, contentOf)
 let untidy = false
 painter.onBroken = (o, e) => { console.error(`${o.type} ${o.id}`, e); untidy = true; redraw() }
 painter.onNear = (s) => need(s.id)
+painter.bars = bars
 
 /* ---------- spaces are read when one gets near them: until then, their name and colour are enough ---------- */
 
@@ -109,6 +112,28 @@ function keepHeads(): void {
   if (news && !demo) try { localStorage.setItem(HEADS, JSON.stringify(Object.fromEntries(heads))) } catch { /* they will be read from the spaces */ }
 }
 
+/* ---------- in some looks the spaces are tiles: where they are on screen is worked out, and what is written of them does not change ---------- */
+
+const tiles = new Tiles(), TILES = 'spaces.tiles'
+if (!demo) try { tiles.load(localStorage.getItem(TILES) ?? '[]') } catch { /* only how they were cut: they are cut again */ }
+const tiled = (): boolean => theme.tiles !== null
+/** While writing the keyboard takes half of the screen: the tiles stay as they were. */
+let area = { W: 1, H: 1, full: 1 }
+const setting = (): Setting => ({ ...area, top: bars.top, bottom: bars.bottom, gap: theme.tiles ?? 0, ratio: (s, i) => painter.ratio(s.things[i]!.o), calm: calm() })
+/** One step of those that are moving. The view stays on the one it is in, or is going to. */
+function slide(): void {
+  const { x, y, k } = cam.aim, s = painter.spaceAt(root, x, y, k), was = { X: s.X, Y: s.Y, R: s.R }, arriving = painter.spaceAt(root, cam.x, cam.y) !== s
+  tiles.lay(root, setting())
+  if (s.parent && (s.X !== was.X || s.Y !== was.Y || s.R !== was.R)) cam.follow(was, s, arriving)
+}
+/** Where a space being carried would go between two others, instead of into one. */
+function borderAt(x: number, y: number, moving: ReadonlySet<string>): Border | null {
+  if (!tiled()) return null
+  return tiles.border(painter.spaceAt(root, x, y), x, y, moving, ((theme.tiles ?? 0) + 10) / cam.k, 64 / cam.k, setting())
+}
+/** After all the others. */
+const last = (p: Space, n = 1): number[] => orders([...p.spaces].sort(byOrder).at(-1), undefined, n)
+
 /* ---------- redrawing: only when something changed ---------- */
 
 let dirty = false, scheduled = false, D = 1
@@ -117,21 +142,24 @@ function frame(t: number): void {
   scheduled = false
   if (cam.step(t)) dirty = true
   if (carrying) hover(t)
-  if (flying.length || painter.popping || returning) dirty = true
+  if (flying.length || painter.popping || returning || tiles.moving) dirty = true
   if (dirty) { dirty = false; paint() }
-  if (!cam.still || carrying || flying.length || painter.popping || returning) { scheduled = true; requestAnimationFrame(frame) }
+  if (!cam.still || carrying || flying.length || painter.popping || returning || tiles.moving) { scheduled = true; requestAnimationFrame(frame) }
 }
 
 function refresh(): void {
   if (!stale) return
   stale = false
+  const laid = tiled()
   const { x, y, k } = cam.aim, wear = looks.of(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(root, x, y, k)
   if (wear !== theme) { theme = wear; dress() }
   root = build(store, P.crayons, heads)
   keepHeads()
-  if (sizing) { const s = findSpace(root, sizing.id); if (s) { s.r = sizing.r; place(s) } }
+  if (sizing) { const s = findSpace(root, sizing.id); if (s) { if (sizing.size) s.size = sizing.size; else { s.r = sizing.r; place(s) } } }
+  if (tiled()) { if (!laid) tiles.settle(); tiles.lay(root, setting()); if (tiles.news && !demo) try { localStorage.setItem(TILES, tiles.save()) } catch { /* see above */ } } else tiles.moving = false
   // moved from elsewhere, or by going back: who is in it stays in it. If it is gone, what it was in counts
   for (let p: Space | null | undefined = was; p?.parent; p = p.parent) { const s = findSpace(root, p.id); if (s) { if (s.X !== p.X || s.Y !== p.Y || s.R !== p.R) cam.follow(p, s); break } }
+  if (laid !== tiled() && !was?.parent) cam.jump(cam.home(root))
   if (pressed && !findSpace(root, pressed) && !whole(pressed)) press(null)
   // somebody else may have taken them away
   if (picked && !held) { const n = picked.size; for (const id of picked) if (!findSpace(root, id) && !findThing(root, id)) picked.delete(id); if (picked.size !== n) showMany() }
@@ -171,10 +199,13 @@ function paint(): void {
   try { compose() } catch (e) { untidy = true; console.error(e) }
 }
 function compose(): void {
+  if (!stale && tiles.moving) slide()
   refresh()
   ctx.setTransform(D, 0, 0, D, 0, 0)
   ctx.globalAlpha = 1; ctx.fillStyle = theme.tint(sheet()); ctx.fillRect(0, 0, cam.W, cam.H)
+  theme.ground(ctx, cam.W, cam.H, { x: cam.sx(0), y: cam.sy(0), r: 190 * cam.k })
   painter.draw(root)
+  if (carrying) drawBorder()
   if (carried) drawCarried()
   if (returning) drawReturn()
   if (strokes) {
@@ -222,14 +253,18 @@ function resize(): void {
   const w = innerWidth, h = innerHeight
   if (!w || !h) return
   refresh()
-  const full = cam.full, far = first || cam.k < cam.home(root).k * 1.15
+  const full = cam.full, far = first || cam.k < cam.home(root).k * 1.15, s = far || typing() || !tiled() ? null : current()
+  const from = s && { id: s.id, x: (cam.x - s.X) / s.R, y: (cam.y - s.Y) / s.R, k: (cam.k * s.R) / full }
   cam.W = w; cam.H = h
   // more than two pixels per point cannot be seen, and costs time and battery
   D = Math.min(devicePixelRatio || 1, 2)
   const css = getComputedStyle(document.documentElement), inset = (k: string) => parseFloat(css.getPropertyValue(k)) || 0
   bars.top = 76 + inset('--t'); bars.bottom = 88 + inset('--b')
+  if (first || !typing()) { area = { W: w, H: h, full: cam.full }; if (tiled()) { tiles.settle(); stale = true; refresh() } }
   canvas.width = w * D; canvas.height = h * D
-  if (far && !typing()) cam.jump(cam.home(root)); else if (!first && !typing()) cam.k *= cam.full / full
+  const now = from && findSpace(root, from.id)
+  if (now) cam.jump({ x: now.X + from.x * now.R, y: now.Y + from.y * now.R, k: (from.k * cam.full) / now.R })
+  else if (far && !typing()) cam.jump(cam.home(root)); else if (!first && !typing()) cam.k *= cam.full / full
   first = false
   dirty = false; paint()
 }
@@ -254,17 +289,35 @@ function letGo(): void { held = null; carrying = false; over = null; hide(); sho
 /** Over the button of the dump, or nearly. */
 function onDump(x: number, y: number): boolean { const b = $('toDump').getBoundingClientRect(), m = 10; return x > b.left - m && x < b.right + m && y > b.top - m && y < b.bottom + m }
 
-/** Position and size inside `s` of something that should be `px` wide on screen. */
-function spot(s: Space, x: number, y: number, px: number): Record<string, Json> {
-  return { parent: s.id, x: (x - s.X) / s.R, y: (y - s.Y) / s.R, w: s.parent ? clamp(px / (s.R * cam.k), 0.12, px > 180 ? 0.62 : 0.34) : px / cam.k, z: Date.now() }
+interface Spot extends Point { readonly w: number }
+/** Position and size inside `s` of something that should be `px` wide on screen. `o`: what it is, when it is known. */
+function spot(s: Space, x: number, y: number, px: number, o?: Obj): Record<string, Json> {
+  const { X, Y, R } = s.table, w = s.parent ? clamp(px / (R * cam.k), 0.12, px > 180 ? 0.62 : 0.34) : px / (R * cam.k), at = { parent: s.id, x: (x - X) / R, y: (y - Y) / R, w, z: Date.now() }
+  // among the tiles there is one for the things: outside it, they go next to the others
+  if (!s.spaces[0]?.tile) return at
+  if (!s.things.length || !tiles.onTable(s, x, y)) return { ...at, ...beside(s, w) }
+  // whole inside it: otherwise all the others would move to make room
+  const q = tiles.room(s), wide = o && s.things.some((t) => t.o.id === o.id) ? Number(o['w']) || w : w, hw = (wide * R) / 2, hh = hw * (o ? painter.ratio(o) : 0.6), into = (v: number, low: number, long: number, half: number): number => (long < 2 * half ? low + long / 2 : clamp(v, low + half, low + long - half))
+  return q ? { ...at, x: (into(x, q.x, q.w, hw) - X) / R, y: (into(y, q.y, q.h, hh) - Y) / R } : at
 }
+/** A free place near the other things of `s`: inside their tile, a little smaller if that is enough to stay there, so that none of the others moves. */
+function beside(s: Space, w: number): Spot {
+  const l = s.things, n = l.length || 1, x0 = l.reduce((t, k) => t + k.x, 0) / n, y0 = l.reduce((t, k) => t + k.y, 0) / n, q = tiles.room(s), { X, Y, R } = s.table
+  const free = (x: number, y: number, w: number): boolean => l.every((k) => Math.abs(k.x - x) >= (k.w + w) * 0.52 || Math.abs(k.y - y) >= (k.w * painter.ratio(k.o) + w) * 0.52)
+  const inside = (x: number, y: number, w: number): boolean => !q || (Math.abs(X + x * R - q.x - q.w / 2) <= (q.w - w * R) / 2 && Math.abs(Y + y * R - q.y - q.h / 2) <= (q.h - w * R) / 2)
+  const look = (w: number, ok: (x: number, y: number, w: number) => boolean): Spot | null => { for (let i = 0; i < 900; i++) { const a = i * 0.6, d = i ? w * 0.09 * Math.sqrt(i) : 0, x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d; if (ok(x, y, w) && free(x, y, w)) return { x, y, w } } return null }
+  for (const k of q ? [1, 0.85, 0.7, 0.55] : []) { const p = look(w * k, inside); if (p) return p }
+  return look(w, () => true) ?? { x: x0, y: y0, w }
+}
+/** The closed space of `s` where one lets go. Whoever has just come out by the title wants it out: not in the tile that happens to be under the title. */
+const under = (s: Space, x: number, y: number): Space | undefined => (risen && tiled() ? undefined : closedAt(s, x, y))
 /** The closed space of `s` at that point. */
 const closedAt = (s: Space, x: number, y: number): Space | undefined => s.spaces.find((k) => !painter.hidden.has(k.id) && painter.inside(k, x, y))
 const widthOf = (o: Obj): number => contentOf(o).comfort ?? 150
 
 function dropAt(sx: number, sy: number): void {
   if (held!.many) return dropMany(sx, sy)
-  const h = held!, x = cam.wx(sx), y = cam.wy(sy), s = painter.spaceAt(root, x, y), k = closedAt(s, x, y)
+  const h = held!, x = cam.wx(sx), y = cam.wy(sy), s = painter.spaceAt(root, x, y), k = under(s, x, y)
   letGo()
   if (!onDump(sx, sy) && onlyLook((k ?? s).doc)) return
   if (onDump(sx, sy)) {
@@ -277,7 +330,7 @@ function dropAt(sx: number, sy: number): void {
     void moveTo(h, k.doc, { parent: k.id, x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, w: 0.3, z: Date.now() })
     say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) })
   } else {
-    const at = spot(s, x, y, widthOf(h.o))
+    const at = spot(s, x, y, widthOf(h.o), h.o)
     if (s.id === h.parent) delete at['w']
     void moveTo(h, s.doc, at)
   }
@@ -296,7 +349,7 @@ function deleteThing(o: Obj, doc: string): void { store.remove(doc, o.id); say(w
 
 /** While carrying, the view follows: stopping on a space goes in; on the edge of the screen, on what is outside, or on the title, goes out.
  * Close to something the edge scrolls first, until there is no more of that space on that side. */
-let edge = 0, climbed = false
+let edge = 0, climbed = false, risen = false
 function hover(t: number): void {
   if (!cam.still) return
   const { x, y } = pointer, e = 24, inTitle = y < 70 && x < cam.W * 0.6, dump = !!held && onDump(x, y), s = current()
@@ -308,20 +361,28 @@ function hover(t: number): void {
   else if (s.parent && !(s.R * cam.k > cam.full * 1.15 && painter.inside(s, cam.wx(x + dx * 30), cam.wy(y + dy * 30)))) {
     if (t - edge > 300) { edge = 0; climbed = true; over = null; return enter(s.parent) }
   // who has just come out by staying on the edge has not asked to scroll the map too
-  } else if (t - edge > 200 && !climbed) { cam.pan(-dx * 7, -dy * 7); dirty = true }
+  // the tiles are all there already
+  } else if (t - edge > 200 && !climbed && !(tiled() && !s.parent && cam.k < 1.15)) { cam.pan(-dx * 7, -dy * 7); dirty = true }
   // nor to go into what the edge has brought under the finger
-  if (climbed) { over = null; return }
+  if (!inTitle) risen = false
+  if (climbed || (risen && !s.parent)) { over = null; return }
   const wx = cam.wx(x), wy = cam.wy(y), on = painter.spaceAt(root, wx, wy)
   const target = inTitle && s.parent ? s.parent : closedAt(on, wx, wy) ?? (on !== s && [root, ...pathOf(s)].includes(on) ? on : undefined)
+  if (borderOf(wx, wy)) { over = null; return }
   // said while there is still time to go elsewhere, and the view does not follow where it cannot be left
   const moving = carried && target && findSpace(root, carried.id), no = moving && whyNot(moving, target)
-  if (no) { if (over?.id !== target.id) { over = { id: target.id, t: Infinity }; cannot(no) } return }
+  if (no) {
+    // among the tiles one is always over some other: it is said when the finger stops
+    if (over?.id !== target.id) over = { id: target.id, t: tiled() ? t : -1e9 }
+    if (t - over.t > 300) { if (over.t !== Infinity) cannot(no); over = { id: target.id, t: Infinity } }
+    return
+  }
   if (target?.id !== over?.id) over = target ? { id: target.id, t } : null
-  else if (target && t - over!.t > 500) { over = null; enter(target) }
+  else if (target && t - over!.t > 500) { over = null; risen = inTitle; enter(target) }
 }
 function lift(o: Obj, doc: string, x: number, y: number, many?: readonly string[]): Grip {
   const hand = new Throw()
-  pointer = { ...pointer, x, y }; carrying = true; take(o, doc, many)
+  pointer = { ...pointer, x, y }; carrying = true; risen = false; take(o, doc, many)
   const show = handful()
   return {
     move(x, y, t) { pointer.x = x; pointer.y = y; hand.move(x, y, t); redraw() },
@@ -370,15 +431,29 @@ function holdThing(s: Space, t: Thing, px: number, py: number): Grip {
   }
 }
 /** A space in the hand, as big as it was on screen; `dx` and `dy` go from the finger to its middle. */
-let carried: { readonly id: string; readonly r: number; readonly dx: number; readonly dy: number } | null = null
+let carried: { readonly id: string; readonly r: number; readonly dx: number; readonly dy: number; /** How much smaller it is in the hand: a tile may be as big as half of the screen, and would hide where it is going. */ readonly small: number; readonly from: number } | null = null
+const inHandNow = (): Frame => { const { r, dx, dy, small, from } = carried!, q = Math.min(1, (performance.now() - from) / 180), f = 1 + (small - 1) * (1 - (1 - q) ** 3); return { X: cam.wx(pointer.x + dx * f), Y: cam.wy(pointer.y + dy * f), R: (r * f) / cam.k } }
 function drawCarried(): void {
-  const { id, r, dx, dy } = carried!, s = findSpace(root, id)
+  const s = findSpace(root, carried!.id), at = inHandNow()
   if (!s) return
-  s.X = cam.wx(pointer.x + dx); s.Y = cam.wy(pointer.y + dy); s.R = r / cam.k; s.spaces.forEach(place)
+  put(s, at.X, at.Y, at.R)
   painter.carried(s)
 }
+/** The border where what is in the hand would go. Things have no place among the tiles. */
+function borderOf(x: number, y: number): Border | null {
+  const ids = carried ? [carried.id] : (held?.many ?? []), b = ids.length && tiled() && !risen ? borderAt(x, y, new Set(ids)) : null, them = b ? ids.flatMap((id) => findSpace(root, id) ?? []) : []
+  return b && !store.sealed(b.p.parent ? b.p.doc : MAP) && them.some((s) => !whyNot(s, b.p) && !pathOf(b.p).includes(s)) ? b : null
+}
+function drawBorder(): void {
+  const b = cam.still && !onDump(pointer.x, pointer.y) ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y)) : null
+  if (!b) return
+  const [x0, y0, x1, y1] = b.line, g = (theme.tiles ?? 0) / 2, side = x0 === x1, s = side ? (Math.abs(x0 - b.k.X) > 0 && x0 > b.k.X ? g : -g) : y0 > b.k.Y ? g : -g, at = (v: number, m: number) => clamp(v, 5, m - 5)
+  ctx.save(); ctx.lineCap = 'round'; ctx.beginPath()
+  ctx.moveTo(at(cam.sx(x0) + (side ? s : 8), cam.W), at(cam.sy(y0) + (side ? 8 : s), cam.H)); ctx.lineTo(at(cam.sx(x1) + (side ? s : -8), cam.W), at(cam.sy(y1) + (side ? -8 : s), cam.H))
+  ctx.lineWidth = 11; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.lineWidth = 6; ctx.strokeStyle = P.chosen; ctx.stroke(); ctx.restore()
+}
 function holdSpace(s: Space, px: number, py: number, show = true): Grip {
-  const id = s.id, hand = new Throw(), r = s.R * cam.k, dx = cam.sx(s.X) - px, dy = cam.sy(s.Y) - py
+  const id = s.id, hand = new Throw(), r = s.R * cam.k, dx = cam.sx(s.X) - px, dy = cam.sy(s.Y) - py, small = s.tile ? Math.min(1, 110 / (Math.max(s.tile.hw, s.tile.hh) * cam.k)) : 1
   let moved = false, stuck = false
   if (show) { press(id); offerMore(true) }
   const stop = () => { carried = null; carrying = false; over = null; hide(); stale = true; redraw() }
@@ -386,27 +461,40 @@ function holdSpace(s: Space, px: number, py: number, show = true): Grip {
     move(x, y, t) {
       hand.move(x, y, t)
       if (stuck) return
-      if (!moved) { if (Math.hypot(x - px, y - py) < 8) return; if (onlyLook(homeOf(s))) { press(null); stuck = true; return } moved = true; press(null); closeLook(); carried = { id, r, dx, dy }; carrying = true; hide(id) }
+      if (!moved) { if (Math.hypot(x - px, y - py) < 8) return; if (onlyLook(homeOf(s))) { press(null); stuck = true; return } moved = true; press(null); closeLook(); pointer.x = x; pointer.y = y; carried = { id, r, dx, dy, small, from: performance.now() }; carrying = true; risen = false; hide(id) }
       pointer.x = x; pointer.y = y; redraw()
     },
     drop(x, y, t) {
       if (!moved) return offerMore()
-      const v = hand.away(x, y, t, cam.W, cam.H), wx = cam.wx(x), wy = cam.wy(y), to = painter.spaceAt(root, wx, wy), k = closedAt(to, wx, wy)
+      const v = hand.away(x, y, t, cam.W, cam.H), wx = cam.wx(x), wy = cam.wy(y), to = painter.spaceAt(root, wx, wy), k = under(to, wx, wy), at = moved && inHandNow(), b = v ? null : borderOf(wx, wy)
       stop(); refresh()
       const s = findSpace(root, id)
-      if (!s) return
-      if (!v) return dropSpace(s, to, k, cam.wx(x + dx), cam.wy(y + dy), r / cam.k)
-      const color = colorOf(s), { seed } = s
-      deleteSpace(s); flyAway(x + dx, y + dy, v, (x, y) => theme.space(ctx, seed, color, { x, y, r, open: 0 }))
+      if (!s || !at) return
+      if (b) return dropBeside(s, b, at)
+      if (!v) return dropSpace(s, to, k, at.X, at.Y, at.R)
+      const color = colorOf(s), { seed } = s, f = (at.R / s.R) * cam.k, o = body(theme, s), rx = o.rx * f, ry = o.ry * f
+      deleteSpace(s); flyAway(cam.sx(at.X), cam.sy(at.Y), v, (x, y) => theme.space(ctx, seed, color, { x, y, r: Math.min(rx, ry), rx, ry, open: 0 }))
     },
     cancel() { press(null); stop() },
   }
 }
+/** Among the tiles, on that border. */
+function dropBeside(s: Space, b: Border, at: Frame): void {
+  const { p } = b, l = [...p.spaces].sort(byOrder), i = l.findIndex((k) => k.id === s.id)
+  // already there
+  if (i >= 0 && l[i - 1]?.id === b.between[0]?.id && l[i + 1]?.id === b.between[1]?.id) return glideBack(s, at.X, at.Y, at.R)
+  tiles.join([s.id], b, setting())
+  if (p.id === s.parent!.id) { revise(homeOf(s), s.id, { order: b.order }); return fromHand(s, at) }
+  void moveSpace(s, p, { ...freeSpot(p, 0, 0, p.parent ? 0.22 : 150), order: b.order })
+}
+/** It glides from the hand to its place, instead of appearing there. */
+function fromHand(s: Space, at: Frame): void { stale = true; refresh(); const k = findSpace(root, s.id); if (k?.tile && !calm()) { tiles.from(k, at); stale = true } redraw() }
 /** Down in `to`, or into `k` when it was let go over a closed one. */
 function dropSpace(s: Space, to: Space, k: Space | undefined, X: number, Y: number, R: number): void {
   const no = whyNot(s, k ?? to)
   if (no) { cannot(no); return glideBack(s, X, Y, R) }
-  if (k) return void moveSpace(s, k, freeSpot(k, k.X, k.Y, k.R * 0.22)).then((ok) => { if (ok) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) })
+  if (k) return void moveSpace(s, k, { ...freeSpot(k, 0, 0, 0.22), ...(tiled() && { order: last(k)[0]! }) }).then((ok) => { if (ok) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) })
+  if (tiled()) { if (to.id === s.parent!.id) return glideBack(s, X, Y, R); return void moveSpace(s, to, { ...freeSpot(to, 0, 0, to.parent ? 0.22 : 150), order: last(to)[0]! }) }
   const r = to.id === s.parent!.id ? s.r : to.parent ? clamp(R / to.R, 0.1, 0.34) : clamp(R, 40, 400)
   let x = (X - to.X) / to.R, y = (Y - to.Y) / to.R
   // inside another space it does not stick out of the edge
@@ -431,14 +519,16 @@ function drawReturn(): void {
   const { id, x, y, r, from } = returning!, s = findSpace(root, id), q = Math.min(1, (performance.now() - from) / RETURN), e = 1 - (1 - q) ** 3
   if (!s || q === 1 || carrying) { returning = null; if (!carrying) hide(); stale = true; return redraw() }
   const at = { X: s.X, Y: s.Y, R: s.R }
-  s.X = x + (s.X - x) * e; s.Y = y + (s.Y - y) * e; s.R = r + (s.R - r) * e; s.spaces.forEach(place)
+  put(s, x + (at.X - x) * e, y + (at.Y - y) * e, r + (at.R - r) * e)
   painter.carried(s)
-  Object.assign(s, at); s.spaces.forEach(place)
+  put(s, at.X, at.Y, at.R)
 }
-async function moveSpace(s: Space, to: Space, at: Place, done: Done = undoable): Promise<boolean> {
-  const { x, y, r } = s, doc = homeOf(s)
+async function moveSpace(s: Space, to: Space, where: Place & { readonly order?: number }, done: Done = undoable): Promise<boolean> {
+  const { x, y, r } = s, doc = homeOf(s), was = store.object(doc, s.id), size = was?.['size'], stays = to.id === s.parent!.id
+  // elsewhere the order it had means nothing; how big it is as a tile goes with it
+  const at = { ...where, ...(!stays && where.order === undefined && was?.['order'] != null && { order: null }), ...(!stays && typeof size === 'number' && { size }) }
   if (onlyLook(doc) || (to.parent && onlyLook(to.doc))) return false
-  if (to.id === s.parent!.id) { revise(doc, s.id, { ...at }, { x, y, r }, done); return true }
+  if (stays) { revise(doc, s.id, { ...at }, { x, y, r, order: was?.['order'] ?? null }, done); return true }
   if (s.parent!.parent && to.parent && to.doc === s.doc) { revise(doc, s.id, { ...at, parent: to.id }, undefined, done); return true }
   const no = whyNot(s, to)
   if (no) { cannot(no); return false }
@@ -507,23 +597,24 @@ function main(c: Choice): void { if (c.href) window.open(c.href, '_blank', 'noop
 /** Where it is on screen. */
 function boxOf(id: string): Box | undefined {
   const s = findSpace(root, id), f = s ? undefined : findThing(root, id)
+  if (s?.tile) return { x: cam.sx(s.X), y: cam.sy(s.Y), w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k }
   if (s) { const d = 2 * s.R * cam.k; return { x: cam.sx(s.X), y: cam.sy(s.Y), w: d, h: d, edge: (a) => theme.edge(s.seed, a) } }
   if (!f) { const b = dumpButton(id)?.getBoundingClientRect(); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height } }
-  const w = f.t.w * f.s.R * cam.k, h = painter.ratio(f.t.o) * w, a = turned(f.t.o), c = Math.abs(Math.cos(a)), d = Math.abs(Math.sin(a))
-  return { x: cam.sx(f.s.X + f.t.x * f.s.R), y: cam.sy(f.s.Y + f.t.y * f.s.R), w: w * c + h * d, h: w * d + h * c }
+  const { X, Y, R } = f.s.table, w = f.t.w * R * cam.k, h = painter.ratio(f.t.o) * w, a = turned(f.t.o), c = Math.abs(Math.cos(a)), d = Math.abs(Math.sin(a))
+  return { x: cam.sx(X + f.t.x * R), y: cam.sy(Y + f.t.y * R), w: w * c + h * d, h: w * d + h * c }
 }
 function placeActions(): void { const b = boxOf(pressed!); if (b) placeAround(b, cam.W, cam.H) }
 
 /* ---------- the handle: everything can be made bigger, pictures and drawings can be turned too ---------- */
 
-let sizing: { readonly id: string; readonly r: number } | null = null
+let sizing: { readonly id: string; readonly r: number; /** For a tile, one of its three sizes. */ readonly size?: number } | null = null
 /** Nearly straight becomes straight: by hand nobody gets there exactly. */
 const settle = (a: number): number => { const q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2), b = Math.abs(a - q) < 0.07 ? q : a; return Math.atan2(Math.sin(b), Math.cos(b)) }
 function reshape(id: string): Twist | null {
   const s = findSpace(root, id), f = s ? undefined : findThing(root, id)
   if (s) return store.sealed(homeOf(s)) ? null : resizeSpace(s)
   if (!f || store.sealed(f.t.doc)) return null
-  const { s: p, t } = f, turns = painter.contentOf(t.o).turns, rot = turned(t.o), f0 = p.R * cam.k, big = p.parent ? 1.8 : 1200, small = Math.min(t.w, 36 / f0)
+  const { s: p, t } = f, turns = painter.contentOf(t.o).turns, rot = turned(t.o), f0 = p.table.R * cam.k, big = p.parent ? 1.8 : 1200, small = Math.min(t.w, 36 / f0)
   hideAround()
   return {
     move(scale, angle) { painter.shape = { id, w: clamp(t.w * scale, small, Math.max(big, t.w)), ...(turns && { rot: settle(rot + angle) }) }; redraw() },
@@ -535,7 +626,23 @@ function reshape(id: string): Twist | null {
     },
   }
 }
+/** The next size comes when the finger is past half of the way, and does not come and go when it stops right there. */
+function resizeTile(s: Space): Twist {
+  const { id, r, size } = s
+  let now = Math.log2(size)
+  hideAround()
+  return {
+    move(scale) { const want = Math.log2(size * scale * scale); if (Math.abs(want - now) > 0.6) { now = clamp(Math.round(want), 0, 2); sizing = { id, r, size: 2 ** now }; stale = true; redraw() } },
+    end() {
+      const n = sizing
+      sizing = null; stale = true
+      if (n && n.size !== size) revise(homeOf(s), id, { size: n.size! })
+      refresh(); press(findSpace(root, id) ? id : null)
+    },
+  }
+}
 function resizeSpace(s: Space): Twist {
+  if (s.tile) return resizeTile(s)
   const { id, x, y, r } = s, p = s.parent!, f0 = p.R * cam.k, px = r * f0
   // it stays inside its parent, and closed: opening under the finger it would be another thing
   const big = Math.max(px, Math.min(cam.full * 0.44, p.parent ? ((1 - Math.hypot(x, y)) / 0.8) * f0 : Infinity)), small = Math.min(px, 28)
@@ -565,8 +672,8 @@ function resizeSpace(s: Space): Twist {
 }
 /** Until it fills the screen. */
 function closer(s: Space, t: Thing): void {
-  const w = t.w * s.R, h = painter.ratio(t.o) * w
-  cam.go({ x: s.X + t.x * s.R, y: s.Y + t.y * s.R, k: Math.min((cam.W * 0.92) / w, ((cam.H - 180) * 0.96) / h) })
+  const { X, Y, R } = s.table, w = t.w * R, h = painter.ratio(t.o) * w
+  cam.go({ x: X + t.x * R, y: Y + t.y * R, k: Math.min((cam.W * 0.92) / w, ((cam.H - 180) * 0.96) / h) })
 }
 /** Downloaded and never opened here: a page made by somebody else would run as if it were ours. */
 async function saveFile(o: Obj, doc: string): Promise<void> {
@@ -601,19 +708,24 @@ function deleteSpace(s: Space): void {
   })
 }
 
-/** The free spot nearest to a point, in the coordinates of `p`. What is about to leave does not count. */
+/** The free spot nearest to a point, all in the coordinates of `p`. What is about to leave does not count. As tiles too, so that in another look nothing is over anything else. */
 function freeSpot(p: Space, x: number, y: number, r: number, leaving: ReadonlySet<string> = new Set()): { x: number; y: number; r: number } {
   const x0 = x, y0 = y
-  const busy = () => p.spaces.some((k) => !leaving.has(k.id) && Math.hypot(k.X - x, k.Y - y) < (k.R + r) * 1.06) || p.things.some((t) => !leaving.has(t.o.id) && Math.hypot(p.X + t.x * p.R - x, p.Y + t.y * p.R - y) < r + t.w * p.R * 0.6)
+  const busy = () => p.spaces.some((k) => !leaving.has(k.id) && Math.hypot(k.x - x, k.y - y) < (k.r + r) * 1.06) || p.things.some((t) => !leaving.has(t.o.id) && Math.hypot(t.x - x, t.y - y) < r + t.w * 0.6)
   for (let i = 1; i < 1500 && busy(); i++) { const a = i * 0.6, q = r * 0.19 * Math.sqrt(i); x = x0 + Math.cos(a) * q; y = y0 + Math.sin(a) * q }
-  return { x: (x - p.X) / p.R, y: (y - p.Y) / p.R, r: r / p.R }
+  return { x, y, r }
 }
 
+/** How big a new one is in `p`. */
+const freshSize = (p: Space): number => (p.parent ? 0.22 : Math.min((0.3 * cam.full) / cam.k, 150))
 /** Born empty, without a name, and you are already inside. */
 function newSpace(at0: Point | null = null): void {
   refresh()
-  const { x, y } = at0 ?? cam, p = painter.spaceAt(root, x, y), r = p.parent ? p.R * 0.22 : Math.min((0.3 * cam.full) / cam.k, 150)
-  const id = born(p, freeSpot(p, x, y, r)), s = findSpace(root, id)!
+  const { x, y } = at0 ?? cam, p = painter.spaceAt(root, x, y), one = unit(p), b = at0 && borderAt(x, y, new Set())
+  const at = tiled() ? { ...freeSpot(p, 0, 0, p.parent ? 0.22 : 150), order: b?.order ?? last(p)[0]! } : freeSpot(p, (x - p.X) / one, (y - p.Y) / one, freshSize(p)), id = newId()
+  if (b) tiles.join([id], b, setting())
+  born(p, at, id)
+  const s = findSpace(root, id)!
   enter(s)
   undoable(() => unborn(id, p))
 }
@@ -623,9 +735,9 @@ function unborn(id: string, p: Space): void {
   store.remove(p.parent ? p.doc : MAP, id)
 }
 /** An empty space in `p`, in a colour nobody there has. */
-function born(p: Space, at: Place): string {
+function born(p: Space, at: Place & { readonly order?: number }, id = newId()): string {
   const used = [colorOf(p), ...p.spaces.map(colorOf)], free = P.crayons.filter((c) => !used.includes(c)), choice = free.length ? free : P.crayons
-  const id = newId(), base = { type: 'space', name: '', color: choice[Math.floor(Math.random() * choice.length)]! }
+  const base = { type: 'space', name: '', color: choice[Math.floor(Math.random() * choice.length)]! }
   if (p.parent) change(p.doc, id, { ...base, ...at, parent: p.id })
   else { change(id, id, base); change(MAP, id, { type: 'place', ...at }) }
   refresh()
@@ -678,14 +790,23 @@ function sayWhoStays(all: readonly Several[], to: Space | null): boolean {
   return true
 }
 /** Into `to`, around that point of it. A single undo brings everything back. */
-async function moveMany(them: readonly Several[], to: Space, x: number, y: number, width: number, max = Infinity, done: Done = undoable): Promise<void> {
+async function moveMany(them: readonly Several[], to: Space, x: number, y: number, width: number, max = Infinity, done: Done = undoable, places?: readonly number[]): Promise<void> {
   const all = them.filter((a) => !a.s || !whyNot(a.s, to))
   if (!all.length) return
   const from = all[0]!.from, kept = all.every((a) => a.from.id === from.id), stay = kept && from.id === to.id
   const spots = arrange(all.map((a) => a.at), kept, stay ? all.reduce((t, a) => t + a.at.w, 0) / all.length : width, stay ? Infinity : max), backs: (() => void)[] = [], z = Date.now()
   if (to.parent && !stay) { const far = Math.max(...spots.map((p) => Math.hypot(p.x, p.y) + p.w / 2)), room = Math.max(0, 0.92 - far), d = Math.hypot(x, y); if (d > room) { x *= room / d; y *= room / d } }
+  // among the tiles they go one after the other, as they were; the numbers for the other looks change only when they go into another space
+  const row = tiled() ? all.flatMap((a) => a.s ?? []).sort(byOrder) : [], order = places ?? last(to, row.length)
   for (const [i, a] of all.entries()) {
     const p = spots[i]!, at = { x: x + p.x, y: y + p.y }
+    if (a.s && tiled()) {
+      const { x, y, r } = a.s, stays = a.from.id === to.id, n = { order: order[row.indexOf(a.s)]! }
+      if (stays && !places) continue
+      refresh()
+      await moveSpace(a.s, to, stays ? { x, y, r, ...n } : { ...freeSpot(findSpace(root, to.id) ?? to, 0, 0, to.parent ? clamp(p.w / 2, 0.06, 0.34) : 150), ...n }, (b) => backs.push(b))
+      continue
+    }
     if (a.s) await moveSpace(a.s, to, { ...at, r: stay ? a.s.r : to.parent ? clamp(p.w / 2, 0.06, 0.34) : clamp(p.w / 2, 40, 400) }, (b) => backs.push(b))
     else await moveTo(a, to.doc, { ...at, parent: to.id, z: z + i, ...(!stay && { w: p.w }) }, (b) => backs.push(b))
   }
@@ -693,7 +814,7 @@ async function moveMany(them: readonly Several[], to: Space, x: number, y: numbe
   redraw()
 }
 function dropMany(sx: number, sy: number): void {
-  const all = several(held!.many!), x = cam.wx(sx), y = cam.wy(sy), s = painter.spaceAt(root, x, y), k = closedAt(s, x, y), dump = onDump(sx, sy)
+  const all = several(held!.many!), x = cam.wx(sx), y = cam.wy(sy), s = painter.spaceAt(root, x, y), k = under(s, x, y), dump = onDump(sx, sy), b = borderOf(x, y)
   letGo()
   if (!all.length) return stopPicking()
   if (dump) {
@@ -702,12 +823,18 @@ function dropMany(sx: number, sy: number): void {
     stopPicking(); say(words.intoDump)
     return void Promise.all(things.map((a, i) => moveTo(a, MAP, { parent: DUMP, z: z + i }, (b) => backs.push(b)))).then(() => undoable(() => backs.forEach((b) => b())))
   }
-  const to = k ?? s
+  const to = b?.p ?? k ?? s
   if (onlyLook(to.doc)) return
   stopPicking()
   const some = sayWhoStays(all, to)
-  if (k) { void moveMany(all, k, 0, 0, 0.3, 0.72); if (!some) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) }
-  else void moveMany(all, s, (x - s.X) / s.R, (y - s.Y) / s.R, all.reduce((t, a) => t + Number(spot(s, x, y, a.s ? 220 : widthOf(a.o))['w']), 0) / all.length, s.parent ? 0.8 : Infinity)
+  const T = s.table, here = s.spaces[0]?.tile && !(s.things.length && tiles.onTable(s, x, y)) ? beside(s, 0.3 * (s.parent ? 1 : cam.full)) : { x: (x - T.X) / T.R, y: (y - T.Y) / T.R }
+  const wide = all.reduce((t, a) => t + Number(spot(s, x, y, a.s ? 220 : widthOf(a.o))['w']), 0) / all.length
+  if (b) {
+    const go = all.flatMap((a) => (a.s && !whyNot(a.s, b.p) ? [a.s] : [])).sort(byOrder)
+    tiles.join(go.map((s) => s.id), b, setting())
+    void moveMany(all, s, here.x, here.y, wide, s.parent ? 0.8 : Infinity, undoable, orders(...b.between, go.length))
+  } else if (k) { void moveMany(all, k, 0, 0, 0.3, 0.72); if (!some) say(words.movedInto(k.name || words.unnamed), words.enter, () => { const s = findSpace(root, k.id); if (s) enter(s) }) }
+  else void moveMany(all, s, here.x, here.y, wide, s.parent ? 0.8 : Infinity)
 }
 function deleteMany(ids: readonly string[]): void {
   const all = several(ids)
@@ -727,8 +854,10 @@ async function spaceFrom(ids: readonly string[]): Promise<void> {
   if (!go.length) return void sayWhoStays(all, null)
   all = go; stopPicking()
   const near = all.filter((a) => a.from.id === p.id), mid = (k: 'x' | 'y') => near.reduce((t, a) => t + a.at[k], 0) / near.length
-  const r = p.parent ? p.R * 0.22 : Math.min((0.3 * cam.full) / cam.k, 150), X = near.length ? p.X + mid('x') * p.R : cam.x, Y = near.length ? p.Y + mid('y') * p.R : cam.y
-  const id = born(p, freeSpot(p, X, Y, r, new Set(all.map((a) => a.s?.id ?? a.o.id)))), backs: (() => void)[] = []
+  const one = unit(p), X = near.length ? mid('x') : tiled() ? 0 : (cam.x - p.X) / one, Y = near.length ? mid('y') : tiled() ? 0 : (cam.y - p.Y) / one
+  // the new tile takes the place of the first of those that go into it
+  const first = near.flatMap((a) => a.s ?? []).sort(byOrder)[0]
+  const id = born(p, { ...freeSpot(p, X, Y, freshSize(p), new Set(all.map((a) => a.s?.id ?? a.o.id))), ...(tiled() && { order: first?.order ?? last(p)[0]! }) }), backs: (() => void)[] = []
   await moveMany(all, findSpace(root, id)!, 0, 0, 0.36, 0.72, (b) => backs.push(b))
   undoable(() => { for (const b of backs) b(); unborn(id, p) })
   refresh(); if (!held && !picked) press(id)
@@ -773,7 +902,7 @@ function lasso(px: number, py: number): Grip {
       frameOf = null; redraw()
       if (!f) return
       const s = painter.spaceAt(root, cam.wx(px), cam.wy(py)), within = (X: number, Y: number) => { const x = cam.sx(X), y = cam.sy(Y); return x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1 }
-      const ids = [...s.things.filter((t) => within(s.X + t.x * s.R, s.Y + t.y * s.R)).map((t) => t.o.id), ...s.spaces.filter((k) => within(k.X, k.Y)).map((k) => k.id)]
+      const ids = [...s.things.filter((t) => within(s.table.X + t.x * s.table.R, s.table.Y + t.y * s.table.R)).map((t) => t.o.id), ...s.spaces.filter((k) => within(k.X, k.Y)).map((k) => k.id)]
       if (ids.length) startPicking(...ids)
     },
     cancel() { frameOf = null; redraw() },
@@ -794,6 +923,19 @@ const PEN = 7
 interface Line { color: string; points: [number, number][] }
 /** `on` is what was tapped: two taps are one gesture only when they are on the same thing. */
 let strokes: Line[] | null = null, penColor = P.crayons[0]!, lastTap: { x: number; y: number; t: number; on: string | null } = { x: 0, y: 0, t: -1e9, on: null }, busy = false
+/** Is the tile one is in, or the whole map, as big as the screen? Closer than that, one is looking at a detail. */
+const filling = (): boolean => { if (!tiled()) return false; const s = current(); return (s.R * cam.k) / cam.full < 1.15 }
+/** Among the tiles the view always stops on a whole one: the same, or the one the finger was pushing towards. */
+function settleOn(dx: number, dy: number): void {
+  if (!tiled() || typing() || strokes || shaping || carrying || pressed) return
+  const s = current(), g = s.tile, d = Math.hypot(dx, dy)
+  if (filling()) {
+    const next = !g || d < 60 ? undefined : s.parent!.spaces.filter((k) => k !== s && ((k.X - s.X) * -dx + (k.Y - s.Y) * -dy) / (Math.hypot(k.X - s.X, k.Y - s.Y) * d) > 0.6).sort((a, b) => Math.hypot(a.X - s.X, a.Y - s.Y) - Math.hypot(b.X - s.X, b.Y - s.Y))[0]
+    return enter(next ?? s)
+  }
+  // closer, but not across two of them
+  { const w = g?.hw ?? cam.W / 2, h = g?.hh ?? cam.H / 2, x = Math.max(0, w - cam.W / 2 / cam.k), y = Math.max(0, h - cam.H / 2 / cam.k); cam.go({ x: clamp(cam.x, s.X - x, s.X + x), y: clamp(cam.y, s.Y - y, s.Y + y), k: cam.k }); redraw() }
+}
 const idle: Grip = { move() {}, drop() {}, cancel() {} }
 
 gestures(canvas, {
@@ -836,9 +978,10 @@ gestures(canvas, {
     if (h) press(h.t?.o.id ?? h.s.id); else openMenu({ x, y })
   },
   hover(x, y) { pointer = { x, y, mouse: true }; if (held) redraw() },
-  pan(dx, dy) { closeMenu(); cam.pan(dx, dy); redraw() },
+  pan(dx, dy) { closeMenu(); const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); redraw() },
   twist() { return pressed ? reshape(pressed) : null },
-  glide(x, y) { cam.glide(x, y); redraw() },
+  glide(x, y) { if (tiled()) return; cam.glide(x, y); redraw() },
+  rest: settleOn,
   zoom(f, x, y) { closeMenu(); cam.zoom(f, x, y); redraw() },
   tap(x, y) {
     if (held) return dropAt(x, y)
@@ -848,10 +991,10 @@ gestures(canvas, {
     lastTap = { x, y, t: twice || (!h && busy) ? -1e9 : now, on }
     if (!h) { closeLook(); if (twice) onEmpty('twice', { x, y }); return }
     if (!h.t) return enter(h.s)
-    const { t, s } = h, c = painter.contentOf(t.o), w = t.w * s.R * cam.k
+    const { t, s } = h, c = painter.contentOf(t.o), { X, Y, R } = s.table, w = t.w * R * cam.k
     if (c.tap) {
       // too small to touch its parts: get closer first
-      if (c.comfort && w < c.comfort * 0.75) { cam.go({ x: s.X + t.x * s.R, y: s.Y + t.y * s.R, k: (cam.k * Math.min(360, cam.W * 0.84)) / w }); return redraw() }
+      if (c.comfort && w < c.comfort * 0.75) { cam.go({ x: X + t.x * R, y: Y + t.y * R, k: (cam.k * Math.min(360, cam.W * 0.84)) / w }); return redraw() }
       try { if (c.tap(t.o, h.u!, h.v!, env)) return redraw() } catch (e) { painter.onBroken(t.o, e) }
     }
     const [first] = choices(t.o, t.doc)
@@ -869,17 +1012,17 @@ function edit(id: string, forget?: () => void): void {
   refresh()
   const f = findThing(root, id)
   if (!f) return
-  const { s, t } = f, w = Math.min(260, cam.W * 0.62), k = w / (t.w * s.R)
+  const { s, t } = f, w = Math.min(260, cam.W * 0.62), { X, Y, R } = s.table, k = w / (t.w * R)
   press(null); editing = { id, doc: t.doc, before: t.o, forget }; hide(id)
   inline.value = String(t.o['text'] ?? ''); inline.hidden = false
   // the keyboard opens only if the field takes the focus right here, inside the touch
   placeEditor(); inline.focus({ preventScroll: true })
-  cam.go({ x: s.X + t.x * s.R, y: s.Y + t.y * s.R + (cam.H * 0.2) / k, k }); redraw()
+  cam.go({ x: X + t.x * R, y: Y + t.y * R + (cam.H * 0.2) / k, k }); redraw()
 }
 function placeEditor(): void {
   const f = findThing(root, editing!.id)
   if (!f) return
-  const { s, t } = f, w = t.w * s.R * cam.k, h = painter.ratio(t.o) * w, x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R), k = w / 250
+  const { s, t } = f, { X, Y, R } = s.table, w = t.w * R * cam.k, h = painter.ratio(t.o) * w, x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R), k = w / 250
   ctx.fillStyle = noteColor(t.o, theme); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, w * theme.card.round); ctx.fill()
   inline.style.width = 250 * (NOTE.width + 0.03) + 'px'; inline.style.height = (h / k) - 250 * 0.08 + 'px'
   inline.style.transform = `translate(${x - w / 2 + w * NOTE.x}px,${y - h / 2 + w * NOTE.y}px) scale(${k})`
@@ -912,7 +1055,7 @@ naming($<HTMLInputElement>('name'), () => here)
 /** The space being given a name from outside, right where its name is. */
 let renaming: string | null = null
 const rename = $<HTMLInputElement>('rename')
-naming(rename, () => findSpace(root, renaming!), () => { renaming = null; rename.hidden = true; redraw() })
+naming(rename, () => findSpace(root, renaming!), () => { renaming = null; rename.hidden = true; settleOn(0, 0); redraw() })
 function renameSpace(s: Space): void {
   need(s.id); renaming = s.id
   rename.value = s.name; rename.size = Math.max((s.name || words.unnamed).length, 4); rename.hidden = false
@@ -978,7 +1121,9 @@ function add(fields: Record<string, Json>, p: Point | null = null, scatter = fal
   if (dumpOpen) { change(MAP, id, { ...fields, parent: DUMP, z: Date.now() }); page.add(id); paintDump(); return { id, doc: MAP, forget: undoable(() => store.remove(MAP, id)) } }
   refresh()
   const { x, y } = p ?? cam, s = painter.spaceAt(root, x, y), j = () => (scatter ? ((Math.random() - 0.5) * 70) / cam.k : 0)
-  change(s.doc, id, { ...fields, ...spot(s, x + j(), y + j(), contentOf({ id, type: String(fields['type']) }).comfort ?? 150) })
+  const o = { ...fields, id, type: String(fields['type']) } as Obj, at = spot(s, x + j(), y + j(), widthOf(o), o)
+  // among the tiles the middle of the screen may be on a border: nobody has chosen it, so it goes where there is room
+  change(s.doc, id, { ...fields, ...at, ...((!p || scatter) && s.spaces[0]?.tile && beside(s, Number(at['w']))) })
   return { id, doc: s.doc, forget: undoable(() => store.remove(s.doc, id)) }
 }
 function addText(s: string, html: string, p: Point | null, scatter: boolean): void { const f = fromText(s, html), a = add(f, p, scatter); void postcard(a.doc, a.id, f) }
@@ -1174,12 +1319,12 @@ function endDrawing(): void {
   strokes = null; canvas.classList.remove('pen'); $('look').hidden = true; $('dock').hidden = false; redraw()
   if (!lines.length) return
   const p = lines.flatMap((l) => l.points), xs = p.map((a) => a[0]), ys = p.map((a) => a[1]), low = (v: number[]) => v.reduce((a, b) => Math.min(a, b)), high = (v: number[]) => v.reduce((a, b) => Math.max(a, b))
-  const x0 = low(xs), y0 = low(ys), W = high(xs) - x0, H = high(ys) - y0, w = Math.max(W, H * 0.25, 8 / cam.k), cx = x0 + W / 2, s = painter.spaceAt(root, cx, y0 + H / 2)
+  const x0 = low(xs), y0 = low(ys), W = high(xs) - x0, H = high(ys) - y0, w = Math.max(W, H * 0.25, 8 / cam.k), cx = x0 + W / 2, s = painter.spaceAt(root, cx, y0 + H / 2), T = s.table
   if (onlyLook(s.doc)) return
   const short = (v: number) => Math.round(v * 1000) / 1000
   const id = newId()
   change(s.doc, id, {
-    type: 'drawing', parent: s.id, x: (cx - s.X) / s.R, y: (y0 + H / 2 - s.Y) / s.R, w: w / s.R, z: Date.now(), thick: PEN / (w * cam.k), aspect: Math.max(H / w, 0.05),
+    type: 'drawing', parent: s.id, x: (cx - T.X) / T.R, y: (y0 + H / 2 - T.Y) / T.R, w: w / T.R, z: Date.now(), thick: PEN / (w * cam.k), aspect: Math.max(H / w, 0.05),
     strokes: lines.map((l): Stroke => [l.color, ...l.points.flatMap(([x, y]) => [short((x - cx) / w + 0.5), short((y - y0) / w)])]),
   })
   undoable(() => store.remove(s.doc, id))
@@ -1532,10 +1677,10 @@ const state = () => {
   const spaces = [], items = []
   for (const s of all(root)) {
     const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
-    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
-    for (const t of s.things) if (!inHand(t.o.id)) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
+    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
+    for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || tiles.moving || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

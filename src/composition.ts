@@ -19,6 +19,8 @@ import type { Preview } from './previews/index.ts'
 import { local } from './storage/local.ts'
 import { memory } from './storage/memory.ts'
 import cutouts from './themes/cutouts.ts'
+import mosaic from './themes/mosaic.ts'
+import notebook from './themes/notebook.ts'
 import pastel from './themes/pastel.ts'
 
 export const games = new Registry<Game>('games').add(
@@ -48,7 +50,9 @@ if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google
 /** The looks one can choose, built in: they are a few words each. The one who draws them all is `looks`. */
 export const themes = new Registry<Recipe>('themes').add(
   { id: 'pastel', name: () => words.pastel, load: async () => pastel },
+  { id: 'mosaic', name: () => words.mosaic, load: async () => mosaic },
   { id: 'cutouts', name: () => words.cutouts, load: async () => cutouts },
+  { id: 'notebook', name: () => words.notebook, load: async () => notebook },
 )
 export { looks } from './themes/engine.ts'
 

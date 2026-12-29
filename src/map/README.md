@@ -5,8 +5,8 @@ The infinite map.
 - `scene.ts`: from documents to a tree of spaces and things.
 - `camera.ts`: where one is looking, and movement.
 - `painter.ts`: draws, and says what is under the finger.
-- `outline.ts`: the shape of a space, for who draws around it, who asks what was touched and who asks what it hides. The theme says where the edge is.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
+- `tiles.ts`: where the spaces are when they fit one against the other: their order, how they move, which edge is under the finger. `pack.ts` is the arithmetic of it, from sizes to rectangles.
 - `throw.ts`: whether what was in the hand has been put down or thrown away.
 - `outline.ts`: the shape of a space, in one place: what is drawn around it, what is touched and what it hides start from the same edge, which the theme gives.
 - `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
@@ -20,6 +20,12 @@ It redraws only when something changed, so a still map costs no battery. What is
 **Only what is needed.** A closed space shows a name and a colour, so that is all the map knows at the start (`Head`, kept in `localStorage`). What is inside is read when the space is about to open. While flying somewhere, what to read and which pictures to prepare is decided from where the camera will stop (`camera.aim`), not from what passes by. A change rebuilds the objects of its own document only.
 
 **The view belongs to the space one is in.** If that space is moved or changes size, by somebody else or by going back, the view goes with it (`camera.follow`): otherwise one would be left looking at the empty map.
+
+**Tiles: never a hole, few of them move.** The rectangle is cut in bands and the bands in piles, and each tile gets exactly the share its size asks for: there is nothing left over to fill. Among all the ways of cutting, `pack.ts` takes the one with the best proportions, and pays for every tile that would leave the group it was in; that is why changing one leaves the others where they were. The groups are remembered on the device only (`localStorage`), because another screen cuts in another way: what is shared is the order and the size.
+
+**Tiles do not touch where things are.** Order and size are two fields of their own, next to the place and the radius of the free map, so going from one look to the other and back moves nothing. Who never had them gets them from the place on the free map. Notes, pictures and games keep their places too: beside tiles they are seen together, smaller, in a tile of their own (`Space.table`).
+
+**In tiles the camera stops on a whole one**, and only the one it is in opens: the ones beside it are neither read nor drawn inside, though part of them may pass on the screen.
 
 **Long names.** A name goes on more lines at its spaces, and shrinks if it has to. Only a word longer than 16 letters, when it would become too small to read, is broken in even pieces.
 

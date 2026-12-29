@@ -1,8 +1,8 @@
 # themes
 
-What the map looks like. A look is a **recipe**: five words, each the name of an ingredient; whoever uses the app can make their own. `pastel` is crayon on white paper, `cutouts` is coloured paper cut with scissors. One engine draws them all.
+What the map looks like. A look is a **recipe**: a few words, each the name of an ingredient; whoever uses the app can make their own. `pastel` is crayon on white paper, `cutouts` is coloured paper cut with scissors, `mosaic` is tiles of grit that fill the screen, `notebook` is labels on squared paper. One engine draws them all.
 
-- `pastel.ts`, `cutouts.ts`: the recipes one can choose.
+- `pastel.ts`, `mosaic.ts`, `cutouts.ts`, `notebook.ts`: the recipes one can choose.
 - `ingredients.ts`: palettes, letters, ways of filling and of ending a space.
 - `shapes.ts`: the shape of a space, from its seed. `hand.ts`: a shape drawn with a finger.
 - `photo.ts`: ten crayons out of a picture.
@@ -17,6 +17,8 @@ What the map looks like. A look is a **recipe**: five words, each the name of an
 **The shape says three things at once:** where the line goes, what is touched, where the handle sits. They all ask `edge`, through `map/outline.ts`, so they cannot disagree. It comes from the identifier of the space: everybody sees the same one and nobody has to store it.
 
 **Any ingredient goes with any other, and words can always be read.** Whoever composes a look must not have to think about it. So the engine makes the strokes of a colour lighter when words on them would have a contrast under 4.5 (`depth`), and the colours of a photo are made lighter until they can be read. The dice is stricter: it only throws edges that suit the paper.
+
+**How the spaces are laid out is part of the look** (`layout`): free, one against the other, or with some air between. The look only says how wide the gap is (`tiles`); where each goes is up to `map/tiles.ts`. A recipe without it, saved before tiles existed, is free. The dice puts only squares in tiles: a cloud in a tile leaves holes at the corners.
 
 **What a person draws or photographs becomes numbers.** The line drawn with a finger is kept as 72 distances from its middle, with the area of a circle: spaces keep their size, and touching, handle and outline work as with any shape. Of the photo only ten colours, the ink and the sheet are kept; the picture itself is not saved and goes nowhere. Both stay in the recipe while something else is in use, so that trying another shape does not lose them.
 

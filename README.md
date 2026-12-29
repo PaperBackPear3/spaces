@@ -20,8 +20,8 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 
 | C'è                                                                  | Non c'è ancora                                       |
 | -------------------------------------------------------------------- | ---------------------------------------------------- |
-| Spazi dentro spazi, colore per tutti o solo per me                   | Mattonelle, e un aspetto fatto da sé                 |
-| Aspetti per la mappa: Pastello, Ritagli, o uno fatto da te           |                                                      |
+| Spazi dentro spazi, colore per tutti o solo per me                   | Spazi fissati, e più spazi insieme sullo schermo     |
+| Aspetti per la mappa: Pastello, Mattonelle, Ritagli, Quaderno, o uno fatto da te | Vedere l'interno di uno spazio già da fuori |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
 | Tris, Forza 4, Quadretti, in due, anche a distanza di giorni         | [Giochi in più di due](src/games/README.md), carte   |
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
@@ -49,7 +49,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Spostare una cosa                    | la tieni premuta e la trascini; fermandoti su uno spazio ci entri, sul titolo esci | 1      |
 | Cambiare colore a uno spazio         | tasto pastello, poi il colore                                                   | 2      |
 | Cambiare aspetto alla mappa          | sulla mappa: tasto pastello, poi l'aspetto                                      | 2      |
-| Farsi un aspetto                     | sulla mappa: tasto pastello, due tocchi su un aspetto, poi forma, carta, bordo, colori, lettere; oppure A caso | 2-4    |
+| Farsi un aspetto                     | sulla mappa: tasto pastello, due tocchi su un aspetto, poi disposizione, forma, carta, bordo, colori, lettere; oppure A caso | 2-4    |
 | Cambiare lingua                      | profilo, poi la lingua                                                          | 2      |
 | Dump                                 | un tocco per aprirlo, sempre su una pagina vuota                                | 1      |
 

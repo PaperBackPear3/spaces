@@ -292,3 +292,15 @@ test('looks: looking changes nothing, in any look', async ({ person, drive }) =>
   await bea.hold(await bea.thing('pomodori')); expect(await page.locator('#around button:visible').allTextContents()).toEqual(['Copia']); await expect(page.locator('#shape')).toBeHidden(); await page.keyboard.press('Escape')
   const t = await bea.thing('pomodori'); await bea.drag(t, [{ x: t.x + 60, y: t.y + 60 }]); expect(await all()).toEqual(before); await sync(bea); expect(json()).toBe(rev)
 })
+
+test('tiles: a space to look at moves only on my map', async ({ person }) => {
+  const anna = await ownSpace(person); for (const n of ['Rose', 'Viole']) { await anna.tap(anna.button('Aggiungi')); await anna.tap(anna.button('Nuovo spazio')); await anna.tap(anna.page.getByLabel('Nome dello spazio')); await anna.page.keyboard.type(n); await anna.page.keyboard.press('Enter'); await anna.tap(anna.page.locator('#exit')) }
+  await sync(anna); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); await bea.tap(page.locator('#exit'))
+  await bea.tap(page.locator('#crayon')); await bea.tap(bea.button('Mattonelle')); await bea.tap(page.locator('#crayon'))
+  for (const n of ['Mio', 'Altro']) { await bea.tap(bea.button('Aggiungi')); await bea.tap(bea.button('Nuovo spazio')); await bea.tap(page.getByLabel('Nome dello spazio')); await page.keyboard.type(n); await page.keyboard.press('Enter'); await bea.tap(page.locator('#exit')) }
+  const at = async () => Object.fromEntries((await bea.state()).spaces.map((k) => [k.path, [k.x, k.y].map(Math.round)])), near = (k, side) => ({ x: k.x, y: k.y + side * (k.h / 2 - 10) })
+  const was = await at(); await bea.drag(await bea.space('Orto'), [async () => near(await bea.space('Altro'), 1)]); expect(await at(), 'on my map it is one of mine').not.toEqual(was)
+  const o = await bea.space('Orto'); await bea.tap({ x: o.x, y: o.y - o.h * 0.4 }); await expect.poll(() => bea.space('Orto / Viole')).toBeDefined(); await bea.settle(); const inside = await at()
+  await bea.drag(await bea.space('Orto / Viole'), [async () => near(await bea.space('Orto / Rose'), -1)]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect(await at()).toEqual(inside)
+  await bea.hold(await bea.space('Orto / Rose')); await expect(page.locator('#shape')).toBeHidden()
+})

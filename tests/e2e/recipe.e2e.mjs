@@ -17,9 +17,9 @@ async function choosePhoto(hands, file) { const [chooser] = await Promise.all([h
 
 test('recipe: each look is a picture with its name', { tag: '@layout' }, async ({ hands, page }) => {
   await menu(hands); const looks = page.locator('#look .look')
-  expect(await looks.evaluateAll((l) => l.map((b) => [b.textContent, !!b.querySelector('canvas, svg'), b.getAttribute('aria-label')]))).toEqual([['Pastello', true, 'Pastello'], ['Ritagli', true, 'Ritagli'], ['Cambialo', true, 'Cambialo'], ['A caso', true, 'A caso']])
+  expect(await looks.evaluateAll((l) => l.map((b) => [b.textContent, !!b.querySelector('canvas, svg'), b.getAttribute('aria-label')]))).toEqual([['Pastello', true, 'Pastello'], ['Mattonelle', true, 'Mattonelle'], ['Ritagli', true, 'Ritagli'], ['Quaderno', true, 'Quaderno'], ['Cambialo', true, 'Cambialo'], ['A caso', true, 'A caso']])
   // each its own picture, and none empty
-  const seen = await page.locator('#look .look canvas').evaluateAll((l) => l.map((k) => { const d = k.getContext('2d').getImageData(0, 0, k.width, k.height).data; return new Set(Array.from({ length: 400 }, (_, i) => d.slice(i * 4 * 37, i * 4 * 37 + 3).join())).size }))
+  const seen = await page.locator('#look .look canvas').evaluateAll((l) => l.map((k) => { const d = k.getContext('2d').getImageData(0, 0, k.width, k.height).data; return new Set(Array.from({ length: 800 }, (_, i) => { const at = 4 * Math.floor((i * d.length) / 3200); return d.slice(at, at + 3).join() })).size }))
   for (const n of seen) expect(n).toBeGreaterThan(20)
   for (const b of await page.locator('#look button').all()) { const { width, height } = await b.boundingBox(); expect(Math.min(width, height), await b.getAttribute('aria-label')).toBeGreaterThanOrEqual(44) }
   await hands.tap(hands.button('Ritagli')); hands.within(1); expect(await now(hands)).toBe(id(cutouts)); await hands.keyboardNeverOpened()
@@ -27,7 +27,7 @@ test('recipe: each look is a picture with its name', { tag: '@layout' }, async (
 
 test('recipe: one tap on an ingredient, and the map changes at once', { tag: '@layout' }, async ({ hands, page }) => {
   await menu(hands, true)
-  const want = { ...pastel }, steps = [['Fiore', { shape: 'flower' }], ['Sasso', { shape: 'pebble' }], ['Ritaglio', { shape: 'cutout' }], ['Quadro', { shape: 'square' }], ['Carta a tempera', { fill: 'tempera' }], ['Graniglia', { fill: 'terrazzo' }], ['Righe', { fill: 'stripes' }], ['Pois', { fill: 'dots' }], ['Lino', { fill: 'linen' }], ['Senza bordo', { edge: 'none' }], ['Bordo a china', { edge: 'ink' }], ['Bordo cucito', { edge: 'stitched' }], ['Ombra', { edge: 'shadow' }],
+  const want = { ...pastel }, steps = [['Fiore', { shape: 'flower' }], ['Sasso', { shape: 'pebble' }], ['Ritaglio', { shape: 'cutout' }], ['Quadro', { shape: 'square' }], ['A incastro', { layout: 'tiles' }], ['Con aria', { layout: 'spaced' }], ['Libera', { layout: 'free' }], ['Carta a tempera', { fill: 'tempera' }], ['Graniglia', { fill: 'terrazzo' }], ['Righe', { fill: 'stripes' }], ['Pois', { fill: 'dots' }], ['Lino', { fill: 'linen' }], ['Senza bordo', { edge: 'none' }], ['Bordo a china', { edge: 'ink' }], ['Bordo cucito', { edge: 'stitched' }], ['Ombra', { edge: 'shadow' }],
     ['Maiolica', { palette: 'majolica' }], ['Colori a tempera', { palette: 'tempera' }], ['Evidenziatore', { palette: 'highlighter' }], ['Sabbia', { palette: 'sand' }], ['Tonda', { letters: 'round' }], ['Libro', { letters: 'book' }], ['Macchina', { letters: 'typewriter' }], ['Nuvola', { shape: 'cloud' }], ['Carta a pastello', { fill: 'crayon' }], ['Bordo a pastello', { edge: 'crayon' }], ['Colori pastello', { palette: 'pastel' }], ['A mano', { letters: 'hand' }]]
   const drawn = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => { const k = document.getElementById('map'), d = k.getContext('2d').getImageData(0, 0, k.width, Math.round(k.height * 0.4)).data; let h = 7; for (let i = 0; i < d.length; i += 4 * 61) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; ok(h) })))
   let before = await drawn()

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { test, expect } from './hands.mjs'
 import cutouts from '../../src/themes/cutouts.ts'
 import { themeOf } from '../../src/themes/engine.ts'
+import mosaic from '../../src/themes/mosaic.ts'
+import notebook from '../../src/themes/notebook.ts'
 import pastel from '../../src/themes/pastel.ts'
 
 /**
@@ -37,11 +39,11 @@ test('looks: pastel is what it was', { tag: '@layout' }, async ({ page, hands })
 
 /* ---------- every look ---------- */
 
-const LOOKS = { Pastello: themeOf(pastel), Ritagli: themeOf(cutouts) }
+const LOOKS = { Pastello: themeOf(pastel), Ritagli: themeOf(cutouts) }, TILES = { Mattonelle: themeOf(mosaic), Quaderno: themeOf(notebook) }
 const crayon = (hands) => hands.page.locator('#crayon')
 async function wear(hands, name) {
   await hands.tap(crayon(hands)); await hands.tap(hands.button(name)); await hands.tap(crayon(hands))
-  expect((await hands.state()).look).toBe(LOOKS[name].id); hands.count = 0
+  expect((await hands.state()).look).toBe((LOOKS[name] ?? TILES[name]).id); hands.count = 0
 }
 const top = async (hands) => (await hands.state()).spaces.filter((s) => !s.path.includes(' / '))
 /** Those with room all around on the screen: at the sides, buttons are pushed back in. */
@@ -88,14 +90,14 @@ test('looks: nothing is fetched', async ({ hands, page }) => {
   await page.waitForTimeout(300); expect(asked).toEqual([])
 })
 
-test('looks: everything is there in every look', async ({ hands, page }) => {
+for (const name of ['Ritagli', 'Mattonelle', 'Quaderno']) test.describe(name, () => { test('looks: everything is there in every look', async ({ hands, page }) => {
   const words = (k) => page.locator(k).evaluateAll((l) => l.filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label') ?? b.textContent))
-  const tour = async () => {
+  const one = (await inTheMiddle(hands))[0].path, tour = async () => {
     const seen = {}, note = async (k, where) => { seen[k] = await words(where) }
     await note('buttons', 'button:not(#nav button)')
     await hands.tap(hands.button('Aggiungi')); await note('menu', '#menu > *'); await page.keyboard.press('Escape')
     await hands.tap(hands.button('Profilo e impostazioni')); await note('settings', '#settings button'); await hands.tap(hands.button('Chiudi le impostazioni'))
-    await hands.hold((await inTheMiddle(hands))[0]); await note('a space', '#around > *, #shape'); await page.keyboard.press('Escape')
+    await hands.hold(await hands.space(one)); await note('a space', '#around > *, #shape'); await page.keyboard.press('Escape')
     for (const path of ['Vacanza', 'Spazio con Marco']) {
       await hands.enter(path); await note(path, 'button:not(#nav button)')
       const { width, height } = page.viewportSize()
@@ -109,11 +111,14 @@ test('looks: everything is there in every look', async ({ hands, page }) => {
     return seen
   }
   const usual = await tour(); expect(Object.values(usual).every((l) => l.length), JSON.stringify(usual)).toBe(true)
-  await wear(hands, 'Ritagli'); const { buttons, ...rest } = await tour(), { buttons: before, ...others } = usual
-  expect(buttons.filter((b) => b !== 'Annulla')).toEqual(before); for (const k in rest) expect(rest[k].filter((b) => b !== 'Annulla'), k).toEqual(others[k].filter((b) => b !== 'Annulla'))
+  const { buttons: before, ...others } = usual
+  await wear(hands, name); const { buttons, ...rest } = await tour()
+  // the tiles show more of what is inside: what was in sight before has to be there, the same
+  expect(buttons.filter((b) => b !== 'Annulla')).toEqual(before); expect(Object.keys(rest)).toEqual(expect.arrayContaining(Object.keys(others)))
+  for (const k in others) expect(rest[k].filter((b) => b !== 'Annulla'), k).toEqual(others[k].filter((b) => b !== 'Annulla'))
   // a match goes on with the same moves
   await hands.enter('Spazio con Marco'); const g = (await hands.state()).items.find((i) => i.type === 'game'); await hands.tap(g); await hands.tap((await hands.state()).items.find((i) => i.id === g.id)); await expect(hands.button('Annulla')).toBeVisible()
-})
+}) })
 
 for (const [name, look] of Object.entries(LOOKS)) test.describe(name, () => {
   test('looks: the handle sits on the edge', { tag: '@layout' }, async ({ hands, page }) => {

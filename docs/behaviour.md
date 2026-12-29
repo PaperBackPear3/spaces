@@ -212,14 +212,21 @@ Più spazi sullo schermo nello stesso momento. Ogni riquadro **è la mappa**, so
 
 Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi lavorando.
 
-## Mattonelle e aspetti (0.5)
+## Mattonelle e aspetti
 
 - Una mattonella è uno spazio: stessi gesti e stesse azioni.
+- Si incastrano sempre: tra loro non c'è mai un buco, solo lo spazio scelto con l'aspetto, che conta come vuoto. Quando una arriva, cambia misura o se ne va, le altre scivolano a chiudere, e si muovono in poche.
+- Note, foto e giochi che stanno accanto a degli spazi hanno una mattonella loro. Dentro si mettono dove si vuole.
 - In uno spazio condiviso le mattonelle stanno nello stesso ordine per tutti: chi ne sposta una la sposta per tutti. La disposizione cambia con la forma dello schermo.
-- L'aspetto che un'altra persona ha dato a uno spazio condiviso si vede già dalla mia mappa.
-- Trascinata **al centro** di un'altra ci entra, come ovunque. **Sul bordo** tra due, prende quel posto.
-- Trascinando il vuoto ci si ferma sempre su una mattonella intera.
+- **0.5** L'aspetto che un'altra persona ha dato a uno spazio condiviso si vede già dalla mia mappa.
+- Trascinata **al centro** di un'altra ci entra, come ovunque. **Sul bordo** tra due, prende quel posto: una riga lo mostra prima di lasciare.
+- Trascinando il vuoto ci si ferma sempre su una mattonella intera: una spinta decisa porta a quella accanto.
+- Passare a un aspetto libero e tornare non sposta niente: il posto sulla mappa libera e l'ordine delle mattonelle sono due cose diverse.
 - Un aspetto nella barra: un tocco lo applica. Due tocchi, o tieni premuto, per modificarlo.
+
+- ✓ [tiles: they fill the screen] [tiles: inside too, and the things have one of their own] [tiles: on the middle it goes in] [tiles: on the edge it takes that place] [tiles: it stops on a whole one]
+- ✓ [tiles: undo puts all of them back] [tiles: changing look moves nothing] [tiles: the gap counts as empty] [tiles: a shared one does not go in] [tiles: a space to look at moves only on my map]
+- ✓ [recipe: two taps or holding a look open it to be changed]
 
 ## Eccezioni, con il motivo
 
@@ -227,4 +234,5 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 - **Tasto destro su un punto vuoto:** apre sempre il menu, anche se tenere premuto fa altro. Con il mouse è quello che ci si aspetta.
 - **Uno spazio non va nel dump:** il dump tiene cose singole. *Oggi, lasciato su quel bottone, finisce sulla mappa lì sotto.*
 - **Uno spazio condiviso non entra in un altro:** cambierebbe chi lo vede [move space: a shared one stays where the others see it].
+- **La maniglia di una mattonella ha tre misure, a scatti:** su una mappa a incastro la misura dice quanto posto prende rispetto alle altre. Con misure libere ogni millimetro sposterebbe tutte le vicine, e non si capirebbe più dove sono finite [tiles: three sizes, and it stays under the finger].
 - **Nel dump non c'è la maniglia:** la misura si sceglie sulla mappa.

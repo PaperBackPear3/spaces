@@ -52,6 +52,7 @@ const WEAVES = {
   },
   stripes(c: C) { c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 3; for (let i = -SIDE; i < SIDE * 2; i += 32) { c.beginPath(); c.moveTo(i, SIDE); c.lineTo(i + SIDE, 0); c.stroke() } },
   dots(c: C) { c.fillStyle = 'rgba(0,0,0,.7)'; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.beginPath(); c.arc(x * 64 + (y % 2 ? 48 : 16), y * 64 + 32, 11, 0, 7); c.fill() } },
+  squares(c: C) { c.fillStyle = 'rgba(0,0,0,.6)'; for (let i = 0; i < SIDE; i += 64) { c.fillRect(0, i, SIDE, 2); c.fillRect(i, 0, 2, SIDE) } },
   linen(c: C, rnd: Dice) {
     for (let i = 0; i < SIDE; i += 4) { c.fillStyle = `rgba(0,0,0,${0.1 + rnd() * 0.42})`; c.fillRect(0, i, SIDE, 2); c.fillStyle = `rgba(0,0,0,${0.1 + rnd() * 0.42})`; c.fillRect(i, 0, 2, SIDE) }
   },

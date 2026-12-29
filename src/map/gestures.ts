@@ -14,6 +14,8 @@ export interface Handlers {
   tap(x: number, y: number): void
   pan(dx: number, dy: number): void
   glide(vx: number, vy: number): void
+  /** The fingers that moved the map, or brought it nearer, have gone. `dx` and `dy` are how far they took it. */
+  rest(dx: number, dy: number): void
   zoom(f: number, x: number, y: number): void
   /** A second finger has come down: `null` when the two of them are for the map. */
   twist(): Twist | null
@@ -24,7 +26,7 @@ const HOLD = 430, SLOP = 6
 /** Turns pointers into gestures: tap, hold, drag, pan, pinch, wheel. It knows nothing about the map. */
 export function gestures(el: HTMLElement, on: Handlers): void {
   const pointers = new Map<number, { x: number; y: number }>()
-  let moved = 0, multi = false, grip: Grip | null = null, early = false, timer = 0, start = { x: 0, y: 0 }
+  let far = { x: 0, y: 0 }, resting = 0, moved = 0, multi = false, grip: Grip | null = null, early = false, timer = 0, start = { x: 0, y: 0 }
   let pinch: { x: number; y: number; d: number } | null = null, speed: { x: number; y: number; t: number } | null = null
   let twist: Twist | null = null, from = { d: 1, a: 0 }
   const pair = () => { const [p, q] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.hypot(p.x - q.x, p.y - q.y) || 1, a: Math.atan2(q.y - p.y, q.x - p.x) } }
@@ -36,7 +38,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     clearTimeout(timer)
     if (pointers.size === 1) {
-      moved = 0; multi = false; speed = null; start = { x: e.clientX, y: e.clientY }
+      moved = 0; multi = false; speed = null; far = { x: 0, y: 0 }; clearTimeout(resting); start = { x: e.clientX, y: e.clientY }
       grip = on.touch(e.clientX, e.clientY, e.pointerType === 'mouse'); early = !!grip
       if (!grip) timer = window.setTimeout(() => { if (moved <= SLOP + 2 && pointers.size === 1 && !multi) { grip = on.hold(start.x, start.y); early = false; navigator.vibrate?.(12) } }, HOLD)
     } else {
@@ -57,7 +59,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
       if (moved <= SLOP) return
       clearTimeout(timer)
       if (e.pointerType === 'mouse' && !speed && (grip = on.mouseDrag(start.x, start.y))) { grip.move(p.x, p.y, e.timeStamp); return }
-      on.pan(dx, dy); speed = { x: dx, y: dy, t: performance.now() }
+      on.pan(dx, dy); far.x += dx; far.y += dy; speed = { x: dx, y: dy, t: performance.now() }
     } else if (pointers.size > 1) {
       const m = pair()
       if (twist) return twist.move(m.d / from.d, m.a - from.a)
@@ -75,7 +77,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
     const ok = e.type === 'pointerup', g = grip
     grip = null
     if (g) { if (ok) g.drop(e.clientX, e.clientY, e.timeStamp); else g.cancel() }
-    else if (ok && !multi) { if (moved <= SLOP) on.tap(e.clientX, e.clientY); else if (speed && performance.now() - speed.t < 60) on.glide(speed.x, speed.y) }
+    else if (ok && !multi) { if (moved <= SLOP) on.tap(e.clientX, e.clientY); else { if (speed && performance.now() - speed.t < 60) on.glide(speed.x, speed.y); on.rest(far.x, far.y) } } else on.rest(0, 0)
   }
   el.addEventListener('pointerup', end)
   el.addEventListener('pointercancel', end)
@@ -83,6 +85,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
     e.preventDefault()
     const d = e.deltaY * (e.deltaMode ? 18 : 1)
     on.zoom(Math.exp(-Math.min(120, Math.max(-120, d)) * (e.ctrlKey ? 0.011 : 0.0026)), e.clientX, e.clientY)
+    clearTimeout(resting); resting = window.setTimeout(() => { if (!pointers.size) on.rest(0, 0) }, 170)
   }, { passive: false })
   // the browser must not see a scroll in a finger that lets go while moving: on Linux and Android it would then
   // swallow the next tap, wherever it is, as if it were there to stop the scrolling

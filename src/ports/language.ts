@@ -123,12 +123,15 @@ export interface Words {
   /* the looks of the map, chosen from the crayon */
   readonly pastel: string
   readonly cutouts: string
+  readonly mosaic: string
+  readonly notebook: string
   readonly looks: string
   /** The look that the person has made. */
   readonly myLook: string
   readonly changeIt: string
   readonly anyLook: string
   readonly shape: string
+  readonly layout: string
   readonly paperAndEdge: string
   readonly colors: string
   readonly letters: string

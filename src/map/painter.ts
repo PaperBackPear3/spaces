@@ -4,7 +4,7 @@ import { broken } from '../content/basic.ts'
 import { clamp, smooth } from '../core/math.ts'
 import { words } from '../core/words.ts'
 import type { Camera } from './camera.ts'
-import { contains, reach, trace } from './outline.ts'
+import { body, contains, reach, trace } from './outline.ts'
 import { colorOf, type Space, type Thing } from './scene.ts'
 
 /** How big, compared with the space one is inside of, a space is when it gets read: before it starts to open. */
@@ -36,6 +36,8 @@ export class Painter {
   /** Chosen together: all with their outline. */
   many: ReadonlySet<string> = new Set()
   #chosen: { readonly id: string; readonly from: number } | null = null
+  /** What covers the map at the top and at the bottom. */
+  bars: { readonly top: number; readonly bottom: number } = { top: 0, bottom: 0 }
   /** What is being made bigger or turned, before it is saved. */
   shape: Shape | null = null
   /** How each name fits in its space. Working it out for every name at every frame was half of the time spent on a crowded map. */
@@ -66,11 +68,31 @@ export class Painter {
   }
 
   /** From 0 (closed, shows its name) to 1 (open, shows what is inside), depending on how big it is on screen. */
-  openness(s: Space, k = this.cam.k): number { return s.parent ? smooth(0.45, 0.8, (s.R * k) / this.cam.full) : 1 }
-  inside(s: Space, x: number, y: number): boolean { return !s.parent || contains(this.env.theme, s.seed, s.R, x - s.X, y - s.Y) }
-  /** The deepest open space at that point, magnified `zoom` times. */
-  spaceAt(s: Space, x: number, y: number, zoom = this.cam.k): Space {
-    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (!this.hidden.has(k.id) && this.openness(k, zoom) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y, zoom) }
+  openness(s: Space, at: { readonly x: number; readonly y: number; readonly k: number } = this.cam): number {
+    if (!s.parent) return 1
+    const big = (s.R * at.k) / this.cam.full
+    if (!s.tile) return smooth(0.45, 0.8, big)
+    // a tile may already be big where it rests: there it is closed all the same. And of many that grow together, only the one in front of us opens
+    const from = Math.max(0.45, s.tile.rest * 1.08), off = Math.hypot(Math.max(0, Math.abs(at.x - s.X) - s.tile.hw), Math.max(0, Math.abs(at.y - s.Y) - s.tile.hh)) / s.R
+    return smooth(from, Math.min(0.97, Math.max(0.8, from + 0.22)), big) * (1 - smooth(0, 0.25, off))
+  }
+  inside(s: Space, x: number, y: number): boolean {
+    if (!s.parent) return true
+    if (!s.tile) return contains(this.env.theme, s.seed, s.R, x - s.X, y - s.Y)
+    const b = body(this.env.theme, s, this.openness(s))
+    return contains(this.env.theme, s.seed, 1, (x - b.x) / b.rx, (y - b.y) / b.ry)
+  }
+  /** The one that is opening is over the others: among tiles it grows until it is all there is. */
+  #stack(s: Space): readonly Space[] {
+    if (!s.spaces[0]?.tile) return s.spaces
+    let top: Space | undefined, most = 0
+    for (const k of s.spaces) { const o = this.openness(k) || (this.#chosen?.id === k.id ? 0.01 : 0); if (o > most) { top = k; most = o } }
+    return top ? [...s.spaces.filter((k) => k !== top), top] : s.spaces
+  }
+  /** The deepest open space at that point. With `zoom`, as it will be when the view is there, magnified that many times. */
+  spaceAt(s: Space, x: number, y: number, zoom?: number): Space {
+    const l = this.#stack(s)
+    for (let i = l.length - 1; i >= 0; i--) { const k = l[i]!; if (!this.hidden.has(k.id) && this.openness(k, zoom === undefined ? this.cam : { x, y, k: zoom }) > 0.5 && this.inside(k, x, y)) return this.spaceAt(k, x, y, zoom) }
     return s
   }
   choicesOf(o: Obj): Choice[] { return this.#safe(o, (k) => k.choices?.(o, this.env) ?? []) }
@@ -81,11 +103,12 @@ export class Painter {
     for (let i = s.things.length - 1; i >= 0; i--) {
       // the point is turned back as much as the thing is turned
       if (this.hidden.has(s.things[i]!.o.id)) continue
-      const t = s.things[i]!, w = t.w * s.R, h = this.ratio(t.o), a = -turned(t.o), dx = (x - (s.X + t.x * s.R)) / w, dy = (y - (s.Y + t.y * s.R)) / w
+      const t = s.things[i]!, { X, Y, R } = s.table, w = t.w * R, h = this.ratio(t.o), a = -turned(t.o), dx = (x - (X + t.x * R)) / w, dy = (y - (Y + t.y * R)) / w
       const u = dx * Math.cos(a) - dy * Math.sin(a) + 0.5, v = dx * Math.sin(a) + dy * Math.cos(a) + h / 2
       if (u >= 0 && u <= 1 && v >= 0 && v <= h) return { s, t, u, v }
     }
-    for (let i = s.spaces.length - 1; i >= 0; i--) { const k = s.spaces[i]!; if (!this.hidden.has(k.id) && this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
+    const l = this.#stack(s)
+    for (let i = l.length - 1; i >= 0; i--) { const k = l[i]!; if (!this.hidden.has(k.id) && this.inside(k, x, y)) return this.openness(k) > 0.5 ? this.hit(k, x, y) : { s: k } }
     return null
   }
 
@@ -120,17 +143,22 @@ export class Painter {
   /** The whole screen is inside it, so nothing behind it can be seen: a little less than its nearest edge, because the line of the edge has holes. */
   #covers(s: Space): boolean {
     const { cam } = this, r = s.R * cam.k
+    if (s.tile) {
+      if (this.openness(s) < 1) return false
+      const { theme } = this.env, b = body(theme, s, 1), at = (x: number, y: number): boolean => contains(theme, s.seed, 0.985, (cam.wx(x) - b.x) / b.rx, (cam.wy(y) - b.y) / b.ry)
+      return at(0, 0) && at(cam.W, 0) && at(0, cam.H) && at(cam.W, cam.H) && at(cam.W / 2, 0) && at(cam.W / 2, cam.H) && at(0, cam.H / 2) && at(cam.W, cam.H / 2)
+    }
     return r > cam.full && this.openness(s) === 1 && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.985 * reach(this.env.theme, s.seed).least
   }
 
   #inside(s: Space, A: number): void {
     // from the one that hides the others onwards
-    const from = Math.max(0, s.spaces.findLastIndex((k) => this.#covers(k)))
-    for (let i = from; i < s.spaces.length; i++) if (!this.hidden.has(s.spaces[i]!.id)) this.#space(s.spaces[i]!, A)
-    const { cam } = this, f = s.R * cam.k
+    const l = this.#stack(s), from = Math.max(0, l.findLastIndex((k) => this.#covers(k)))
+    for (let i = from; i < l.length; i++) if (!this.hidden.has(l[i]!.id)) this.#space(l[i]!, A)
+    const { cam } = this, { X, Y, R } = s.table, f = R * cam.k
     for (const t of s.things) {
       if (this.hidden.has(t.o.id)) continue
-      const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
+      const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R)
       if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
       const o = now?.rot === undefined ? t.o : { ...t.o, rot: now.rot }
       this.c.globalAlpha = A; this.thing(o, x, y, w); this.#font = ''
@@ -144,6 +172,7 @@ export class Painter {
   }
 
   #space(s: Space, A: number): void {
+    if (s.tile) return this.#tile(s, A)
     const { c, cam } = this, pop = this.#pop(s.id), x = cam.sx(s.X), y = cam.sy(s.Y), r = s.R * cam.k * (1 + 0.05 * pop), far = r * (reach(this.env.theme, s.seed).most + 0.04)
     if (r < 3 || x + far < 0 || x - far > cam.W || y + far < 0 || y - far > cam.H) return
     const open = this.openness(s)
@@ -155,6 +184,29 @@ export class Painter {
     if (pop) {
       c.globalAlpha = A
       this.#outline(pop, (g) => trace(this.env.theme, s.seed, x, y, r, g, (x, y) => c.lineTo(x, y)))
+    }
+  }
+
+  #tile(s: Space, A: number): void {
+    const { c, cam } = this, { theme } = this.env, { hw, hh, rest } = s.tile!, k = cam.k, pop = this.#pop(s.id), open = this.openness(s), b = body(theme, s, open), x = cam.sx(s.X), y = cam.sy(s.Y), w = hw * k, h = hh * k
+    const m = 1.2 * (open ? 2 : 1)
+    if (Math.min(w, h) < 2 || x + w * m < 0 || x - w * m > cam.W || y + h * m < 0 || y - h * m > cam.H) return
+    c.globalAlpha = A
+    // read when it is about to open, not because its tile is a big one or next to that
+    if (!s.ready && s.R * cam.aim.k > cam.full * Math.max(NEAR, rest * 1.04) && Math.abs(cam.aim.x - s.X) < hw && Math.abs(cam.aim.y - s.Y) < hh) this.onNear(s)
+    const at = { x: cam.sx(b.x), y: cam.sy(b.y), rx: b.rx * k, ry: b.ry * k }
+    if (!s.spaces.some((k) => this.#covers(k))) theme.space(c, s.seed, colorOf(s), { ...at, r: Math.min(at.rx, at.ry), open })
+    if (open > 0) this.#inside(s, A * open)
+    if (open < 1) {
+      // under the bars there would be a name nobody can read: it goes in the middle of what is left
+      const top = Math.max(y - h, this.bars.top * smooth(0, 40, 40 - (y - h))), low = Math.min(y + h, cam.H - this.bars.bottom * smooth(0, 60, y + h - cam.H + 60)), free = low - top > 26
+      this.#name(s, x, free ? (top + low) / 2 : y, Math.min(w * 1.07, (free ? (low - top) / 2 : h) * 1.5), A * (1 - open))
+    }
+    if (pop) {
+      c.globalAlpha = A
+      // with no room between the tiles, the outline is inside
+      const inner = (theme.tiles ?? 0) < 8
+      this.#outline(pop, (g) => trace(theme, s.seed, at.x, at.y, at.rx, inner ? 3 - g : g - 3, (x, y) => c.lineTo(x, y), at.ry))
     }
   }
 

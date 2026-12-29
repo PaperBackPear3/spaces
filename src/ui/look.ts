@@ -102,6 +102,7 @@ export function lookMenu(host: LookHost) {
     const bar = document.createElement('b')
     out.push(
       line(words.shape, [...parts.shape.filter((v) => v !== 'mine' || has.radii).map((v) => one('shape', v, sample('shape', { ...has, shape: v }, 5))), named(pick(words.drawYours, icon(icons.color), undefined, host.draw, 'text'), words.drawYours)]),
+      line(words.layout, parts.layout.map((v) => named(pick(name('layout', v), '', now.layout === v, () => make({ layout: v }), 'text'), name('layout', v)))),
       line(words.paperAndEdge, [
         ...parts.fill.map((v) => one('fill', v, sample('fill', { ...has, fill: v, shape: 'pebble', edge: 'none' }, 0))), bar,
         ...parts.edge.map((v) => one('edge', v, sample('edge', { ...has, edge: v, fill: 'tempera', palette: 'sand', shape: 'cloud' }, 9)))]),

@@ -26,7 +26,8 @@ export class Camera {
 
   /** The view from far away: all the spaces, none of them so big that it opens. */
   home(root: Space): Pose {
-    if (!root.spaces.length) return { x: 0, y: 0, k: 1 }
+    // the tiles already fill the screen
+    if (!root.spaces.length || root.spaces[0]!.tile) return { x: 0, y: 0, k: 1 }
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, R = 0
     for (const s of root.spaces) { x0 = Math.min(x0, s.X - s.R); x1 = Math.max(x1, s.X + s.R); y0 = Math.min(y0, s.Y - s.R); y1 = Math.max(y1, s.Y + s.R); R = Math.max(R, s.R) }
     const w = x1 - x0 + 60, h = y1 - y0 + 60, fit = Math.min(this.W / w, this.H / h), cover = Math.max(this.W / w, this.H / h)
@@ -40,10 +41,10 @@ export class Camera {
   jump(b: Pose): void { this.stop(); Object.assign(this, b) }
   enter(s: Space): void { this.go(s.parent ? { x: s.X, y: s.Y, k: this.full / s.R } : this.home(s)) }
   glide(x: number, y: number): void { if (!calm) this.#glide = { x, y, t: performance.now() } }
-  /** The space one is in has moved or changed size: the view goes with it, and so does where it was flying to. */
-  follow(from: Circle, to: Circle): void {
+  /** The space one is in has moved or changed size: the view goes with it, and so does where it was flying to. `arriving`: one is not there yet, only the end of the flight changes. */
+  follow(from: Circle, to: Circle, arriving = false): void {
     const f = to.R / from.R
-    for (const p of this.#flight ? [this, this.#flight.a, this.#flight.b] : [this]) { p.x = to.X + (p.x - from.X) * f; p.y = to.Y + (p.y - from.Y) * f; p.k /= f }
+    for (const p of !this.#flight ? [this] : arriving ? [this.#flight.b] : [this, this.#flight.a, this.#flight.b]) { p.x = to.X + (p.x - from.X) * f; p.y = to.Y + (p.y - from.Y) * f; p.k /= f }
   }
   stop(): void { this.#flight = this.#glide = null }
   pan(dx: number, dy: number): void { this.x = clamp(this.x - dx / this.k, -6000, 6000); this.y = clamp(this.y - dy / this.k, -6000, 6000) }
