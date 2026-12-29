@@ -122,7 +122,9 @@ Un movimento solo, uguale ovunque: tra i fissati, aprendo e chiudendo Insieme, e
 Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde come lo spazio.
 
 **Si capisce guardandolo:**
-- Sotto ogni tondo c'è il nome dello spazio. Su un telefono stretto compare quando lo tieni premuto o ci porti sopra una cosa.
+- La riga si comporta come il Dock del Mac: a riposo è piccola e bassa, con i tondi vicini. Quando il mouse si avvicina cresce, e quello sotto il puntatore è il più grande.
+- Il nome compare sopra il tondo su cui sei con il mouse. Con il dito, quando lo tieni premuto o ci porti sopra una cosa.
+- Con il dito la riga a riposo è un po' più grande, perché ogni tondo si possa toccare: un tocco entra subito, non serve prima ingrandirla.
 - Il tondo dello spazio in cui sei ha il bordo colorato.
 - Sulla mappa, uno spazio fissato ha una puntina accanto al nome.
 - La parola è una sola: **Fissa**, e il contrario è **Sgancia**. Ovunque, anche accanto al titolo.
