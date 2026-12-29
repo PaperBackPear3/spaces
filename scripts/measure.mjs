@@ -27,7 +27,7 @@ function big(spaces, things) {
 try {
   console.log(`processor slowed down ${slow} times\nmap                      screen     script p50  p95    frame p50  p95   (ms)`)
   for (const [label, spaces, things] of [['6 spaces x 5 things', 6, 5], ['40 spaces x 60 things', 40, 60]]) for (const [screen, width, height] of [['phone', 390, 844], ['fold', 780, 860]]) {
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true }), page = await context.newPage()
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, locale: 'it-IT' }), page = await context.newPage()
     await page.addInitScript(() => { const raf = requestAnimationFrame.bind(window); window.__f = []; let last = 0; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.__f.push([performance.now() - a, t - last]); last = t }) })
     await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.spaces); await page.click('#me')
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Riprendi una copia' }).click()])

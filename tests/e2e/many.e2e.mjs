@@ -115,7 +115,7 @@ test('many: into a new space', async ({ hands, page }) => {
 
 test('many: going back from inside the new space leads out of it', async ({ hands }) => {
   const { a, at } = await two(hands); await hands.tap(hands.button('Nuovo spazio')); await expect.poll(async () => (await at(a)).in).toBe('Vacanza / da nominare')
-  await hands.enter('Vacanza / da nominare'); await hands.tap(hands.button('Annulla')); await expect.poll(async () => (await hands.state()).moving).toBe(false)
+  await hands.tap(await hands.space('Vacanza / da nominare')); expect((await hands.state()).here, 'one is inside').toBe('Vacanza / da nominare'); await hands.tap(hands.button('Annulla')); await expect.poll(async () => (await hands.state()).moving).toBe(false)
   const s = await hands.state(), v = s.spaces.find((k) => k.path === 'Vacanza'); expect(s.here).toBe('Vacanza'); expect((await at(a)).in).toBe('Vacanza')
   const { width, height } = hands.page.viewportSize(); expect(Math.hypot(v.x - width / 2, v.y - height / 2), 'the space it was in is in the middle, as when one enters it').toBeLessThan(60)
 })
