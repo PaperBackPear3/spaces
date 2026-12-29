@@ -113,6 +113,10 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 - **0.5** Con una cosa scelta: Invio fa la sua prima azione, Canc la toglie. Oggi non fanno niente.
 - **0.5** Il tasto indietro del telefono fa come Esc. Oggi esce dall'app.
 
+## Il passaggio da uno spazio all'altro (0.5)
+
+Un movimento solo, uguale ovunque: tra i fissati, aprendo e chiudendo Insieme, entrando e uscendo, fermandosi su una mattonella. Lo spazio nuovo si apre da dove lo hai toccato e copre quello di prima, che resta fermo sotto. Dura 0,65 secondi, parte e si ferma piano. Un altro tocco a metà cambia direzione senza aspettare.
+
 ## Fissati (0.5)
 
 Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde come lo spazio.
@@ -134,7 +138,8 @@ Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde
 | Tieni premuto, o tasto destro | Apri · Insieme · Colora · **Sgancia** |
 | Trascina lungo la riga | Cambia l'ordine |
 | Trascina sulla mappa | Lo apre accanto a quello che stai guardando |
-| Lascia una cosa sopra | Ci entra. Fermandosi sopra, si apre |
+| Lascia una cosa o uno spazio sopra | Ci entra. Fermandosi sopra, si apre |
+| Lascia uno spazio tra due tondi | Lo fissa lì |
 | Lancia | Lo sgancia |
 
 Da un tondo non si elimina mai lo spazio: si toglie solo il tondo. Lo spazio resta dov'è.
@@ -149,7 +154,7 @@ Più spazi sullo schermo nello stesso momento. Ogni riquadro **è la mappa**, so
 |---|---|
 | Dentro un riquadro | Come sulla mappa. Il riquadro in cui lavori cresce, a gesto finito |
 | Trascina una cosa da un riquadro all'altro | La sposta in quello spazio |
-| Allontana | Si ferma quando lo spazio riempie il riquadro. Non ne esce, così due riquadri non mostrano mai lo stesso posto |
+| Allontana | Si ferma quando lo spazio si vede tutto. Non ne esce, così due riquadri non mostrano mai lo stesso posto |
 
 | Gesto sul titolo del riquadro | Cosa fa |
 |---|---|
