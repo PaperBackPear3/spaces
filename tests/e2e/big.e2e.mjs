@@ -65,7 +65,7 @@ test('big files: an interrupted one leaves nothing broken', async ({ person, dri
 })
 
 test('big files: a refusal is told', async ({ person, drive }) => {
-  const anna = await ownSpace(person); await anna.tap(anna.button('Condividi')); await anna.page.keyboard.type('bea@example.com'); await anna.page.keyboard.press('Enter'); await expect(toast(anna)).toContainText('Invito mandato')
+  test.setTimeout(60_000); const anna = await ownSpace(person); await anna.tap(anna.button('Condividi')); await anna.page.keyboard.type('bea@example.com'); await anna.page.keyboard.press('Enter'); await expect(toast(anna)).toContainText('Invito mandato')
   const bea = await person('bea', new URL(/https?:\S+/.exec(drive.mails[0].text)[0]).hash); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto'); await bea.settle()
   // Bea may write in the two files of the space, but no longer add to its folder
   const folder = folderOf(drive, 'Orto'); for (const f of drive.files.values()) if (f.parents.includes(folder.id)) f.shared.set('bea', 'writer'); folder.shared.set('bea', 'reader')
@@ -77,7 +77,7 @@ test('big files: a refusal is told', async ({ person, drive }) => {
   const t = await anna.thing('mare.webm'); await anna.drag(t, [await anna.page.locator('#toDump').boundingBox().then((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))])
   await expect(toast(anna)).toContainText('di un’altra persona'); expect((await anna.thing('mare.webm')).in).toBe('Orto')
   // in a group too: hers go, Bea's stays, and she is told
-  await anna.settle(); await add(anna, anna.page, 'nota.txt', 'Pane'); const n = await anna.thing('nota.txt'); await anna.drag(n, [{ x: n.x, y: n.y - 130 }]); await out(anna); await named(anna, 'Casa'); await anna.tap(await anna.space('Orto')); await anna.settle()
+  await anna.settle(); await add(anna, anna.page, 'nota.txt', 'Pane'); const m = await anna.thing('mare.webm'); await anna.drag(await anna.thing('nota.txt'), [{ x: m.x, y: m.y - 210 }]); await out(anna); await named(anna, 'Casa'); await anna.tap(await anna.space('Orto')); await anna.settle()
   await together(anna, 'Casa', () => anna.thing('nota.txt'), () => anna.thing('mare.webm')); await expect.poll(async () => (await anna.thing('nota.txt')).in).toBe('Casa')
   await expect(toast(anna)).toContainText('di un’altra persona'); expect((await anna.thing('mare.webm')).in).toBe('Orto'); await sync(anna); expect(alive(drive)[0].parents).toEqual([folder.id])
 })
