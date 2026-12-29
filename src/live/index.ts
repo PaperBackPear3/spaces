@@ -13,8 +13,6 @@ const LOOK = 10_000, BEAT = 60_000
 const SILENT = 150_000
 /** A sign seen for the first time counts only when it is not older than this, by the clock of who left it. Otherwise it has to change first. */
 const OLD = 300_000, FORGOTTEN = 900_000
-/** Drive allows 30 labels, and two are already taken to recognise the file. */
-const ROOM = 28
 /** h<device> = when . person */
 const KEY = /^h[0-9a-f]{8}$/, SIGN = /^([0-9a-z]{1,10})\.([\w-]{1,64})$/
 
@@ -44,7 +42,7 @@ export function signs(tools: Partial<Tools> = {}): Live {
         }
         for (const k of seen.keys()) if (!all.some(([a]) => a === k)) seen.delete(k)
         tell([...here].sort())
-        if (t - said >= BEAT && all.length - Object.keys(changes).length < ROOM) { changes[mine] = `${t.toString(36)}.${me}`; said = t }
+        if (t - said >= BEAT && all.length - Object.keys(changes).length < (board.room ?? Infinity)) { changes[mine] = `${t.toString(36)}.${me}`; said = t }
         if (Object.keys(changes).length) await board.write(changes).catch((e) => { said = -Infinity; throw e })
       }
       const go = (): void => { busy = look().catch(() => tell([])).then(() => { if (!left) cancel = after(LOOK, go) }) }

@@ -13,6 +13,8 @@ const JSON_TYPE = 'application/json'
 export const FOLDER_TYPE = 'application/vnd.google-apps.folder'
 /** Enough for the index of about a thousand images in one request. */
 const FIRST_BYTES = 64 * 1024
+/** Drive allows 30 labels, and two are already taken to recognise the file. */
+const ROOM = 28
 
 export type Kind = 'doc' | 'pack' | 'folder'
 interface Label { readonly doc: string; readonly kind: Kind }
@@ -157,6 +159,8 @@ export function documents(http: Http, session: Session) {
       return [...await refresh()].flatMap((id) => { const g = known.get(id); return g?.doc ? [{ id, version: version(g), ...people(g.doc, who), ...(g.doc.permissions && { open: g.doc.permissions.some((p) => p.type === 'anyone') }) }] : [] })
     },
 
+    async version(id: string): Promise<Version | null> { const g = await lookup(id); return g?.doc ? version(g) : null },
+
     async read(id: string): Promise<{ doc: Doc; version: Version } | null> {
       const g = await lookup(id)
       if (!g?.doc) return null
@@ -220,6 +224,7 @@ export function documents(http: Http, session: Session) {
     board(id: string): Board {
       const file = async () => { await mine(); const f = known.get(id)?.doc ?? (await lookup(id))?.doc; if (!f) throw new DriveError(words.notOnDriveYet); return f.id }
       return {
+        room: ROOM,
         read: async () => (await http.get(await file())).appProperties ?? {},
         write: async (changes) => { await http.change(await file(), { appProperties: changes }) },
       }

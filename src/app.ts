@@ -1255,7 +1255,7 @@ function changeLanguage(l: Language): void {
   redraw()
 }
 function closeSettings(): void { (document.activeElement as HTMLElement | null)?.blur(); $('settings').hidden = true }
-$('me').onclick = () => { ready(); closeMenu(); closeInvite(); press(null); hush(); openSettings(settings) }
+$('me').onclick = () => { ready(); closeMenu(); closeInvite(); press(null); hush(); openSettings(settings); if (store.pending) void store.flush() } // who opens them wants to see that everything is safe
 $('settingsClose').onclick = closeSettings
 /** In shared spaces the others see my name and my colour. */
 async function introduce(): Promise<void> {
@@ -1300,7 +1300,7 @@ async function takeName(): Promise<void> {
   change(MAP, 'me', { name: [...name].slice(0, 30).join('') }); avatar(settings)
   if (!$('settings').hidden) openSettings(settings)
 }
-// signIn first, with nothing before it: Google's window opens only straight from the tap
+// signIn first, with nothing before it: a sign-in window opens only straight from the tap
 function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), farFailed) }
 $('cloud').onclick = connect
 $('share').onclick = () => share(current())
@@ -1335,7 +1335,7 @@ $('inviteClose').onclick = () => {
   b.disabled = true
   far!.sharing!.close(id).then(() => { store.setOpen(id, false); closeInvite(); say(words.linkClosedNow) }, (e: unknown) => { $('inviteText').textContent = e instanceof Error ? e.message : String(e) }).finally(() => { b.disabled = false })
 }
-// Drive's page opens only straight from the tap
+// its page opens only straight from the tap
 $('inviteDrive').onclick = () => {
   const { id, name } = inviting!
   closeInvite(); far!.sharing!.invite(id, name).then(({ link }) => say(words.shareFolder, words.copyLink, () => sendLink(name, link), { stay: true }), farFailed)
@@ -1355,7 +1355,7 @@ $('invite').onsubmit = (e) => {
   }, (e: unknown) => { if (inviting === to) tell(e instanceof Error ? e.message : String(e)); else farFailed(e) }).finally(() => { send.disabled = false; send.textContent = words.inviteSend })
 }
 async function join(id: string): Promise<void> {
-  // until now only looked at: from here on it is a space like the others, and it goes to Drive too
+  // until now only looked at: from here on it is a space like the others, and it goes to the far storage too
   if (watch.link(id)) change(MAP, id, Watch.fields(null))
   await connected(); refresh()
   const place = store.doc(MAP)?.objects[id]
@@ -1402,9 +1402,12 @@ async function startFar(): Promise<void> {
   void watch.follow()
   if (invite) { history.replaceState(null, '', location.pathname + location.search); invited(invite) }
 }
+/** Only to see whether it is time: how often to really ask is for each storage to say. */
+const TICK = 5_000
+setInterval(() => { if (!document.hidden) void store.pulse($('settings').hidden ? (here && pathOf(here)[0]?.id) ?? MAP : null) }, TICK)
 const POLL = 15_000
-setInterval(() => { if (!document.hidden) void watch.follow() }, POLL)
-setInterval(() => { if (!document.hidden && store.far) { showFar(); void store.sync(); tellSync() } }, POLL)
+setInterval(() => { if (!document.hidden) void watch.follow((here && pathOf(here)[0]?.id) ?? MAP) }, POLL)
+setInterval(() => { if (!document.hidden && store.far) { showFar(); tellSync() } }, POLL)
 function tellSync(): void {
   const open = !$('settings').hidden
   if (open) showSync(settings)
@@ -1486,7 +1489,7 @@ addEventListener('pagehide', () => { company?.leave(); company = null; void stor
 addEventListener('resize', resize)
 resize()
 // the last one is for the pages of words: arriving when they open, it would move every line
-document.fonts.load('600 20px "Playpen Sans"').then(() => Promise.all(['600 20px Figtree', '400 20px Figtree'].map((f) => document.fonts.load(f)))).then(() => { forgetWraps(); redraw() }, () => {})
+document.fonts.load('600 20px "Playpen Sans"').then(() => Promise.all(['600 20px Figtree', '400 20px Figtree'].map((f) => document.fonts.load(f)))).then(() => { forgetWraps(); painter.forget(); redraw() }, () => {})
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !demo) {
   void navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active?.postMessage('fill'))
 }

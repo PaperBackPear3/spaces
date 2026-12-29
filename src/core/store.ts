@@ -1,7 +1,10 @@
-import type { Person, StorageProvider, Version } from '../ports/storage.ts'
-import { DELETED, merge, newDoc, newId, read, write, type Clock, type Doc, type Json, type Obj } from './document.ts'
+import type { Pace, Person, StorageProvider, Version } from '../ports/storage.ts'
+import { DELETED, compact, merge, newDoc, newId, read, write, type Clock, type Doc, type Json, type Obj } from './document.ts'
 
 const NOTE = 'spaces.known.', STAMP = /^[0-9a-z]{9}-[0-9a-z]{4,}-/
+
+/** For a storage that does not say how often it likes to be asked: nothing that could be too much for anybody. */
+const CALM: Pace = { rest: 3_000, longest: 15_000, look: 15_000, all: 60_000 }
 
 export interface SyncState { readonly busy: boolean; readonly at: number | null; readonly error: unknown }
 
@@ -20,6 +23,17 @@ export class Store {
   #dirty = new Set<string>()
   #known = new Map<string, Version>()
   #timer: ReturnType<typeof setTimeout> | undefined
+  /** Saved here, still to be sent. */
+  #unsent = new Set<string>()
+  #leaving: ReturnType<typeof setTimeout> | undefined
+  /** When the first of them started waiting. */
+  #since: number | null = null
+  /** What was the same on both sides, in this visit: as long as the far version is still that one, there is nothing to download. */
+  #base = new Map<string, { readonly version: Version; readonly rev: number }>()
+  /** When each was last looked at, and when all of them were. */
+  #looked = new Map<string, number>()
+  #round = -Infinity
+  #refusals = 0
   /** Two queues, so that a slow network never delays saving on the device. */
   #saving: Promise<void> = Promise.resolve()
   #queue: Promise<void> = Promise.resolve()
@@ -50,8 +64,7 @@ export class Store {
   #jobs = 0
   onSync: () => void = () => {}
   /** Something of mine has still to leave. */
-  get pending(): boolean { return this.#dirty.size > 0 || this.#sending > 0 }
-  #sending = 0
+  get pending(): boolean { return this.#dirty.size > 0 || this.#unsent.size > 0 }
   /** This document is the same here and there, as far as we know. */
   aligned(id: string): boolean { return !!this.far && !this.#dirty.has(id) && this.#same(id) !== undefined }
   get syncState(): SyncState { return this.#sync }
@@ -61,6 +74,7 @@ export class Store {
     let error: unknown = null
     try { error = await work() ?? null } catch (e) { error = e; this.onError(e) }
     this.#jobs--
+    if (error !== null) this.#refusals++; else if (all) this.#refusals = 0
     const still = error ?? (all ? null : this.#sync.error)
     this.#sync = { busy: this.#jobs > 0, at: still === null ? Date.now() : this.#sync.at, error: still }; this.onSync()
   }
@@ -114,35 +128,48 @@ export class Store {
     this.#dirty.add(doc)
     this.#fetch(doc)
     clearTimeout(this.#timer)
-    this.#timer = setTimeout(() => void this.flush(), 200)
+    this.#timer = setTimeout(() => void this.#save(), 200)
     this.onChange()
   }
 
   remove(doc: string, id: string, yes = true): void { this.change(doc, id, { [DELETED]: yes }) }
 
-  /** Writes everything pending right away: also called when the app goes to the background. */
-  flush(): Promise<void> {
+  /** On the device, now. The far storage gets it a little later, all together. */
+  #save(): Promise<void> {
     clearTimeout(this.#timer)
     const ids = [...this.#dirty]
     this.#dirty.clear()
     // forgotten before saving: if the page closes halfway, next time these are checked again
-    for (const id of ids) this.#know(id, null)
-    const saved = (this.#saving = this.#saving.catch(() => {}).then(async () => {
+    for (const id of ids) { this.#know(id, null); if (this.far && !this.sealed(id)) this.#unsent.add(id) }
+    this.#saving = this.#saving.catch(() => {}).then(async () => {
       for (const id of ids) try { await this.#align(this.near, id); this.#away.delete(id); this.onSaved(id) } catch (e) { this.#dirty.add(id); this.onError(e) }
-    }))
+    })
+    if (this.#unsent.size && this.far) {
+      const { rest, longest } = this.far.pace ?? CALM, now = this.clock.now()
+      this.#since ??= now
+      clearTimeout(this.#leaving)
+      this.#leaving = setTimeout(() => void this.#send(), Math.max(0, Math.min(rest, this.#since + longest - now)))
+    }
+    return this.#saving
+  }
+
+  #send(): Promise<void> {
+    clearTimeout(this.#leaving); this.#since = null
+    const saved = this.#saving
     this.#queue = this.#queue.catch(() => {}).then(async () => {
       await saved
-      const far = this.far
+      const far = this.far, ids = [...this.#unsent]
       if (ids.length && far?.signedIn()) await this.#job(false, async () => {
         let problem: unknown
-        this.#sending++
-        for (const id of ids) if (!this.sealed(id)) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.onError(e); problem = e }
-        this.#sending--
+        for (const id of ids) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.onError(e); problem = e }
         return problem
       })
     })
     return this.#queue
   }
+
+  /** Writes everything pending right away, here and far: also called when the app goes to the background. */
+  flush(): Promise<void> { void this.#save(); return this.#send() }
 
   /** Another tab saved this document. */
   async reload(id: string): Promise<void> {
@@ -153,7 +180,7 @@ export class Store {
     if (this.#away.delete(id) || news) { this.#know(id, null); this.onChange() }
   }
 
-  connect(far: StorageProvider | null): void { this.far = far; this.#known.clear(); this.#sync = { ...this.#sync, at: null, error: null } }
+  connect(far: StorageProvider | null): void { this.far = far; this.#known.clear(); this.#base.clear(); this.#unsent.clear(); this.#looked.clear(); this.#round = -Infinity; this.#refusals = 0; this.#sync = { ...this.#sync, at: null, error: null } }
 
   /** The version of the far storage that holds the same things as this device. */
   #same(id: string): Version | undefined {
@@ -168,10 +195,39 @@ export class Store {
     try { if (v === null) this.notes?.removeItem(NOTE + id); else this.notes?.setItem(NOTE + id, `${this.far!.id}:${v}`) } catch { /* it will be checked again */ }
   }
 
-  /** Brings news down and what is missing up. Cheap to call often: when nothing changed it costs one list. */
+  /**
+   * To be called every few seconds, with the document one is in, or `null` when all of them are in sight.
+   * It asks only when it is time, at the pace of the storage: that document often, the others now and then.
+   * When the storage refuses it asks less and less, or everybody together would keep it on its knees.
+   */
+  pulse(id: string | null): Promise<void> {
+    const far = this.far
+    if (!far?.signedIn() || this.#jobs) return Promise.resolve()
+    const { look, all } = far.pace ?? CALM, now = this.clock.now(), refused = this.#refusals > 0
+    const wait = refused ? Math.min(look * 2 ** this.#refusals, Math.max(look, all)) : look
+    if (now - Math.max(this.#round, (id !== null && !refused && this.#looked.get(id)) || -Infinity) < wait) return Promise.resolve()
+    return id === null || refused || !far.version || now - this.#round >= all ? this.sync() : this.#look(id)
+  }
+
+  /** News of one document. When it is no longer over there, the next full round will know what to do. */
+  #look(id: string): Promise<void> {
+    this.#looked.set(id, this.clock.now())
+    this.#queue = this.#queue.catch(() => {}).then(async () => {
+      const far = this.far
+      if (!far?.version || !far.signedIn() || this.sealed(id) || this.trashed.has(id)) return
+      try {
+        const v = await far.version(id)
+        if (v !== null && v !== (this.#unsent.has(id) ? this.#base.get(id)?.version : this.#same(id))) await this.#align(far, id)
+      } catch (e) { this.#refusals++; this.#sync = { ...this.#sync, error: e }; this.onError(e); this.onSync() }
+    })
+    return this.#queue
+  }
+
+  /** Brings news down and what is missing up, for every document. When nothing changed it costs one list. */
   sync(): Promise<void> {
     const far = this.far
     if (!far?.signedIn()) return Promise.resolve()
+    this.#round = this.clock.now()
     this.#queue = this.#queue.catch(() => {}).then(() => this.#job(true, async () => {
       const entries = new Map((await far.list()).map((e) => [e.id, e]))
       for (const e of entries.values()) { if (e.people) this.#people.set(e.id, e.people); if (e.open !== undefined) this.setOpen(e.id, e.open) }
@@ -212,25 +268,27 @@ export class Store {
   #fetch(id: string): void { if (this.#away.has(id)) this.load(id).catch((e) => this.onError(e)) }
 
   /** Gone for good from this device. */
-  async forget(id: string): Promise<void> { this.#docs.delete(id); this.#away.delete(id); this.#dirty.delete(id); this.#know(id, null); await this.near.remove(id) }
+  async forget(id: string): Promise<void> { this.#docs.delete(id); this.#away.delete(id); this.#dirty.delete(id); this.#unsent.delete(id); this.#base.delete(id); this.#know(id, null); await this.near.remove(id) }
 
   /** Reads, merges, writes back only when something is missing over there. Tells whether there was news. */
   async #align(s: StorageProvider, id: string): Promise<boolean> {
     const far = s === this.far
     if (far) await this.load(id)
-    const r = await s.read(id)
+    // nobody has written there since the last time: what is there is already here, and does not have to come down again
+    const base = far ? this.#base.get(id) : undefined, still = base && s.version && await s.version(id) === base.version ? base : undefined
+    const r = still ? null : await s.read(id)
     const news = r ? this.#absorb(r.doc) : false
     const mine = this.#docs.get(id)
     if (!mine) return news
     // here first: if sending fails, what has just arrived is already safe
     if (far && news) await this.near.write(mine)
     const rev = this.rev(id)
-    let version = r?.version
-    if (!r || merge(r.doc, mine)) version = await s.write(mine)
+    let version = still?.version ?? r?.version
+    if (still ? still.rev !== rev : !r || merge(r.doc, mine)) version = await s.write(mine)
     if (far) {
       await this.#sendFiles(s, mine)
       // changed meanwhile, or not connected any more: the next round will say
-      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.onSync() }
+      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#base.set(id, { version, rev }); this.#unsent.delete(id); this.onSync() }
     }
     if (news) this.onChange()
     return news
@@ -249,8 +307,10 @@ export class Store {
     let last = ''
     for (const id in d.objects) for (const k in d.objects[id]) { const t = d.objects[id]![k]![1]; if (t > last && STAMP.test(t)) last = t }
     if (last) this.clock.seen(last)
-    const mine = this.#docs.get(d.id)
+    const mine = this.#docs.get(d.id), now = this.clock.now()
+    compact(d, now)
     if (mine && !merge(mine, d)) return false
+    if (mine) compact(mine, now)
     if (!mine) this.#docs.set(d.id, d)
     this.#touch(d.id)
     return true

@@ -59,6 +59,26 @@ export function merge(a: Doc, b: Doc): boolean {
   return changed
 }
 
+const DAY = 86_400_000
+/** What was deleted this long ago is not coming back: undoing lasts half a minute, and a device left in a drawer a few weeks. */
+export const KEPT_DAYS = 30
+/** What is still needed of something deleted: that it was, what it was, and for a space only looked at, that it is not mine to send. */
+const STAYS = new Set([DELETED, 'type', 'watch'])
+
+/**
+ * Takes away the contents of what was deleted long ago, and leaves the sign that it was: without it, a device left behind would bring it back.
+ * Everybody does the same on what they read, so nobody has to write anything just for this.
+ */
+export function compact(d: Doc, now: number): void {
+  const old = Math.max(0, now - KEPT_DAYS * DAY).toString(36).padStart(9, '0')
+  for (const id in d.objects) {
+    const fields = d.objects[id]!, gone = fields[DELETED]
+    if (gone?.[0] !== true || gone[1] >= old) continue
+    // what was written after deleting it is somebody's news, and stays
+    for (const k in fields) if (!STAYS.has(k) && fields[k]![1] <= gone[1]) delete fields[k]
+  }
+}
+
 export function write(d: Doc, clock: Clock, id: string, values: Record<string, Json>): void {
   const fields = (d.objects[id] ??= {})
   for (const [k, v] of Object.entries(values)) fields[k] = [v, clock.tick()]

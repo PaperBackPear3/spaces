@@ -38,6 +38,10 @@ export class Painter {
   #chosen: { readonly id: string; readonly from: number } | null = null
   /** What is being made bigger or turned, before it is saved. */
   shape: Shape | null = null
+  /** How each name fits in its space. Working it out for every name at every frame was half of the time spent on a crowded map. */
+  readonly #fits = new Map<string, { readonly rows: readonly string[]; readonly px: number }>()
+  /** The font set last by the names, or nothing when somebody else may have changed it. */
+  #font = ''
 
   constructor(c: CanvasRenderingContext2D, cam: Camera, env: Env, contentOf: (o: Obj) => Content) { this.c = c; this.cam = cam; this.env = env; this.#contentOf = contentOf }
 
@@ -85,9 +89,12 @@ export class Painter {
     return null
   }
 
-  draw(root: Space): void { this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
+  /** The letters have changed: a font has arrived. */
+  forget(): void { this.#fits.clear() }
+
+  draw(root: Space): void { this.#font = ''; this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
   /** One that is in the hand: over everything else, wherever it says it is. */
-  carried(s: Space): void { this.#space(s, 0.85); this.c.globalAlpha = 1 }
+  carried(s: Space): void { this.#font = ''; this.#space(s, 0.85); this.c.globalAlpha = 1 }
 
   /** Drawn with the same crayon as everything else, in the colour of the buttons that matter. */
   #outline(pop: number, trace: (gap: number) => void): void {
@@ -126,7 +133,7 @@ export class Painter {
       const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R)
       if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
       const o = now?.rot === undefined ? t.o : { ...t.o, rot: now.rot }
-      this.c.globalAlpha = A; this.thing(o, x, y, w)
+      this.c.globalAlpha = A; this.thing(o, x, y, w); this.#font = ''
       if (pop) {
         const { c } = this, h = w * this.ratio(o)
         c.save(); c.translate(x, y); c.rotate(turned(o))
@@ -151,11 +158,14 @@ export class Painter {
     }
   }
 
-  #name(s: Space, x: number, y: number, r: number, A: number): void {
-    const { c } = this, t = this.env.theme
+  #setFont(font: string): void { if (font !== this.#font) this.c.font = this.#font = font }
+
+  #fit(name: string, r: number): { readonly rows: readonly string[]; readonly px: number } {
+    const { c } = this, key = `${r}|${this.env.theme.titleFont}|${name}`, known = this.#fits.get(key)
+    if (known) return known
     let rows = ['']
-    for (const p of (s.name || words.unnamed).split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > 11) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
-    const font = (px: number) => { c.font = `600 ${px}px ${t.titleFont},system-ui,sans-serif` }
+    for (const p of name.split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > 11) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
+    const font = (px: number) => this.#setFont(this.#title(px))
     let px = clamp(r * 0.19, 12, 38), width = 0
     font(px)
     for (const l of rows) width = Math.max(width, c.measureText(l).width)
@@ -168,8 +178,19 @@ export class Painter {
       if (rows.length > most) { rows = rows.slice(0, most); rows[most - 1] = rows[most - 1]!.slice(0, -1) + '…' }
       width = Math.max(...rows.map((l) => c.measureText(l).width))
     }
-    if (width > r * 1.6) font(px *= (r * 1.6) / width)
+    if (width > r * 1.6) px *= (r * 1.6) / width
+    // while zooming every frame has its own sizes: they are not worth keeping
+    if (this.#fits.size > 2000) this.#fits.clear()
+    const fit = { rows, px }
+    this.#fits.set(key, fit)
+    return fit
+  }
+  #title(px: number): string { return `600 ${px}px ${this.env.theme.titleFont},system-ui,sans-serif` }
+
+  #name(s: Space, x: number, y: number, r: number, A: number): void {
+    const { c } = this, t = this.env.theme, { rows, px } = this.#fit(s.name || words.unnamed, r)
     if (px < 6) return
+    this.#setFont(this.#title(px))
     c.globalAlpha = A * (s.name ? 1 : 0.72); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
     c.strokeStyle = t.halo(colorOf(s)); c.lineWidth = px * 0.42; c.fillStyle = t.palette.ink
     const h = px * 1.12, y0 = y - ((rows.length - 1) * h) / 2
@@ -181,7 +202,7 @@ export class Painter {
       const f = s.faces[i]!, X = x + (i - (n - 1) / 2) * d * 1.75
       c.fillStyle = '#fff'; c.beginPath(); c.arc(X, y1, d * 1.15, 0, 7); c.fill()
       c.fillStyle = f.color; c.beginPath(); c.arc(X, y1, d * 0.95, 0, 7); c.fill()
-      if (d > 6) { c.fillStyle = t.palette.ink; c.font = `600 ${d}px ${t.textFont},system-ui,sans-serif`; c.fillText(f.letter, X, y1 + d * 0.06) }
+      if (d > 6) { c.fillStyle = t.palette.ink; this.#font = ''; c.font = `600 ${d}px ${t.textFont},system-ui,sans-serif`; c.fillText(f.letter, X, y1 + d * 0.06) }
     }
   }
 }

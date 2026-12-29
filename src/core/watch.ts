@@ -4,12 +4,15 @@ import type { Store } from './store.ts'
 
 /** Written next to the place of a space on the personal map: the link it is seen through. */
 const FIELD = 'watch'
+/** How often to look at those one is not in. */
+const OTHERS = 180_000
 
 /**
  * Spaces of somebody else, seen through a link. Here there is a copy that follows theirs: nobody changes it,
  * and it never goes to the storage of who looks, or it would become a second space with the same name.
  */
 export class Watch {
+  #round = -Infinity
   #seen = new Map<string, Version>()
   /** The link does not work any more: the last copy stays. */
   readonly closed = new Set<string>()
@@ -32,12 +35,15 @@ export class Watch {
   /** What to write on the map. An empty link means it is not only looked at any more. */
   static fields(link: string | null): Record<string, string | null> { return { [FIELD]: link } }
 
-  /** Brings the news of all of them. Cheap when there are none. */
-  follow(): Promise<void> {
+  /** Brings the news of all of them. With `only`, of that one, and of the others now and then. */
+  follow(only?: string): Promise<void> {
     return this.#running ??= (async () => {
       const sharing = this.sharing(), map = this.store.doc(this.map)
       if (!sharing || !map) return
+      const now = this.store.clock.now(), all = only === undefined || now - this.#round >= OTHERS
+      if (all) this.#round = now
       for (const id of Object.keys(map.objects)) {
+        if (!all && id !== only) continue
         const link = this.link(id)
         if (!link || !this.store.object(this.map, id)) continue
         try {
@@ -46,7 +52,7 @@ export class Watch {
           this.closed.delete(id)
           if (r.doc?.id === id && this.link(id)) await this.store.receive(r.doc)
           this.#seen.set(id, r.version)
-        } catch { /* no network, or Google is busy: the copy stays, and the next round tries again */ }
+        } catch { /* no network, or the storage is busy: the copy stays, and the next round tries again */ }
       }
     })().finally(() => { this.#running = null })
   }

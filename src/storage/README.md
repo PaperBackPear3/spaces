@@ -10,4 +10,13 @@ Where data lives. Each provider implements `ports/storage.ts`.
 
 **Why this way.** The app always works on the near storage and never waits for the far one, so it opens instantly and works offline whatever the provider is.
 
-**Adding one** (our own server, OneDrive…): implement the interface, make it pass `tests/unit/storage-contract.ts`, add one line in `composition.ts`. The contract tests are what "drop-in" means here: if they pass, the app does not notice the difference.
+**The app does not know which one it is** (rule of the owner, 2026-12-29). Drive is the first, not the only one: a person must be able to attach their own. Whatever is special about a storage it says itself, in the port:
+
+| Optional part | What it says | Without it |
+| --- | --- | --- |
+| `pace` | how often it likes to be saved to and looked at | a calm pace, the same for all |
+| `version` | the version of one document, for little | every look asks for the whole list, and every save reads first |
+| `sharing`, `board` | that people can be let in, and see who is there | the buttons are not shown |
+| `account`, `sizes`, `used` | whose it is, how much room is taken | the settings do not say it |
+
+**Adding one** (S3, our own server, OneDrive…): implement the interface, make it pass `tests/unit/storage-contract.ts`, add one line in `composition.ts`. The contract tests are what "drop-in" means here: if they pass, the app does not notice the difference.

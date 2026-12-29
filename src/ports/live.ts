@@ -20,9 +20,11 @@ export interface Joining {
 /**
  * A handful of short labels that everybody in the space can read and write, apart from the document:
  * they change one by one, so two people never overwrite each other and the document does not grow.
- * At most 30 of them, 124 bytes each with their name: the limits of Drive, the narrowest we know.
+ * Each at most 124 bytes with its name: the narrowest limit we know of.
  */
 export interface Board {
+  /** How many labels of ours it can hold. Without it there is no limit worth knowing. */
+  readonly room?: number
   read(): Promise<Readonly<Record<string, string>>>
   /** Only the labels named here change; `null` takes one away, also when it is not there. */
   write(changes: Readonly<Record<string, string | null>>): Promise<void>

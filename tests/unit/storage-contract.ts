@@ -54,6 +54,19 @@ export function storageContract(name: string, create: () => StorageProvider | Pr
     assert.equal((await s.list()).find((e) => e.id === d.id)?.version, now)
   })
 
+  check('when it can tell the version of one document, it is the one of the list', async (s) => {
+    if (!s.version) return
+    const d = sample()
+    assert.equal(await s.version(d.id), null)
+    const first = await s.write(d); await s.write(sample())
+    assert.equal(await s.version(d.id), first)
+    const next = await s.write(sample(d.id, 'altro'))
+    assert.equal(await s.version(d.id), next); assert.notEqual(next, first)
+    assert.equal((await s.list()).find((e) => e.id === d.id)?.version, next)
+    await s.remove(d.id)
+    assert.equal(await s.version(d.id), null)
+  })
+
   check('replaces the whole document', async (s) => {
     const d = sample()
     await s.write(d)

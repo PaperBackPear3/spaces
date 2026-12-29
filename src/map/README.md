@@ -25,6 +25,8 @@ It redraws only when something changed, so a still map costs no battery. What is
 
 **Each on its own.** What fails while being drawn becomes a small "broken" card that can still be moved or deleted, and it is not tried again until it changes. A space that cannot be read stays closed on the map. `scene.ts` checks sizes and colours, because other people's documents may hold anything.
 
+**Kept: how each name fits.** Measuring every name at every frame was half of our time on a crowded map. It is forgotten when a font arrives.
+
 **Not cached: the look of the spaces.** Keeping them as bitmaps was considered; with a graphics card the frames are already on time without it, and it would cost memory.
 
 `npm run measure` gives the time per frame: if our code stays under 6 ms but frames still take more than 16 on real phones, the next step is WebGL (PixiJS), and only `painter.ts` and the themes would change.

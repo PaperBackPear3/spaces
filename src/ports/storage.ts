@@ -7,7 +7,23 @@ export interface Person { readonly id: string; readonly name: string; readonly m
 export interface Entry { readonly id: string; readonly version: Version; readonly people?: readonly Person[]; /** Whoever has the link can look at it. */ readonly open?: boolean }
 
 /**
- * Where data lives. A provider only reads and writes whole documents and files:
+ * How often a storage likes to be bothered, in milliseconds. Each one knows its own limits: nobody else has to.
+ * Saving on the device never waits for this.
+ */
+export interface Pace {
+  /** What has changed leaves after this long without other changes… */
+  readonly rest: number
+  /** …and anyway after this long, for whoever never stops writing. */
+  readonly longest: number
+  /** How often to look for news in the document one is in. */
+  readonly look: number
+  /** How often to look at all of them. Also the longest wait when it keeps refusing. */
+  readonly all: number
+}
+
+/**
+ * Where data lives. The app never knows which one it is talking to: what is special about a storage is said here, or stays inside it.
+ * A provider only reads and writes whole documents and files:
  * merging, working offline and trying again belong to its caller (core/store.ts).
  * To add one: implement this interface, pass `tests/unit/storage-contract.ts`,
  * add one line in `composition.ts`.
@@ -19,6 +35,10 @@ export interface StorageProvider {
   /** True when reading and writing work right now, without asking anybody anything. */
   signedIn(): boolean
   list(): Promise<Entry[]>
+  /** Without it, a calm one is used (core/store.ts). */
+  readonly pace?: Pace
+  /** The version of one document, the same `list` would tell; `null` when it is not there. Only when it costs less than a list or a read: without it those are used. */
+  version?(id: string): Promise<Version | null>
   /** Only which documents there are: for storages where knowing the versions means reading everything. */
   ids?(): Promise<string[]>
   /** `null` when the document does not exist. */

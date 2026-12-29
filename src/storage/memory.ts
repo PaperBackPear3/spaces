@@ -10,6 +10,7 @@ export function memory(initial: readonly { doc: Doc; people?: readonly Person[] 
     signIn: async () => {},
     signedIn: () => true,
     list: async () => [...docs].map(([id, d]): Entry => ({ id, version: String(d.v), ...(d.people && { people: d.people }) })),
+    version: async (id) => { const d = docs.get(id); return d ? String(d.v) : null },
     read: async (id) => { const d = docs.get(id); return d ? { doc: JSON.parse(d.text) as Doc, version: String(d.v) } : null },
     write: async (doc) => { const d = docs.get(doc.id), v = (d?.v ?? 0) + 1; docs.set(doc.id, { text: JSON.stringify(doc), v, people: d?.people }); return String(v) },
     remove: async (id) => { docs.delete(id); for (const k of files.keys()) if (k.startsWith(`${id}/`)) files.delete(k) },

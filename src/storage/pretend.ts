@@ -10,6 +10,8 @@ export function pretend(near: StorageProvider): StorageProvider {
   return {
     ...m,
     id: 'pretend',
+    // nobody to spare: whoever tries it sees at once that it works
+    pace: { rest: 0, longest: 0, look: 15_000, all: 15_000 },
     signIn: async () => { inside = true },
     signedIn: () => inside,
     write: async (doc) => { await new Promise((ok) => setTimeout(ok, 250)); return m.write(doc) },

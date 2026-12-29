@@ -2,6 +2,7 @@ import type { Board } from '../../src/ports/live.ts'
 
 /** Labels with the limits of Drive, which merges them one by one: written from its documentation. */
 export class FakeBoard implements Board {
+  readonly room = 28
   readonly labels: Record<string, string> = { doc: 'space', kind: 'doc' }
   reads = 0
   readonly writes: Record<string, string | null>[] = []

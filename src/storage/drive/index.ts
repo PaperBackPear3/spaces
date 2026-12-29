@@ -1,4 +1,4 @@
-import type { StorageProvider } from '../../ports/storage.ts'
+import type { Pace, StorageProvider } from '../../ports/storage.ts'
 import { realBrowser, type Browser } from './browser.ts'
 import { documents } from './documents.ts'
 import { http } from './http.ts'
@@ -15,16 +15,22 @@ export interface DriveProvider extends StorageProvider {
   finishRedirect(): Promise<Returned | null>
 }
 
+/**
+ * Google counts the requests of everybody who uses the app together, per minute: a list costs 100, a version 10, a save 60 or, when somebody else has written, 260.
+ * Who else is in the space looks every 15 seconds, so sending more often than that would be for nobody.
+ */
+const PACE: Pace = { rest: 5_000, longest: 15_000, look: 15_000, all: 180_000 }
+
 /** The person's own Google Drive. No server: only this page and Google. */
 export function drive(config: Config, browser: Browser = realBrowser()): DriveProvider {
   const s = session(browser, config.clientId)
   const h = http(browser, s)
   const d = documents(h, s)
-  const { list, read, write, remove, putFile, getFile, listFiles, board, account, sizes } = d
+  const { list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes } = d
   return {
-    id: 'drive',
+    id: 'drive', pace: PACE,
     prepare: s.prepare, signIn: s.signIn, signedIn: s.signedIn,
-    list, read, write, remove, putFile, getFile, listFiles, board, account, sizes, used: () => d.used(),
+    list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes, used: () => d.used(),
     ...sharing({ browser, session: s, http: h, documents: d, config }),
   }
 }
