@@ -35,6 +35,16 @@ export function local(name = 'spaces'): StorageProvider {
     async remove(id) { await ask(table('docs', 'readwrite').delete(id)); await ask(table('files', 'readwrite').delete(filesOf(id))) },
     async putFile(doc, ref, file) { await ask(table('files', 'readwrite').put(file, `${doc}/${ref}`)) },
     async getFile(doc, ref) { return (await ask<Blob | undefined>(table('files', 'readonly').get(`${doc}/${ref}`))) ?? null },
+    async sizes() {
+      const all = new Map((await ask<Saved[]>(table('docs', 'readonly').getAll())).map((s) => [s.doc.id, new Blob([JSON.stringify(s.doc)]).size]))
+      // one at a time: a file read from here is only a handle, but a list of all of them could be long
+      await new Promise<void>((ok, no) => {
+        const r = table('files', 'readonly').openCursor()
+        r.onerror = () => no(r.error)
+        r.onsuccess = () => { const c = r.result; if (!c) return ok(); const k = String(c.key), id = k.slice(0, k.lastIndexOf('/')); if (all.has(id)) all.set(id, all.get(id)! + (c.value as Blob).size); c.continue() }
+      })
+      return all
+    },
     async listFiles(doc) { return (await ask(table('files', 'readonly').getAllKeys(filesOf(doc)))).map((k) => String(k).slice(doc.length + 1)) },
   }
 }

@@ -44,11 +44,18 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #settingsClose { position: fixed; top: calc(14px + var(--t)); right: max(16px, 50vw - 260px) }
 #settings p { margin: 0; color: var(--soft) }
 /* the dot is the same news for the eye; the words say it all */
-#sync::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: #ffe59a; box-shadow: 0 0 0 1.5px #c9a93f }
-#sync[data-state=done]::before { background: #b4e6d0; box-shadow: 0 0 0 1.5px #5fae8c }
+#sync::before, #yourSpaces small[data-state]::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: #ffe59a; box-shadow: 0 0 0 1.5px #c9a93f }
+#sync[data-state=done]::before, #yourSpaces small[data-state=done]::before { background: #b4e6d0; box-shadow: 0 0 0 1.5px #5fae8c }
 #sync:is([data-state=failed], [data-state=stopped])::before { background: #ffc4b8; box-shadow: 0 0 0 1.5px #e0705a }
 #used { white-space: pre-line }
+#yourSpaces small[data-state=here]::before { background: #ece8f3; box-shadow: 0 0 0 1.5px #a59cba }
 #settings p:empty, .buttons:empty { display: none }
+#yourSpaces { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px }
+#yourSpaces li { display: grid; grid-template-columns: 22px 1fr auto; gap: 0 10px; align-items: baseline }
+#yourSpaces i { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #0000001f; align-self: center }
+#yourSpaces b { font-weight: 600; overflow-wrap: anywhere }
+#yourSpaces span { color: var(--soft); white-space: nowrap }
+#yourSpaces small { grid-column: 2 / 4; font-size: inherit; color: var(--soft) }
 #news { margin: 0; padding-left: 20px; color: var(--soft) }
 #profileName { font: 600 26px/1.3 var(--title); color: var(--ink); border: 0; border-bottom: 2px solid #e2dcf2; border-radius: 0; background: none; padding: 6px 0; outline: 0; width: 100%; -webkit-user-select: text; user-select: text }
 #profileName:focus { border-color: var(--hot) }

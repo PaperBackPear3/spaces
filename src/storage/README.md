@@ -5,6 +5,7 @@ Where data lives. Each provider implements `ports/storage.ts`.
 - `local.ts`: IndexedDB, on the device. Always in use.
 - `memory.ts`: forgets everything. For tests.
 - `demo.ts`: an invented map on top of `memory`, opened with `?demo`.
+- `pretend.ts`: a far storage that is not there, so that the example map can show how connecting, syncing and room used look.
 - `drive/`: Google Drive, optional.
 
 **Why this way.** The app always works on the near storage and never waits for the far one, so it opens instantly and works offline whatever the provider is.

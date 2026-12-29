@@ -5,6 +5,8 @@ import { $, button, crayonButton } from './dom.ts'
 export type Gesture = 'twice' | 'longPress'
 export type Sync = { readonly state: 'busy' | 'offline' | 'stopped' } | { readonly state: 'done'; readonly at: number } | { readonly state: 'failed'; readonly why: string }
 export interface About { readonly here?: number; readonly far?: number; readonly email?: string }
+/** One line of the list. What is not known is not said. */
+export interface Mine { readonly id: string; readonly name: string; readonly color: string; readonly others?: readonly string[]; readonly state?: 'done' | 'waiting' | 'here' }
 export interface SettingsHost {
   profile(): { name: string; color: string }
   setProfile(p: { name?: string; color?: string }): void
@@ -16,6 +18,10 @@ export interface SettingsHost {
   sync(): Sync | null
   /** Bytes used here and there, and the account that is connected, where they are known. */
   about(): Promise<About>
+  /** My map and every space on it. */
+  spaces(): readonly Mine[]
+  /** Bytes of each one, over there when connected, otherwise here. */
+  sizes(): Promise<ReadonlyMap<string, number>>
   readonly languages: readonly { readonly id: string; readonly name: string }[]
   setLanguage(id: string): void
   /** What a gesture on an empty spot can do, and which one it does. */
@@ -44,8 +50,8 @@ export function openSettings(host: SettingsHost): void {
 
   const far = host.far()
   $('dataText').textContent = host.demo ? words.exampleOnly : far?.connected ? words.savedAlsoOn(far.name) : words.savedHere
-  showSync(host); void showAbout(host)
-  const hint = $('connectHint'), missing = far && !far.connected && !host.sync()
+  $('yourSpaces').replaceChildren(); showSync(host); void showAbout(host); void showSizes(host)
+  const hint = $('connectHint'), missing = far && !far.connected && !host.demo && !host.sync()
   hint.hidden = !missing; hint.textContent = missing ? words.connectHint(far.name) : ''
   const pick = document.createElement('input')
   pick.type = 'file'; pick.accept = 'application/json,.json'
@@ -71,7 +77,7 @@ export function openSettings(host: SettingsHost): void {
 }
 
 const inWords = (bytes: number): string => {
-  const [n, unit] = bytes < 1e6 ? [bytes / 1e3, 'kilobyte'] : bytes < 1e9 ? [bytes / 1e6, 'megabyte'] : [bytes / 1e9, 'gigabyte']
+  const [n, unit] = bytes < 1e6 ? [Math.max(1, bytes / 1e3), 'kilobyte'] : bytes < 1e9 ? [bytes / 1e6, 'megabyte'] : [bytes / 1e9, 'gigabyte']
   return new Intl.NumberFormat(language.id, { style: 'unit', unit, maximumFractionDigits: n < 10 && unit !== 'kilobyte' ? 1 : 0 }).format(n)
 }
 /** The last known, so the page opens already whole: a line that arrives later would move the buttons from under the finger. */
@@ -79,7 +85,7 @@ let known: About = {}
 function writeAbout(host: SettingsHost): void {
   const p = $('used'), a = $('account'), { here, far, email } = known, there = host.far()
   a.hidden = !there?.connected; a.textContent = email ? words.connectedAs(email) : '\u00a0'
-  p.hidden = host.demo
+  p.hidden = host.demo && !there?.connected
   // short lines, one for each place, so they never wrap; what cannot be known is not said, but keeps its place
   p.style.visibility = here === undefined ? 'hidden' : ''
   p.textContent = (here === undefined ? '\u00a0' : words.usedHere(inWords(here))) + (there?.connected ? `\n${far === undefined ? '\u00a0' : words.usedAlsoOn(inWords(far), there.name)}` : '')
@@ -91,6 +97,35 @@ export async function showAbout(host: SettingsHost): Promise<void> {
   writeAbout(host)
 }
 
+let sizes: ReadonlyMap<string, number> = new Map()
+/** Already over there when the sizes were asked: only for these a missing size means something. */
+let asked: ReadonlySet<string> = new Set()
+/** Only while the page is open: here it means looking at every file. */
+export async function showSizes(host: SettingsHost): Promise<void> {
+  const there = new Set(host.spaces().filter((s) => s.state === 'done').map((s) => s.id))
+  try { sizes = await host.sizes(); asked = there } catch { /* the last known stay */ }
+  showSpaces(host)
+}
+const put = (e: Element, text: string): void => { if (e.textContent !== text) e.textContent = text }
+/** Lines stay where they are and only their words change, so nothing moves while one reads. */
+function showSpaces(host: SettingsHost): void {
+  const list = $('yourSpaces'), all = host.spaces(), lines = new Map(([...list.children] as HTMLElement[]).map((l) => [l.dataset['id'], l]))
+  for (const s of all) {
+    let l = lines.get(s.id)
+    if (!l) { l = document.createElement('li'); l.dataset['id'] = s.id; l.append(...['i', 'b', 'span', 'small'].map((t) => document.createElement(t))); list.append(l) }
+    lines.delete(s.id)
+    const [dot, name, size, about] = l.children as unknown as [HTMLElement, HTMLElement, HTMLElement, HTMLElement], n = sizes.get(s.id)
+    dot.style.background = s.color; put(name, s.name); put(size, n === undefined ? '' : inWords(n))
+    if (s.state) about.dataset['state'] = s.state; else delete about.dataset['state']
+    put(about, [
+      s.state && { done: words.spaceSynced, waiting: words.spaceWaiting, here: words.spaceOnlyHere }[s.state],
+      s.others && (s.others.length ? words.sharedWith(new Intl.ListFormat(language.id).format(s.others)) : words.onlyYours),
+      n === undefined && asked.has(s.id) && s.state === 'done' && s.others?.length && words.takesNoRoom,
+    ].filter(Boolean).join(' · '))
+  }
+  for (const l of lines.values()) l.remove()
+}
+
 /** "now", "2 minutes ago", in the language in use. */
 function ago(at: number): string {
   const m = Math.floor((Date.now() - at) / 60_000), say = new Intl.RelativeTimeFormat(language.id, { numeric: 'auto' })
@@ -98,6 +133,7 @@ function ago(at: number): string {
 }
 /** Called again whenever something changes, and now and then because time passes. */
 export function showSync(host: SettingsHost): void {
+  showSpaces(host)
   const s = host.sync(), p = $('sync')
   p.hidden = !s
   if (!s) return

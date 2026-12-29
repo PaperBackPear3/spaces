@@ -42,3 +42,15 @@ test('settings: nothing moves from under the finger', async ({ fresh, page }) =>
   await fresh.tap(fresh.button('Profilo e impostazioni')); const top = () => fresh.button('Scarica una copia').boundingBox().then((b) => b.y), before = await top()
   await expect(page.locator('#used')).toHaveText('Spazio usato qui: 4,2 MB'); expect(await top()).toBe(before)
 })
+
+test('example: a practice drive shows how it works', async ({ hands, page }) => {
+  const out = []; page.on('request', (r) => { if (/google/.test(r.url())) out.push(r.url()) })
+  await page.evaluate(() => localStorage.setItem('spaces.far', 'drive')) // the real one, connected on my own map
+  await hands.tap(hands.button('Profilo e impostazioni')); const row = page.locator('#yourSpaces li').filter({ hasText: 'Vacanza' })
+  await expect(row).toContainText('Condiviso con Marco, Giulia e Luca'); await expect(row).not.toContainText('incronizza')
+  await hands.tap(hands.button('Collega Drive di prova')); await expect(page.locator('#account')).toHaveText('Collegato come nome@example.com'); await expect(row).toContainText('Da sincronizzare')
+  await page.evaluate(() => { window.__wrong = 0; new MutationObserver(() => { if (document.getElementById('yourSpaces').textContent.includes('non occupa')) window.__wrong++ }).observe(document.getElementById('yourSpaces'), { subtree: true, childList: true, characterData: true }) })
+  await expect(page.locator('#sync')).toHaveText('Tutto sincronizzato, ora', { timeout: 10_000 }); await expect(row).toContainText('Sincronizzato · Condiviso con'); await expect(page.locator('#used')).toContainText('Su Drive di prova:')
+  expect(await page.evaluate(() => window.__wrong), 'they are all mine, also before their size is known').toBe(0)
+  expect(out).toEqual([]); expect(await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k === 'spaces.far' || k.startsWith('spaces.known')))).toEqual([['spaces.far', 'drive']])
+})

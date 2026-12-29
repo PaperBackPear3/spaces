@@ -145,11 +145,12 @@ export function documents(http: Http, session: Session) {
     async account() { const { displayName, emailAddress: email } = await whoami(), name = displayName?.trim(); return { ...(name && !name.includes('@') && { name }), ...(email && { email }) } },
 
     /** Only what is mine: the others' files take their own room. */
-    async used(): Promise<number> {
+    async sizes(): Promise<ReadonlyMap<string, number>> {
       await whoami()
       if (!known.size) await refresh()
-      return [...known.values()].flatMap((g) => g.all).reduce((sum, f) => sum + (f.ownedByMe ? Number(f.size ?? 0) : 0), 0)
+      return new Map([...known].flatMap(([id, g]) => { const own = g.all.filter((f) => f.ownedByMe); return own.length ? [[id, own.reduce((sum, f) => sum + Number(f.size ?? 0), 0)] as const] : [] }))
     },
+    async used(): Promise<number> { return [...(await this.sizes()).values()].reduce((sum, n) => sum + n, 0) },
 
     async list(): Promise<Entry[]> {
       const who = await mine()

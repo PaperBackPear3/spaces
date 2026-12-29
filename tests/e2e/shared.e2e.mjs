@@ -8,7 +8,7 @@ const SIGN_IN = `google = { accounts: { oauth2: { initTokenClient: (o) => ({ req
 const PICKER = `gapi = { load: (n, o) => o.callback() }
 google.picker = { ViewId: {}, DocsViewMode: {}, Feature: {}, Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
   DocsView: class { setFileIds(ids) { this.ids = ids; return this } setMode() { return this } },
-  PickerBuilder: class { constructor() { return new Proxy(this, { get: (t, k, me) => k === 'addView' ? (v) => (t.v = v, me) : k === 'setCallback' ? (f) => (t.f = f, me) : k === 'build' ? () => ({ setVisible: async () => { await __grant(t.v.ids.split(',')); t.f({ action: 'picked' }) } }) : () => me }) } } }`
+  PickerBuilder: class { constructor() { return new Proxy(this, { get: (t, k, me) => k === 'addView' ? (v) => (t.v = v, me) : k === 'setCallback' ? (f) => (t.f = f, me) : k === 'build' ? () => ({ setVisible: async () => { if (window.__empty) return t.f({ action: 'cancel' }); await __grant(t.v.ids.split(',')); t.f({ action: 'picked' }) } }) : () => me }) } } }`
 
 const test = base.extend({
   drive: async ({}, use) => use(new FakeDrive()),
@@ -161,4 +161,51 @@ test('account: the settings tell which one is connected', async ({ person }) => 
   await anna.tap(anna.button('Collega Google Drive')); await expect(line).toHaveText(/^Collegato come anna@/)
   // it is for its owner: the others get the name, never the address
   await sync(anna); expect(await anna.page.evaluate(() => indexedDB.databases().then(async (l) => (await Promise.all(l.map(({ name }) => new Promise((ok) => { const r = indexedDB.open(name); r.onsuccess = async () => { const d = r.result, out = []; for (const s of d.objectStoreNames) out.push(await new Promise((k) => { const q = d.transaction(s).objectStore(s).getAll(); q.onsuccess = () => k(JSON.stringify(q.result)) })); d.close(); ok(out.join()) } })))).join()))).not.toContain('anna@')
+})
+
+const row = (who, name) => who.page.locator('#yourSpaces li').filter({ hasText: name })
+const named = async (who, name) => { await who.hold(await who.emptySpot()); await who.tap(who.page.getByLabel('Nome dello spazio')); await who.page.keyboard.type(name); await who.page.keyboard.press('Enter'); await who.tap(who.page.getByRole('button', { name: /^Esci da/ })) }
+/** Anna shares a space of hers. Returns the end of the address Bea receives. */
+async function share(anna, drive, name) {
+  await anna.tap(await anna.space(name))
+  const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Condividi'))]); await expect(anna.button('Copia il link')).toBeVisible(); await tab.waitForURL('https://drive.google.com/**'); await tab.close()
+  const files = [...drive.files.values()], folder = files.find((f) => f.mimeType.includes('folder')), inside = files.filter((f) => f.parents.includes(folder.id))
+  drive.share(folder.id, 'bea')
+  return `#invite=drive.${inside.find((f) => f.name.endsWith('.json')).id}.${inside.find((f) => f.name.endsWith('.pack')).id}`
+}
+
+test('your spaces: without drive they are only here', async ({ person }) => {
+  const anna = await person('anna'); await named(anna, 'Orto'); await anna.tap(anna.button('Profilo e impostazioni'))
+  await expect(anna.page.locator('#yourSpaces li')).toHaveCount(2)
+  await expect(row(anna, 'La tua mappa')).toContainText('Solo su questo dispositivo'); await expect(row(anna, 'Orto')).toContainText('Solo su questo dispositivo · Solo tuo'); await expect(row(anna, 'Orto').locator('span')).toHaveText(/\d\s?(kB|byte)/)
+})
+
+test('your spaces: size, people and sync of each one', async ({ person, drive }) => {
+  const anna = await person('anna'); await named(anna, 'Orto'); await anna.tap(await anna.space('Orto'))
+  await anna.page.locator('#file').setInputFiles({ name: 'semi.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(3_000_000, 7) }); await expect.poll(async () => (await anna.thing('semi.bin'))?.in).toBe('Orto')
+  await anna.tap(anna.page.getByRole('button', { name: /^Esci da/ })); await connect(anna); await sync(anna)
+  await expect(row(anna, 'Orto')).toContainText('Sincronizzato · Solo tuo'); await expect(row(anna, 'Orto').locator('span')).toHaveText(/^3(,\d)?\s?MB$/); await expect(row(anna, 'La tua mappa')).toContainText('Sincronizzato')
+  await anna.tap(anna.button('Chiudi le impostazioni')); await share(anna, drive, 'Orto'); await sync(anna)
+  await anna.tap(anna.button('Profilo e impostazioni')); await expect(row(anna, 'Orto')).toContainText('Sincronizzato · Condiviso con BEA')
+})
+
+test('your spaces: what has not left yet says so', async ({ person }) => {
+  const anna = await person('anna'); await named(anna, 'Orto'); await named(anna, 'Casa'); await connect(anna); await expect(row(anna, 'Orto')).toContainText('Sincronizzato')
+  let cut = true; await anna.page.route('https://www.googleapis.com/**', (r) => (cut ? r.abort() : r.fallback()))
+  await anna.tap(anna.button('Chiudi le impostazioni')); await anna.tap(await anna.space('Orto')); await anna.tap(anna.button('Aggiungi')); await anna.tap(anna.button('Scrivi')); await anna.page.keyboard.type('semi'); await anna.page.getByLabel('Testo della nota').blur()
+  await anna.page.evaluate(() => window.spaces.flush()); await anna.tap(anna.button('Profilo e impostazioni')); await expect(row(anna, 'Orto')).toContainText('Da sincronizzare'); await expect(row(anna, 'Casa')).toContainText('Sincronizzato')
+  cut = false; await sync(anna); await expect(row(anna, 'Orto')).toContainText('Sincronizzato')
+})
+
+test('your spaces: one of somebody else takes no room of mine', async ({ person, drive }) => {
+  const anna = await person('anna'); await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni'))
+  const bea = await person('bea', await share(anna, drive, 'Orto')); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
+  await bea.tap(bea.button('Profilo e impostazioni')); await expect(row(bea, 'Orto')).toContainText('Sincronizzato · Condiviso con ANNA · non occupa il tuo spazio'); await expect(row(bea, 'Orto').locator('span')).toHaveText('')
+})
+
+test('invite: files not there yet, wait and try again', async ({ person, drive }) => {
+  const anna = await person('anna'); await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni'))
+  const bea = await person('bea', await share(anna, drive, 'Orto')); await bea.page.evaluate(() => { window.__empty = true })
+  await bea.tap(bea.button('Entra')); await expect(bea.page.locator('#toast')).toContainText('aspetta un minuto')
+  await bea.page.evaluate(() => { window.__empty = false }); await expect(bea.button('Entra')).toBeVisible({ timeout: 6000 }); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
 })

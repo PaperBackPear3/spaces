@@ -91,9 +91,9 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 - **0.5** Due tocchi: la sua azione principale, come sulla mappa. Oggi non fanno niente in più di uno.
 - **0.5** Due tocchi su un punto vuoto: il menu, con le voci che possono stare nel dump. Oggi non fanno niente.
 
-**Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti.
+**Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti. "I tuoi spazi" è un elenco da leggere: per ogni spazio dice quanto occupa, con chi è condiviso e se è sincronizzato.
 
-- ✓ [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger]
+- ✓ [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger] [your spaces: size, people and sync of each one]
 
 **Colori.** Un tocco applica subito, e la barra resta aperta per provarne un altro. Un tocco sulla mappa la chiude. **Disegno.** Il dito disegna, due dita muovono la mappa, Fatto conclude.
 

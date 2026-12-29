@@ -93,7 +93,7 @@ Oggi `sw.js` salva ogni file dell'app alla prima apertura. Con i lettori, chiunq
 
 **Come funzionerebbero i file grandi.** Il file va dritto su Drive, da solo: nessuno riscrive un file a sé, quindi non serve una copia di sicurezza. Sulla mappa c'è la copertina, e "Apri" porta alla pagina di Drive, che mostra i video senza scaricarli interi. Senza Drive collegato non si possono aggiungere, e la copia di sicurezza ne riporta solo il nome.
 
-**Da provare con due account veri:** se chi è invitato può aggiungere un file nella cartella di chi ha creato lo spazio. Si parte dando per buono che si possa; se Drive rifiuta, l'app lo dice. Vedere il video dentro spaces invece che su Drive è un passo ancora successivo: ogni persona dovrebbe scegliere quel file nel selettore di Google.
+**Provato con due account veri il 29 dicembre 2026:** chi è invitato può aggiungere un file nella cartella di chi ha creato lo spazio. L'altra persona però non lo vede da questa app finché non lo sceglie nel selettore di Google, mentre dalla pagina di Drive dovrebbe aprirlo (non provato). Vedere il video dentro spaces invece che su Drive è un passo ancora successivo: ogni persona dovrebbe scegliere quel file nel selettore di Google.
 
 Anche la copertina va nel pacchetto. Oggi il salvataggio spedisce solo il file nel campo `ref`: va aggiunto un secondo campo in `core/store.ts` e in `transplant.ts`.
 
@@ -109,7 +109,7 @@ In `src` ci sono circa 6.000 righe, più 3.000 di prove. Nessuna libreria estern
 | --- | --- | --- | --- |
 | Mappa e gesti | 610 | Konva, PixiJS, tldraw | **Tenere.** È ciò che rende spaces diversa, e tldraw ha una licenza sua |
 | Documenti e unione | 390 | Yjs, Automerge | **Tenere.** Risolvono un problema che non abbiamo: due persone nella stessa frase |
-| Google Drive | 850 | Nessuna che faccia questo | **Tenere, ma provarlo.** È il pezzo più grosso e finora ha visto solo un Drive finto |
+| Google Drive | 850 | Nessuna che faccia questo | **Tenere.** È il pezzo più grosso, provato con account veri il 29 dicembre 2026 |
 | Cartoline dei link | 290 | Nessuna senza un server | **Tenere.** Piccolo, ma si rompe quando un sito cambia |
 | Giochi, calendario, card | 680 | - | **Tenere.** È il contenuto |
 | Tasti e pannelli | 430 | Preact (4 KB) | **Tenere.** Rivedere se i pannelli crescono |
@@ -118,10 +118,10 @@ In `src` ci sono circa 6.000 righe, più 3.000 di prove. Nessuna libreria estern
 
 **Ha senso gestirlo noi? Sì, tranne i formati dei file.** La regola: a mano ciò che rende spaces diversa o che sta in poche righe; librerie quando il problema è di tutti e il formato lo decide qualcun altro.
 
-I due rischi veri non sono librerie mancanti:
+Il rischio vero non è una libreria mancante:
 
 - **`src/app.ts` ha più di 1.000 righe**, quasi un quinto del codice. Il visualizzatore deve nascere fuori da lì.
-- **Drive non è mai stato provato con account veri.**
+- Drive è stato provato con due account veri, ma in un solo browser: mancano telefoni e Safari.
 
 ## In che ordine
 

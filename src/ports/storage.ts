@@ -43,6 +43,8 @@ export interface StorageProvider {
   account?(): Promise<{ readonly name?: string; readonly email?: string }>
   /** How many bytes my documents and files take over there. */
   used?(): Promise<number>
+  /** The same, document by document with its files. One that takes no room of mine is not there. */
+  sizes?(): Promise<ReadonlyMap<string, number>>
   /** Short labels next to a document, for whoever is in it now (ports/live.ts). Only for storages that can share. */
   board?(id: string): Board
   /** Present only when the storage can share. */

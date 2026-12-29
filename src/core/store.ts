@@ -43,6 +43,8 @@ export class Store {
   /** Something of mine has still to leave. */
   get pending(): boolean { return this.#dirty.size > 0 || this.#sending > 0 }
   #sending = 0
+  /** This document is the same here and there, as far as we know. */
+  aligned(id: string): boolean { return !!this.far && !this.#dirty.has(id) && this.#same(id) !== undefined }
   get syncState(): SyncState { return this.#sync }
   /** `all`: the job has looked at every document, so if it went well earlier errors are over. */
   async #job(all: boolean, work: () => Promise<unknown>): Promise<void> {
@@ -215,7 +217,7 @@ export class Store {
     if (far) {
       await this.#sendFiles(s, mine)
       // changed meanwhile, or not connected any more: the next round will say
-      if (version !== undefined && rev === this.rev(id) && s === this.far) this.#know(id, version)
+      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.onSync() }
     }
     if (news) this.onChange()
     return news

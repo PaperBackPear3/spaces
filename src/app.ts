@@ -26,7 +26,7 @@ import { bars, hideAround, placeAround, showAround, showMenu, type Action, type 
 import { icons } from './ui/icons.ts'
 import { pick } from './ui/pick.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
-import { avatar, openSettings, showAbout, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
+import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
@@ -924,7 +924,7 @@ const settings: SettingsHost = {
   crayons: P.crayons, demo,
   profile() { const m = store.object(MAP, 'me'); return { name: String(m?.['name'] ?? ''), color: String(m?.['color'] ?? '#ffffff') } },
   setProfile(p) { change(MAP, 'me', p); void introduce() },
-  far: () => (far ? { name: storages.list().find((s) => s.id === using.far)?.name?.() ?? using.far, connected: !!store.far?.signedIn(), connect } : null),
+  far: () => (far ? { name: storages.list().find((s) => s.id === far!.id)?.name?.() ?? far.id, connected: !!store.far?.signedIn(), connect } : null),
   sync() {
     if (!far || !remembered()) return null
     if (!store.far?.signedIn()) return { state: 'stopped' }
@@ -935,11 +935,21 @@ const settings: SettingsHost = {
     return at === null || (busy && store.pending) ? { state: 'busy' } : { state: 'done', at }
   },
   async about() {
-    if (demo) return {}
     const there = store.far?.signedIn() ? store.far : undefined
-    const [here, used, account] = await Promise.all([navigator.storage?.estimate?.().then((e) => e.usage, () => undefined), there?.used?.().catch(() => undefined), there?.account?.().catch(() => undefined)])
+    if (demo && !there) return {}
+    // the example lives in memory: the browser's number would be about my real map
+    const near = demo ? store.near.sizes!().then((s) => [...s.values()].reduce((a, b) => a + b, 0)) : navigator.storage?.estimate?.().then((e) => e.usage, () => undefined)
+    const [here, used, account] = await Promise.all([near, there?.used?.().catch(() => undefined), there?.account?.().catch(() => undefined)])
     return { ...(here !== undefined && { here }), ...(used !== undefined && { far: used }), ...(account?.email && { email: account.email }) }
   },
+  spaces() {
+    refresh()
+    const on = !!store.far?.signedIn(), state = (id: string) => on ? { state: store.aligned(id) ? 'done' as const : 'waiting' as const } : demo || remembered() ? {} : { state: 'here' as const }
+    // who is in is told by the far storage: when it was connected and is not now, nobody knows
+    const others = (s: Space) => on || demo || !remembered() ? { others: store.people(s.id).filter((p) => !p.me).map((p) => s.who.get(p.id)?.name ?? p.name) } : {}
+    return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP) }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: s.mine ?? s.color, ...others(s), ...state(s.id) }))]
+  },
+  async sizes() { return await (store.far?.signedIn() ? store.far : store.near).sizes?.() ?? new Map() },
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
   gesture(g) { const on = gestureOf(g); return [{ id: 'ask', name: words.askMe }, ...entries().map((e) => ({ id: e.id, name: e.full ?? e.label }))].map((c) => ({ ...c, on: c.id === on })) },
   setGesture(g, id) { change(MAP, 'me', { [g]: id }) },
@@ -977,16 +987,16 @@ async function introduce(): Promise<void> {
 
 let far: StorageProvider | null = null
 const FAR = 'spaces.far'
-const remembered = (): boolean => { try { return localStorage.getItem(FAR) === far?.id } catch { return false } }
+const remembered = (): boolean => { if (demo) return !!store.far; try { return localStorage.getItem(FAR) === far?.id } catch { return false } }
 const ready = (): void => { far?.prepare?.().catch(() => {}) }
 const failed = (e: unknown): void => { say(e instanceof Error ? e.message : String(e)); showFar() }
 /** Sharing shows on a space of the map: what is inside follows it. */
 function showFar(): void {
   const top = !!here?.parent && !here.parent.parent
-  $('share').hidden = !far || !top; $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn()
+  $('share').hidden = !far?.sharing || !top; $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn()
 }
 async function connected(): Promise<void> {
-  try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
+  if (!demo) try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
   if (store.far !== far) store.connect(far)
   showFar(); if (!$('settings').hidden) openSettings(settings)
   await store.sync(); await takeName(); void introduce(); images.retry(); redraw()
@@ -1028,6 +1038,7 @@ function invited(invite: string): void {
 }
 async function startFar(): Promise<void> {
   const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
+  if (demo) far = await storages.get('pretend')
   if (!demo && storages.has(using.far)) {
     far = await storages.get(using.far)
     const back = await far.finishRedirect?.()
@@ -1039,7 +1050,11 @@ async function startFar(): Promise<void> {
 }
 const POLL = 15_000
 setInterval(() => { if (!document.hidden && store.far) { showFar(); void store.sync(); tellSync() } }, POLL)
-function tellSync(): void { if (!$('settings').hidden) showSync(settings); if (!store.syncState.busy) void showAbout(settings) }
+function tellSync(): void {
+  const open = !$('settings').hidden
+  if (open) showSync(settings)
+  if (!store.syncState.busy) { void showAbout(settings); if (open) void showSizes(settings) }
+}
 store.onSync = tellSync
 for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSync(); if (navigator.onLine) void store.sync() })
 

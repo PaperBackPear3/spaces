@@ -131,6 +131,19 @@ export interface Words {
   areHere(names: string, many: boolean): string
   usedHere(size: string): string
   usedAlsoOn(size: string, storage: string): string
+  readonly yourSpaces: string
+  /** The personal map, with what is in the dump. */
+  readonly yourMap: string
+  readonly onlyYours: string
+  /** `names` is already joined. */
+  sharedWith(names: string): string
+  /** One of somebody else: it takes their room. */
+  readonly takesNoRoom: string
+  readonly spaceSynced: string
+  readonly spaceWaiting: string
+  readonly spaceOnlyHere: string
+  /** A pretend storage, to see how it works in the example map. */
+  readonly practiceDrive: string
   /** An invitation, not a warning: shown until the storage is connected. */
   connectHint(storage: string): string
   readonly syncing: string
