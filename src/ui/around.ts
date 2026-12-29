@@ -14,7 +14,7 @@ export interface Action {
 }
 export interface Point { readonly x: number; readonly y: number }
 /** The middle and the size, on screen, of what the actions belong to. */
-export interface Box extends Point { readonly w: number; readonly h: number; /** A space: its corners are empty. */ readonly round?: boolean }
+export interface Box extends Point { readonly w: number; readonly h: number; /** A space: how far its edge is in that direction, compared with half its width. */ readonly edge?: (angle: number) => number }
 
 export const SIZE = 72, HANDLE = 46
 const STEP = SIZE + 4, GAP = 8, EDGE = 8
@@ -30,8 +30,10 @@ function onScreen(p: Point[], W: number, H: number): Point[] {
 
 /** Where `n` round buttons go around a thing: an arc over it, or under it when there is no room above. */
 export function around(n: number, b: Box, W: number, H: number): Point[] {
-  const up = b.h / 2 + GAP + SIZE / 2, R = Math.max(b.w, b.h, 80) / 2 + GAP + SIZE / 2
-  const over = b.y - up - SIZE / 2 >= bars.top || b.y + up + SIZE / 2 > H - bars.bottom
+  // the farthest its edge gets, over the middle and under it: that is where the buttons are
+  const reach = (side: -1 | 1) => (b.edge ? Math.max(...[-0.5, -0.25, 0, 0.25, 0.5].map((a) => Math.cos(a) * b.edge!(side * (Math.PI / 2 + a)))) : 1), tall = b.h / 2 + GAP + SIZE / 2
+  const above = tall + (b.h / 2) * (reach(-1) - 1), below = tall + (b.h / 2) * (reach(1) - 1), R = Math.max(b.w, b.h, 80) / 2 + GAP + SIZE / 2
+  const over = b.y - above - SIZE / 2 >= bars.top || b.y + below + SIZE / 2 > H - bars.bottom, up = over ? above : below
   return onScreen(Array.from({ length: n }, (_, i) => {
     const dx = (i - (n - 1) / 2) * STEP, fall = Math.min(up, (R - Math.sqrt(Math.max(0, R * R - dx * dx))) * 0.7)
     return { x: b.x + dx, y: b.y + (over ? fall - up : up - fall) }
@@ -47,10 +49,11 @@ export function grid(n: number, at: Point, W: number, H: number): Point[] {
   }), W, H)
 }
 
-/** The corner to pull: on the other side from the actions when there is room, and never under one of them. */
+/** The corner to pull, on the edge of the thing: on the other side from the actions when there is room, and never under one of them. */
 export function corner(b: Box, others: readonly Point[], W: number, H: number): Point {
-  const m = HANDLE / 2, far = (SIZE + HANDLE) / 2, q = b.round ? 0.74 : 1, x = (b.w / 2) * q + 6, y = (b.h / 2) * q + 6, ys = others.map((o) => o.y), side = ys.reduce((n, v) => n + v, 0) / (ys.length || 1) > b.y ? -1 : 1
-  const free = [[b.x + x, b.y + side * y], [b.x - x, b.y + side * y], [b.x + x, b.y - side * y], [b.x - x, b.y - side * y], [b.x + x, Math.max(...ys) + far], [b.x + x, Math.min(...ys) - far]]
+  const m = HANDLE / 2, far = (SIZE + HANDLE) / 2, ys = others.map((o) => o.y), side = ys.reduce((n, v) => n + v, 0) / (ys.length || 1) > b.y ? -1 : 1
+  const at = (h: number, v: number): [number, number] => { const q = b.edge ? 0.74 * b.edge(Math.atan2(v, h)) : 1; return [b.x + h * ((b.w / 2) * q + 6), b.y + v * ((b.h / 2) * q + 6)] }
+  const free = [at(1, side), at(-1, side), at(1, -side), at(-1, -side), [at(1, side)[0], Math.max(...ys) + far], [at(1, side)[0], Math.min(...ys) - far]]
     .map(([x, y]) => ({ x: Math.min(W - EDGE - m, Math.max(EDGE + m, x!)), y: Math.min(H - bars.bottom - m, Math.max(bars.top + m, y!)) }))
   return free.find((c) => others.every((o) => Math.hypot(o.x - c.x, o.y - c.y) >= far)) ?? free[0]!
 }

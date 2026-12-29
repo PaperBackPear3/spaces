@@ -35,7 +35,7 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
     ratio: (_c, o) => (open(o)?.g.ratio ?? 1) * INNER + PAD + CAPTION,
     draw(c, o, w, env) {
       const p = env.theme.palette, h = w * this.ratio(c, o, env), m = open(o)
-      card(c, w, h, p.paper)
+      card(c, env, w, h)
       if (!m) return
       c.save(); c.translate(w * PAD, w * PAD); m.g.draw(c, m.s, w * INNER, p); c.restore()
       const r = m.g.result(m.s), who = r ? r.winner : m.g.turn(m.s), y = h - w * 0.045, shared = people(o) > 1

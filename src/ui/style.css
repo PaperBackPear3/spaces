@@ -127,10 +127,10 @@ body:has(#look:not([hidden])) #undo { bottom: calc(150px + var(--b)) }
 #toast button { background: none; box-shadow: none; color: #ffe9a8; min-height: 44px; margin: -10px -8px -10px 0; padding: 0 8px }
 
 /* always 26px, then scaled: under 16px iPhone would zoom the page when writing */
-#inline { position: fixed; left: 0; top: 0; border: 0; background: none; padding: 0; margin: 0; resize: none; overflow: hidden; outline: 0; color: var(--ink); font: 600 26.25px/35px var(--text); transform-origin: 0 0; -webkit-user-select: text; user-select: text }
+#inline { position: fixed; left: 0; top: 0; border: 0; background: none; padding: 0; margin: 0; resize: none; overflow: hidden; outline: 0; color: var(--map-ink); font: 600 26.25px/35px var(--map-text); transform-origin: 0 0; -webkit-user-select: text; user-select: text }
 
 /* the name of a space, written where it is */
-#rename { position: fixed; left: 0; top: 0; font: 600 20px/1.2 var(--title); color: var(--ink); text-align: center; background: #fff; border: 0; outline: 3px solid var(--hot); border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); padding: 12px 20px; max-width: 240px; field-sizing: content; min-width: 120px; -webkit-user-select: text; user-select: text }
+#rename { position: fixed; left: 0; top: 0; font: 600 20px/1.2 var(--map-title); color: var(--map-ink); text-align: center; background: #fff; border: 0; outline: 3px solid var(--hot); border-radius: 99px; box-shadow: 0 3px 14px var(--shadow); padding: 12px 20px; max-width: 240px; field-sizing: content; min-width: 120px; -webkit-user-select: text; user-select: text }
 
 #dump { position: fixed; inset: 0; background: var(--dump); overflow: auto; padding: calc(14px + var(--t)) 16px 100px; display: flex; flex-direction: column; gap: 14px }
 #dumpText { flex: 1; min-height: 34vh; width: 100%; border: 0; background: none; outline: 0; resize: none; color: var(--ink); font: 600 clamp(26px, 6.5vw, 40px)/1.3 var(--title); padding: 12px 4px; -webkit-user-select: text; user-select: text }

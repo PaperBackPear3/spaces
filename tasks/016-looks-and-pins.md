@@ -43,7 +43,7 @@ Niente di nuovo da vedere: serve ai passi dopo.
 - [ ] Il bordo di ciò che è scelto segue la forma, per una cosa sola e per tante → `looks: the outline follows the shape`
 - [ ] Si tocca quello che si vede: un dito appena fuori dal bordo tocca quello che c'è sotto → `looks: what is touched is what is seen`
 - [ ] Scegli altre, Sposta, Spazio ed Elimina funzionano uguali in ogni aspetto → `looks: several things, in every look`
-- [ ] Una parola lunghissima sta dentro il foglio con ogni carattere, e il nome di uno spazio resta leggibile → `looks: a word with no spaces stays inside`
+- [ ] Una parola lunghissima sta dentro il foglio con ogni carattere. Come nome di uno spazio, 40 lettere senza spazi si leggono anche su uno spazio piccolo, su telefono e su computer; i nomi corti restano come oggi → `looks: a word with no spaces stays inside`
 - [ ] Nessun aspetto scarica niente da altri siti → `looks: nothing is fetched`
 - [ ] Pizzicare resta fluido in ogni aspetto → by hand: su un telefono, mappa vera, tutti gli aspetti
 

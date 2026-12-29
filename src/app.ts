@@ -2,10 +2,10 @@ import '@fontsource/playpen-sans/latin-600.css'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
-import { contents, games, languages, live, preview, storages, themes, using } from './composition.ts'
+import { contents, games, languages, live, preview, storages, themeOf, themes, using } from './composition.ts'
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
-import { RADIUS, forgetWraps } from './content/paper.ts'
+import { forgetWraps } from './content/paper.ts'
 import { Clock, DELETED, newId, read, type Json, type Obj } from './core/document.ts'
 import { clamp } from './core/math.ts'
 import { Store } from './core/store.ts'
@@ -43,9 +43,10 @@ fillPage()
 /** Without the device storage (private windows, a full disk) the app still works, until it is closed. */
 let unsaved = false
 const nearest = async (): Promise<StorageProvider> => { try { const s = await storages.get(demo ? 'demo' : using.near); await s.signIn(); return s } catch (e) { console.error(e); unsaved = true; return storages.get('memory') } }
-const [near, theme] = await Promise.all([nearest(), themes.get(using.theme)])
-const P = theme.palette
-for (const [k, v] of Object.entries(theme.css)) document.documentElement.style.setProperty(k, v)
+const [near, usual] = await Promise.all([nearest(), themes.get(using.theme), ...themes.list().map((t) => themes.get(t.id))])
+let theme = themeOf(usual), P = theme.palette
+const dress = (): void => { P = theme.palette; for (const [k, v] of Object.entries(theme.css)) document.documentElement.style.setProperty(k, v) }
+dress()
 
 const store = new Store(near, new Clock(device))
 const canvas = $<HTMLCanvasElement>('map'), ctx = canvas.getContext('2d', { alpha: false })!
@@ -54,7 +55,7 @@ let root: Space, stale = true, here: Space | null = null
 
 const images = new Images((doc, ref) => store.getFile(doc, ref), () => { redraw(); if (dumpOpen) paintDump() })
 const env: Env = {
-  theme,
+  get theme() { return theme },
   /** The same on all my devices once the map is shared between them. */
   get me() { return String(store.object(MAP, 'me')?.['who'] ?? device) },
   change(id, fields) { const f = whole(id); if (f) (choosing ? revise : store.change.bind(store))(f.doc, id, fields) },
@@ -119,7 +120,8 @@ function frame(t: number): void {
 function refresh(): void {
   if (!stale) return
   stale = false
-  const { x, y, k } = cam.aim, was = root as Space | undefined && painter.spaceAt(root, x, y, k)
+  const { x, y, k } = cam.aim, wear = themeOf(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(root, x, y, k)
+  if (wear !== theme) { theme = wear; dress() }
   root = build(store, P.crayons, heads)
   keepHeads()
   if (sizing) { const s = findSpace(root, sizing.id); if (s) { s.r = sizing.r; place(s) } }
@@ -166,7 +168,7 @@ function paint(): void {
 function compose(): void {
   refresh()
   ctx.setTransform(D, 0, 0, D, 0, 0)
-  ctx.globalAlpha = 1; ctx.fillStyle = sheet(); ctx.fillRect(0, 0, cam.W, cam.H)
+  ctx.globalAlpha = 1; ctx.fillStyle = theme.tint(sheet()); ctx.fillRect(0, 0, cam.W, cam.H)
   painter.draw(root)
   if (carried) drawCarried()
   if (returning) drawReturn()
@@ -498,7 +500,7 @@ function main(c: Choice): void { if (c.href) window.open(c.href, '_blank', 'noop
 /** Where it is on screen. */
 function boxOf(id: string): Box | undefined {
   const s = findSpace(root, id), f = s ? undefined : findThing(root, id)
-  if (s) { const d = 2 * s.R * cam.k; return { x: cam.sx(s.X), y: cam.sy(s.Y), w: d, h: d, round: true } }
+  if (s) { const d = 2 * s.R * cam.k; return { x: cam.sx(s.X), y: cam.sy(s.Y), w: d, h: d, edge: (a) => theme.edge(s.seed, a) } }
   if (!f) { const b = dumpButton(id)?.getBoundingClientRect(); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height } }
   const w = f.t.w * f.s.R * cam.k, h = painter.ratio(f.t.o) * w, a = turned(f.t.o), c = Math.abs(Math.cos(a)), d = Math.abs(Math.sin(a))
   return { x: cam.sx(f.s.X + f.t.x * f.s.R), y: cam.sy(f.s.Y + f.t.y * f.s.R), w: w * c + h * d, h: w * d + h * c }
@@ -859,7 +861,7 @@ function placeEditor(): void {
   const f = findThing(root, editing!.id)
   if (!f) return
   const { s, t } = f, w = t.w * s.R * cam.k, h = painter.ratio(t.o) * w, x = cam.sx(s.X + t.x * s.R), y = cam.sy(s.Y + t.y * s.R), k = w / 250
-  ctx.fillStyle = noteColor(t.o); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, w * RADIUS); ctx.fill()
+  ctx.fillStyle = noteColor(t.o, theme); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, w * theme.card.round); ctx.fill()
   inline.style.width = 250 * (NOTE.width + 0.03) + 'px'; inline.style.height = (h / k) - 250 * 0.08 + 'px'
   inline.style.transform = `translate(${x - w / 2 + w * NOTE.x}px,${y - h / 2 + w * NOTE.y}px) scale(${k})`
 }
@@ -1062,18 +1064,20 @@ function paintLook(): void {
   if (coloring && !note && !findSpace(root, coloring)) return closeLook()
   const s = (coloring && findSpace(root, coloring)) || current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
   // buttons replaced under a finger lose the tap: they change only when what they show does
-  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, onlyMe, !!strokes, penColor, sheet()])
+  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, onlyMe, !!strokes, penColor, sheet(), theme.id])
   if (now === painted && options.childElementCount + colors.childElementCount) return
   painted = now
   const choice = (act: () => void) => () => { act(); paintLook(); redraw() }
-  options.hidden = !strokes && (!!note || s.people < 2)
+  options.hidden = !strokes && (!!note || (!!s.parent && s.people < 2))
   if (strokes) {
-    colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(words.crayon(i + 1), c, penColor === c, choice(() => { penColor = c }))))
+    colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(words.crayon(i + 1), theme.tint(c), penColor === c, choice(() => { penColor = c }))))
     options.replaceChildren(text(words.undoStroke, () => strokes?.pop()), text(words.done, endDrawing, undefined, 'hot last'))
-  } else if (note) colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), c, note.o['color'] === c, choice(() => revise(note.doc, note.o.id, { color: c })))))
-  else if (!s.parent) colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), c, sheet() === c, choice(() => revise(MAP, 'sheet', { type: 'sheet', color: c })))))
-  else {
-    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), c, colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
+  } else if (note) colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), theme.tint(c), note.o['color'] === c, choice(() => revise(note.doc, note.o.id, { color: c })))))
+  else if (!s.parent) {
+    colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), theme.tint(c), sheet() === c, choice(() => revise(MAP, 'sheet', { type: 'sheet', color: c })))))
+    options.replaceChildren(...themes.list().map((t) => { const recipe = themes.ready(t.id)!; return text(t.name!(), () => revise(MAP, 'me', { theme: { ...recipe } }), themeOf(recipe) === theme) }))
+  } else {
+    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), theme.tint(c), colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
     options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []))
   }
   colors.scrollLeft = keep
@@ -1186,7 +1190,7 @@ const settings: SettingsHost = {
     const on = !!store.far?.signedIn(), state = (id: string) => on ? { state: store.aligned(id) ? 'done' as const : 'waiting' as const } : demo || remembered() ? {} : { state: 'here' as const }
     // who is in is told by the far storage: when it was connected and is not now, nobody knows
     const others = (s: Space) => on || demo || !remembered() ? { others: store.people(s.id).filter((p) => !p.me).map((p) => s.who.get(p.id)?.name ?? p.name) } : {}
-    return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP) }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: s.mine ?? s.color, ...(watch.link(s.id) ? { about: watch.closed.has(s.id) ? words.lookedClosed : words.lookedAt } : { ...others(s), ...state(s.id), open: store.isOpen(s.id) }) }))]
+    return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP) }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: theme.tint(colorOf(s)), ...(watch.link(s.id) ? { about: watch.closed.has(s.id) ? words.lookedClosed : words.lookedAt } : { ...others(s), ...state(s.id), open: store.isOpen(s.id) }) }))]
   },
   async sizes() { return await (store.far?.signedIn() ? store.far : store.near).sizes?.() ?? new Map() },
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
@@ -1451,10 +1455,10 @@ const state = () => {
   const spaces = [], items = []
   for (const s of all(root)) {
     const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
-    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s) })
+    if (s.parent) spaces.push({ path, name: s.name || words.unnamed, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, open: painter.openness(s), shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
     for (const t of s.things) if (!inHand(t.o.id)) { const w = t.w * s.R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(s.X + t.x * s.R), y: cam.sy(s.Y + t.y * s.R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !cam.still || !!returning || flying.length > 0 || painter.popping || performance.now() < still, held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }

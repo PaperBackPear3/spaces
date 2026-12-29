@@ -110,6 +110,9 @@ export interface Words {
   color(n: number): string
   crayon(n: number): string
   sheet(n: number): string
+  /* the looks of the map, chosen from the crayon */
+  readonly pastel: string
+  readonly cutouts: string
   readonly forEverybody: string
   readonly onlyForMe: string
   readonly undoStroke: string

@@ -9,7 +9,7 @@ mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 15, 12) })
 
 const PALETTE = { ink: 'ink', muted: 'muted', paper: 'paper', line: 'line', players: ['first', 'second'], highlight: 'highlight', crayons: [], sheets: [] }
 const envOf = (me: string, change: Env['change'] = () => assert.fail('nothing should change')): Env =>
-  ({ me, change, theme: { palette: PALETTE, titleFont: 'sans-serif', textFont: 'sans-serif' }, image: () => undefined, notify() {} }) as unknown as Env
+  ({ me, change, theme: { palette: PALETTE, titleFont: 'sans-serif', textFont: 'sans-serif', card: { round: .06, inner: .025, shadow: 'shadow' } }, image: () => undefined, notify() {} }) as unknown as Env
 const calendarWith = (fields: Record<string, Json> = {}): Obj => ({ id: 'c', type: 'calendar', ...fields })
 
 /** The centre of a day of January 2027, which starts on a Friday. */

@@ -20,7 +20,8 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 
 | C'è                                                                  | Non c'è ancora                                       |
 | -------------------------------------------------------------------- | ---------------------------------------------------- |
-| Spazi dentro spazi, colore per tutti o solo per me                   | Altri aspetti oltre al pastello                      |
+| Spazi dentro spazi, colore per tutti o solo per me                   | Mattonelle, e un aspetto fatto da sé                 |
+| Due aspetti per la mappa: Pastello e Ritagli                         |                                                      |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
 | Tris, Forza 4, Quadretti, in due, anche a distanza di giorni         | [Giochi in più di due](src/games/README.md), carte   |
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
@@ -47,6 +48,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Scrivere, disegnare, foto, giochi    | premi +, scivoli sulla voce e lasci; oppure due tocchi                          | 1 o 2  |
 | Spostare una cosa                    | la tieni premuta e la trascini; fermandoti su uno spazio ci entri, sul titolo esci | 1      |
 | Cambiare colore a uno spazio         | tasto pastello, poi il colore                                                   | 2      |
+| Cambiare aspetto alla mappa          | sulla mappa: tasto pastello, poi Ritagli o Pastello                             | 2      |
 | Cambiare lingua                      | profilo, poi la lingua                                                          | 2      |
 | Dump                                 | un tocco per aprirlo, sempre su una pagina vuota                                | 1      |
 
@@ -61,7 +63,7 @@ Pochi pezzi con un confine chiaro. Ogni parte che può avere più versioni (arch
 | [src/storage](src/storage)       | Dove stanno i dati: dispositivo, Google Drive        |
 | [src/games](src/games)           | I giochi                                             |
 | [src/content](src/content)       | Note, foto, link, disegni, calendario                |
-| [src/themes](src/themes)         | L'aspetto a pastello                                 |
+| [src/themes](src/themes)         | Gli aspetti: Pastello e Ritagli                      |
 | [src/languages](src/languages)   | Tutti i testi, in italiano e in inglese              |
 | [src/map](src/map)               | La mappa: gesti, zoom, disegno                       |
 | [src/ui](src/ui)                 | Tasti e pannelli                                     |

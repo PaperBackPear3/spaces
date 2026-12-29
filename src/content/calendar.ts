@@ -79,7 +79,7 @@ export default {
     const p = env.theme.palette, now = new Date(), n = shown(o, now), m = monthOf(n), most = count(o, m.prefix, env.me)
     const current = now.getFullYear() * 12 + now.getMonth(), today = n === current ? now.getDate() : n < current ? 32 : 0
     const q = w * SIDE, h = w * HEIGHT, readable = w >= 60
-    card(c, w, w * RATIO, p.paper)
+    card(c, env, w, w * RATIO)
     c.lineCap = c.lineJoin = 'round'
     c.strokeStyle = p.muted
     c.lineWidth = w * .013

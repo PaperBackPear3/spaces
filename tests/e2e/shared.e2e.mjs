@@ -321,3 +321,14 @@ test('many: not where one can only look', async ({ person }) => {
   await bea.hold(await bea.thing('pomodori')); await expect(page.locator('#pickMore')).toBeHidden(); await page.keyboard.press('Escape')
   await page.keyboard.press('ControlOrMeta+a'); expect((await bea.state()).picked).toEqual([]); await page.keyboard.press('Delete'); expect(await bea.thing('pomodori')).toBeDefined()
 })
+
+test('looks: looking changes nothing, in any look', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
+  const all = async () => { const { items, spaces: [s] } = await bea.state(); return [s.path, s.colAll, ...items.map((i) => [i.id, i.in, i.text, ...[i.w, i.x - s.x, i.y - s.y].map((v) => Math.round((v / s.r) * 100))])] }, before = await all(), json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json()
+  // the look is of my map: that one is mine to choose
+  await bea.tap(page.locator('#exit')); const was = (await bea.state()).look; await bea.tap(page.locator('#crayon')); await bea.tap(bea.button('Ritagli')); await bea.tap(page.locator('#crayon')); expect((await bea.state()).look).not.toBe(was)
+  await bea.tap(await bea.space('Orto')); await expect(bea.button('Aggiungi')).toBeHidden(); await expect(page.locator('#paste')).toBeHidden()
+  await bea.hold(await bea.emptySpot({ inside: true })); expect((await bea.state()).spaces.length).toBe(1)
+  await bea.hold(await bea.thing('pomodori')); expect(await page.locator('#around button:visible').allTextContents()).toEqual(['Copia']); await expect(page.locator('#shape')).toBeHidden(); await page.keyboard.press('Escape')
+  const t = await bea.thing('pomodori'); await bea.drag(t, [{ x: t.x + 60, y: t.y + 60 }]); expect(await all()).toEqual(before); await sync(bea); expect(json()).toBe(rev)
+})

@@ -9,7 +9,7 @@ export interface Palette {
   readonly highlight: string
   /** Around what has been chosen. */
   readonly chosen: string
-  /** The pastels a space can be coloured with. */
+  /** The crayons and the sheets one can choose, always as they are in pastel: that is what gets saved, see `tint`. */
   readonly crayons: readonly string[]
   readonly sheets: readonly string[]
 }
@@ -17,14 +17,28 @@ export interface Palette {
 export interface Area { readonly x: number; readonly y: number; readonly r: number; readonly open: number }
 
 /**
- * What the map looks like. The map knows where things are, the theme knows how they are drawn:
- * another look is another object with these methods.
+ * What a look is made of: data, never code, so that it can be saved, and one day made by a person and lent to another.
+ * Each value is the name of an ingredient that the engine knows how to draw.
  */
+export interface Recipe {
+  readonly shape: string
+  readonly fill: string
+  readonly edge: string
+  readonly palette: string
+  readonly letters: string
+}
+
+/** What the map looks like. The map knows where things are, the theme knows how they are drawn. */
 export interface Theme {
+  /** The same for the same recipe, whoever wrote it. */
   readonly id: string
   readonly palette: Palette
   readonly titleFont: string
   readonly textFont: string
+  /** How this look shows a colour that has been saved: its own version of the crayons and of the sheets, any other colour as it is. */
+  tint(color: string): string
+  /** The sheets of paper that lie on the map: how round their corners are, compared with their width, and the colour of their shadow. */
+  readonly card: { readonly round: number; /** What is inside, like a picture. */ readonly inner: number; readonly shadow: string }
   /** CSS variables for buttons and panels. */
   readonly css: Readonly<Record<string, string>>
   /** Distance of the edge from the centre in that direction, with radius 1. Also used to know what was touched. */

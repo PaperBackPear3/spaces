@@ -9,7 +9,7 @@ import type { Language } from './ports/language.ts'
 import type { Live } from './ports/live.ts'
 import type { Site } from './ports/preview.ts'
 import type { StorageProvider } from './ports/storage.ts'
-import type { Theme } from './ports/theme.ts'
+import type { Recipe } from './ports/theme.ts'
 import { drawing, file, link, note, photo } from './content/basic.ts'
 import { language, words } from './core/words.ts'
 import en from './languages/en.ts'
@@ -17,6 +17,7 @@ import it from './languages/it.ts'
 import type { Preview } from './previews/index.ts'
 import { local } from './storage/local.ts'
 import { memory } from './storage/memory.ts'
+import cutouts from './themes/cutouts.ts'
 import pastel from './themes/pastel.ts'
 
 export const games = new Registry<Game>('games').add(
@@ -43,9 +44,12 @@ export const storages = new Registry<StorageProvider>('storages').add(
 const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId } = import.meta.env
 if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google Drive', load: async () => (await import('./storage/drive/index.ts')).drive({ clientId, apiKey, appId }) })
 
-export const themes = new Registry<Theme>('themes').add(
-  { id: 'pastel', load: async () => pastel },
+/** The looks one can choose, built in: they are a few words each. The one who draws them all is `themeOf`. */
+export const themes = new Registry<Recipe>('themes').add(
+  { id: 'pastel', name: () => words.pastel, load: async () => pastel },
+  { id: 'cutouts', name: () => words.cutouts, load: async () => cutouts },
 )
+export { themeOf } from './themes/engine.ts'
 
 /** Sites that tell title and picture of their own pages. The id is the domain of the links; no other site is ever asked. */
 export const sites = new Registry<Site>('sites').add(

@@ -3,17 +3,17 @@ import type { Env } from '../ports/content.ts'
 type C = CanvasRenderingContext2D
 export const font = (env: Env, px: number, weight = 600): string => `${weight} ${px}px ${env.theme.textFont},system-ui,sans-serif`
 
-/** How round the corners are, compared with the width: the same for everything that is a sheet. */
-export const RADIUS = 0.06
-export function card(c: C, w: number, h: number, fill: string): void {
-  c.fillStyle = '#443f5c1c'; c.beginPath(); c.roundRect(w * 0.012, w * 0.03, w, h, w * RADIUS); c.fill()
-  c.fillStyle = fill; c.beginPath(); c.roundRect(0, 0, w, h, w * RADIUS); c.fill()
+/** Everything that is a sheet starts from here: corners and shadow are those of the look. */
+export function card(c: C, env: Env, w: number, h: number, fill = env.theme.palette.paper): void {
+  const { round, shadow } = env.theme.card
+  c.fillStyle = shadow; c.beginPath(); c.roundRect(w * 0.012, w * 0.03, w, h, w * round); c.fill()
+  c.fillStyle = fill; c.beginPath(); c.roundRect(0, 0, w, h, w * round); c.fill()
 }
 
 const wrapped = new Map<string, string[]>()
 /** Wraps once: measuring text on every frame is what costs the most. Sizes are relative to the card width. */
 export function wrap(c: C, env: Env, text: string, size: number, width: number, max: number): string[] {
-  const key = `${size}|${width}|${max}|${text}`
+  const key = `${env.theme.textFont}|${size}|${width}|${max}|${text}`
   let out = wrapped.get(key)
   if (out) return out
   if (wrapped.size > 2000) wrapped.clear()

@@ -98,6 +98,8 @@ export default {
     color: (n) => `Color ${n}`,
     crayon: (n) => `Crayon ${n}`,
     sheet: (n) => `Paper ${n}`,
+    pastel: 'Pastel',
+    cutouts: 'Cutouts',
     forEverybody: 'For everyone',
     onlyForMe: 'Only for me',
     undoStroke: 'Undo stroke',

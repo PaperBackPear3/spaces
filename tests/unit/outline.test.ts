@@ -2,17 +2,19 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Camera } from '../../src/map/camera.ts'
 import { contains, reach, trace } from '../../src/map/outline.ts'
+import cutouts from '../../src/themes/cutouts.ts'
+import { themeOf } from '../../src/themes/engine.ts'
 import pastel from '../../src/themes/pastel.ts'
 
 const seeds = Array.from({ length: 40 }, (_, i) => i * 0.157)
 
 test('outline: what is traced is what is touched', () => {
-  for (const seed of seeds) {
-    const { least, most } = reach(pastel, seed), points: [number, number][] = []
+  for (const look of [pastel, cutouts].map(themeOf)) for (const seed of seeds) {
+    const { least, most } = reach(look, seed), points: [number, number][] = []
     assert.ok(least > 0.8 && most < 1.2, `${seed}: ${least} ${most}`)
-    trace(pastel, seed, 0, 0, 100, 0, (x, y) => points.push([x, y]))
+    trace(look, seed, 0, 0, 100, 0, (x, y) => points.push([x, y]))
     // half way along each side too: between two points the line must not leave the edge
-    for (const [i, [x, y]] of points.entries()) { const [u, v] = points[(i + 1) % points.length]!; for (const [a, b] of [[x, y], [(x + u) / 2, (y + v) / 2]] as const) { assert.ok(contains(pastel, seed, 100, a * 0.99, b * 0.99)); assert.ok(!contains(pastel, seed, 100, a * 1.01, b * 1.01)) } }
+    for (const [i, [x, y]] of points.entries()) { const [u, v] = points[(i + 1) % points.length]!; for (const [a, b] of [[x, y], [(x + u) / 2, (y + v) / 2]] as const) { assert.ok(contains(look, seed, 100, a * 0.99, b * 0.99)); assert.ok(!contains(look, seed, 100, a * 1.01, b * 1.01)) } }
   }
 })
 

@@ -1,7 +1,6 @@
 import type { Choice, Content, Env } from '../ports/content.ts'
 import type { Obj } from '../core/document.ts'
 import { broken } from '../content/basic.ts'
-import { RADIUS } from '../content/paper.ts'
 import { clamp, smooth } from '../core/math.ts'
 import { words } from '../core/words.ts'
 import type { Camera } from './camera.ts'
@@ -131,7 +130,7 @@ export class Painter {
       if (pop) {
         const { c } = this, h = w * this.ratio(o)
         c.save(); c.translate(x, y); c.rotate(turned(o))
-        this.#outline(pop, (g) => c.roundRect(-w / 2 - g, -h / 2 - g, w + 2 * g, h + 2 * g, w * RADIUS + g))
+        this.#outline(pop, (g) => c.roundRect(-w / 2 - g, -h / 2 - g, w + 2 * g, h + 2 * g, w * this.env.theme.card.round + g))
         c.restore()
       }
     }
@@ -153,12 +152,22 @@ export class Painter {
   }
 
   #name(s: Space, x: number, y: number, r: number, A: number): void {
-    const { c } = this, t = this.env.theme, rows = ['']
+    const { c } = this, t = this.env.theme
+    let rows = ['']
     for (const p of (s.name || words.unnamed).split(' ')) { const l = rows.at(-1)!; if (l && (l + ' ' + p).length > 11) rows.push(p); else rows[rows.length - 1] = l ? `${l} ${p}` : p }
     const font = (px: number) => { c.font = `600 ${px}px ${t.titleFont},system-ui,sans-serif` }
     let px = clamp(r * 0.19, 12, 38), width = 0
     font(px)
     for (const l of rows) width = Math.max(width, c.measureText(l).width)
+    // one very long word would make the whole name too small to read: there, and only there, words are broken
+    const least = Math.min(px, Math.max(px * 0.6, 9))
+    if (r >= 24 && width * least > r * 1.6 * px && rows.some((l) => l.length > 16)) {
+      font(px = least)
+      const most = Math.max(1, Math.floor((r * 1.5) / (px * 1.12)))
+      rows = rows.flatMap((l) => { const pieces = Math.ceil(c.measureText(l).width / (r * 1.6)), n = Math.ceil(l.length / pieces); return Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, (i + 1) * n)) })
+      if (rows.length > most) { rows = rows.slice(0, most); rows[most - 1] = rows[most - 1]!.slice(0, -1) + '…' }
+      width = Math.max(...rows.map((l) => c.measureText(l).width))
+    }
     if (width > r * 1.6) font(px *= (r * 1.6) / width)
     if (px < 6) return
     c.globalAlpha = A * (s.name ? 1 : 0.72); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
