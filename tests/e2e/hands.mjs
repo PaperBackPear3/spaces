@@ -42,6 +42,17 @@ export class Hands {
       p = q
       if (q.wait) await this.page.waitForTimeout(q.wait)
     }
+    await this.page.waitForTimeout(120) // who puts something down slows down first; who throws it does not, see `fling`
+    await this.#up(); await this.settle()
+  }
+
+  /** Picks it up and lets go while still moving fast in that direction. */
+  async fling(from, { x: dx, y: dy }) {
+    this.count++
+    await this.#down(from.x, from.y); await this.page.waitForTimeout(550)
+    const { width, height } = this.page.viewportSize(), reach = (p, d, size) => (d > 0 ? size - 12 - p : d < 0 ? p - 12 : 0)
+    const far = Math.max(reach(from.x, dx, width), reach(from.y, dy, height))
+    for (let i = 1; i <= 5; i++) await this.#move(from.x + (dx * far * i) / 5, from.y + (dy * far * i) / 5)
     await this.#up(); await this.settle()
   }
 
