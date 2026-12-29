@@ -246,7 +246,7 @@ test('invite by email: only who made the space invites', async ({ person, drive 
   await bea.tap(bea.button('Condividi')); await bea.page.keyboard.type('carla@example.com'); await bea.tap(bea.button('Invita')); await expect(bea.page.locator('#inviteText')).toContainText(/chi ha creato/i); expect(drive.mails).toEqual([])
 })
 
-test('share: also from around a space of the map', async ({ person, drive }) => {
+test('share: also from around a space of the map', { tag: '@layout' }, async ({ person, drive }) => {
   const anna = await person('anna'), { page } = anna; await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni')); anna.count = 0
   await anna.hold(await anna.space('Orto')); await page.waitForTimeout(400)
   const b = await page.locator('#around button:visible, #shape').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, l: r.left, t: r.top, r: r.right, b: r.bottom } })), { width, height } = page.viewportSize()

@@ -23,7 +23,7 @@ test('new space: undone with one tap', async ({ hands }) => {
   const s = await hands.state(); expect(s.spaces.length).toBe(before); expect(s.here).toBe('')
 })
 
-test('new space: does not cover what is there', async ({ hands }) => {
+test('new space: does not cover what is there', { tag: '@layout' }, async ({ hands }) => {
   await hands.enter('Vacanza')
   await hands.tap(hands.button('Aggiungi')); await hands.tap(hands.button('Nuovo spazio')); hands.within(2)
   const s = await hands.state(), k = s.spaces.find((x) => x.path === 'Vacanza / da nominare')

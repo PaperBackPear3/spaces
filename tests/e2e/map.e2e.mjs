@@ -3,7 +3,7 @@ import { test, expect } from './hands.mjs'
 // #nav holds the links for people who use a keyboard: they show only when focused
 const BUTTONS = 'button:visible:not(#nav button)'
 
-test('map: opening it shows only the spaces', async ({ hands, page }) => {
+test('map: opening it shows only the spaces', { tag: '@layout' }, async ({ hands, page }) => {
   const s = await hands.state()
   expect(s.here).toBe('')
   expect(s.spaces.filter((k) => !k.path.includes(' / ')).every((k) => k.open < 0.5), 'no space is already open').toBe(true)
@@ -35,7 +35,7 @@ test('map: opening or closing a foldable keeps the place', async ({ hands, page 
   }
 })
 
-test('map: buttons are big, on screen and never overlap', async ({ hands, page }) => {
+test('map: buttons are big, on screen and never overlap', { tag: '@layout' }, async ({ hands, page }) => {
   for (const where of ['', 'Vacanza', '+']) {
     if (where === '+') await hands.tap(hands.button('Aggiungi')); else if (where) await hands.enter(where)
     const { width, height } = page.viewportSize(), b = []

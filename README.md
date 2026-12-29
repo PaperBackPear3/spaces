@@ -93,7 +93,7 @@ Finché Drive non è collegato, cancellare i dati del browser cancella tutto, e 
 ```bash
 npm run build        # controlla i tipi e costruisce in dist/
 npm test             # prove della logica, meno di un secondo
-npm run e2e          # prove nel browser su cinque schermi, circa un minuto
+npm run e2e          # prove nel browser: telefono e computer, e su cinque schermi ciò che dipende dalla misura
 npm run deliver -- 002   # prova un lavoro intero e scrive il resoconto
 npm run measure      # quanto dura un fotogramma
 ```

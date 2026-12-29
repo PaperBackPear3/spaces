@@ -132,7 +132,7 @@ test('settings: words can be selected, on the map they cannot', async ({ hands, 
   expect([await select('#news'), await select('#version'), await select('#dataText')]).toEqual(['text', 'text', 'text']); expect(await select('#languages button')).toBe('none'); expect(await select('#map')).toBe('none')
 })
 
-test('settings: the way out is always in sight', async ({ hands, page }) => {
+test('settings: the way out is always in sight', { tag: '@layout' }, async ({ hands, page }) => {
   await hands.tap(hands.button('Profilo e impostazioni')); await page.locator('#news li').last().scrollIntoViewIfNeeded()
   await expect(hands.button('Chiudi le impostazioni')).toBeInViewport({ ratio: 1 }); await hands.tap(hands.button('Chiudi le impostazioni')); await expect(page.locator('#settings')).toBeHidden()
 })

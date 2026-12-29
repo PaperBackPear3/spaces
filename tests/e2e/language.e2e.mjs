@@ -58,7 +58,7 @@ test.describe(() => {
     expect(italian).toEqual([]); expect(seen.size).toBeGreaterThan(60)
   })
 
-  test('language: buttons fit in English too', async ({ hands, page }) => {
+  test('language: buttons fit in English too', { tag: '@layout' }, async ({ hands, page }) => {
     const { width, height } = page.viewportSize()
     for (const open of ['Add', 'Profile and settings']) {
       await hands.tap(hands.button(open))

@@ -30,7 +30,7 @@ test('around: a space held down can be opened, coloured or deleted', async ({ ha
   await hands.hold(await hands.space(name)); await hands.tap(hands.button('Apri')); expect((await hands.state()).here).toBe(name)
 })
 
-test('around: always on the screen, never one over the other', async ({ hands, page }) => {
+test('around: always on the screen, never one over the other', { tag: '@layout' }, async ({ hands, page }) => {
   const { width, height } = page.viewportSize(), check = async () => {
     const b = []; for (const k of await page.locator('#around > *, .dock:not([hidden]) > *, #bar button, #undo').all()) if (await k.isVisible()) b.push(await k.boundingBox())
     for (const k of b) expect(k.x >= 0 && k.y >= 0 && k.x + k.width <= width && k.y + k.height <= height).toBe(true)
