@@ -25,7 +25,7 @@ export const turned = (o: Obj): number => (typeof o['rot'] === 'number' && Numbe
 /** Draws the map. It does not know what things are: it asks each content to draw itself, and the theme how a space is coloured. */
 export class Painter {
   readonly c: CanvasRenderingContext2D
-  readonly cam: Camera
+  cam: Camera
   readonly env: Env
   readonly #contentOf: (o: Obj) => Content
   /** What the place where something is looks like: of what is nowhere on the map, the look of the map itself. */
@@ -135,7 +135,20 @@ export class Painter {
   /** The letters have changed: a font has arrived. */
   forget(): void { this.#fits.clear() }
 
-  draw(root: Space): void { this.seen.clear(); this.#font = ''; this.#base = this.c.getTransform(); this.#inside(root, 1); this.c.globalAlpha = 1 }
+  /** A new frame begins. */
+  begin(): void { this.seen.clear() }
+  /** Everything in `s`. When it is not the whole map its colour is all there is around, however far one looks: `A` is how much it covers what is there already. */
+  draw(s: Space, A = 1): void {
+    const { c, cam } = this
+    this.#font = ''; this.#base = c.getTransform()
+    if (s.parent) {
+      const b = body(s.out, s, 1), t = s.tile, k = cam.k, wide = (at: number, from: number, size: number, half: number): number => Math.max(1, ((Math.abs(at - from - size / 2) + size / 2) * 1.05) / half)
+      const X = cam.sx(s.X), Y = cam.sy(s.Y), fx = t ? wide(X, cam.L, cam.W, t.hw * k) : 1, fy = t ? wide(Y, cam.T, cam.H, t.hh * k) : 1, at = { x: X + (b.x - s.X) * k * fx, y: Y + (b.y - s.Y) * k * fy, rx: b.rx * k * fx, ry: b.ry * k * fy }
+      c.globalAlpha = A; if (!s.ready) this.onNear(s)
+      if (!s.spaces.some((k) => this.#covers(k))) s.wear.space(c, s.seed, colorOf(s), { ...at, r: Math.min(at.rx, at.ry), open: 1 }, s.out)
+    }
+    this.#inside(s, A); c.globalAlpha = 1
+  }
   /** A space as a circle as wide as `d`: its colour and the biggest things in it, or its first letter when there is nothing to show. */
   round(s: Space, d: number): void {
     const { c } = this, theme = s.wear, r = d / 2, l = s.shut ? [] : biggest(s.ready ? s : s.brief ?? { things: [], spaces: [] }, 2, (o) => this.ratio(o, theme))
@@ -171,13 +184,13 @@ export class Painter {
 
   /** The whole screen is inside it, so nothing behind it can be seen: a little less than its nearest edge, because the line of the edge has holes. */
   #covers(s: Space): boolean {
-    const { cam } = this, r = s.R * cam.k
+    const { cam } = this, { L, T } = cam, r = s.R * cam.k
     if (s.tile || s.bloom > 1) {
       if (this.openness(s) < 1) return false
       const theme = s.out, b = body(theme, s, 1), at = (x: number, y: number): boolean => contains(theme, s.seed, 0.985, (cam.wx(x) - b.x) / b.rx, (cam.wy(y) - b.y) / b.ry)
-      return at(0, 0) && at(cam.W, 0) && at(0, cam.H) && at(cam.W, cam.H) && at(cam.W / 2, 0) && at(cam.W / 2, cam.H) && at(0, cam.H / 2) && at(cam.W, cam.H / 2)
+      return [0, 0.5, 1].every((u) => [0, 0.5, 1].every((v) => (u === 0.5 && v === 0.5) || at(L + cam.W * u, T + cam.H * v)))
     }
-    return r > cam.full && this.openness(s) === 1 && Math.hypot(Math.abs(cam.sx(s.X) - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - cam.H / 2) + cam.H / 2) < r * 0.985 * reach(s.out, s.seed).least
+    return r > cam.full && this.openness(s) === 1 && Math.hypot(Math.abs(cam.sx(s.X) - L - cam.W / 2) + cam.W / 2, Math.abs(cam.sy(s.Y) - T - cam.H / 2) + cam.H / 2) < r * 0.985 * reach(s.out, s.seed).least
   }
 
   /** What a space lets one see while it is closed: a few things, and fewer where there is less room. */
@@ -226,7 +239,7 @@ export class Painter {
     for (const t of s.things) {
       if (this.hidden.has(t.o.id) || but?.has(t.o.id)) continue
       const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R)
-      if (w < 3 || x + w < 0 || x - w > cam.W || y + w * 2 < 0 || y - w * 2 > cam.H) continue
+      if (w < 3 || cam.misses(x - w, y - w * 2, x + w, y + w * 2)) continue
       const o = now?.rot === undefined ? t.o : { ...t.o, rot: now.rot }
       this.c.globalAlpha = A; this.thing(o, x, y, w, false, s.wear); this.#font = ''
       if (pop) {
@@ -241,7 +254,7 @@ export class Painter {
   #space(s: Space, A: number): void {
     if (s.tile) return this.#tile(s, A)
     const { c, cam } = this, pop = this.#pop(s.id), x = cam.sx(s.X), y = cam.sy(s.Y), r = s.R * cam.k * (1 + 0.05 * pop), open = this.openness(s), big = r * (1 + (s.bloom - 1) * open), far = big * (reach(s.out, s.seed).most + 0.04)
-    if (r < 3 || x + far < 0 || x - far > cam.W || y + far < 0 || y - far > cam.H) return
+    if (r < 3 || cam.misses(x - far, y - far, x + far, y + far)) return
     c.globalAlpha = A
     if (!s.ready && s.R * cam.aim.k > cam.full * NEAR && cam.meets(s.X, s.Y, s.R * 1.15)) this.onNear(s)
     if (!s.spaces.some((k) => this.#covers(k))) s.wear.space(c, s.seed, colorOf(s), { x, y, r: big, open }, s.out)
@@ -263,7 +276,7 @@ export class Painter {
   #tile(s: Space, A: number): void {
     const { c, cam } = this, theme = s.out, { hw, hh, rest } = s.tile!, k = cam.k, pop = this.#pop(s.id), open = this.openness(s), b = body(theme, s, open), x = cam.sx(s.X), y = cam.sy(s.Y), w = hw * k, h = hh * k
     const m = 1.2 * (open ? 2 : 1)
-    if (Math.min(w, h) < 2 || x + w * m < 0 || x - w * m > cam.W || y + h * m < 0 || y - h * m > cam.H) return
+    if (Math.min(w, h) < 2 || cam.misses(x - w * m, y - h * m, x + w * m, y + h * m)) return
     c.globalAlpha = A
     // read when it is about to open, not because its tile is a big one or next to that
     if (!s.ready && s.R * cam.aim.k > cam.full * Math.max(NEAR, rest * 1.04) && Math.abs(cam.aim.x - s.X) < hw && Math.abs(cam.aim.y - s.Y) < hh) this.onNear(s)
@@ -273,7 +286,7 @@ export class Painter {
     if (open > 0) this.#inside(s, A * open, l.length ? new Set(l.map((i) => i.id)) : null)
     if (open < 1) {
       // under the bars there would be a name nobody can read: it goes in the middle of what is left
-      const top = Math.max(y - h, this.bars.top * smooth(0, 40, 40 - (y - h))), low = Math.min(y + h, cam.H - this.bars.bottom * smooth(0, 60, y + h - cam.H + 60)), free = low - top > 26
+      const end = cam.T + cam.H, top = Math.max(y - h, cam.T + this.bars.top * smooth(0, 40, 40 - (y - h - cam.T))), low = Math.min(y + h, end - this.bars.bottom * smooth(0, 60, y + h - end + 60)), free = low - top > 26
       const Y = free ? (top + low) / 2 : y, r = Math.min(w * 1.07, (free ? (low - top) / 2 : h) * 1.5), b0 = body(theme, s)
       if (l.length) this.#front(s, { x: cam.sx(b0.x), y: cam.sy(b0.y), rx: b0.rx * k, ry: b0.ry * k }, l, x, Y, r, A, open, ...(free ? [top + 8, low - 8] : [])); else this.#name(s, x, Y, r, A * (1 - open))
     }

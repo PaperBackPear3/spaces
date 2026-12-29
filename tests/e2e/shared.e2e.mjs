@@ -347,6 +347,18 @@ test('pins: a space to look at can be pinned, not changed', async ({ person, dri
   await bea.drag(n, [async () => { const [p] = await pinsOf(bea); return { x: p.x, y: p.y } }]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect((await bea.thing('cipolle')).in).toBe('Mio'); await sync(bea); expect(json()).toBe(rev)
 })
 
+test('together: a space to look at stays as it is', { tag: '@layout' }, async ({ person, drive }) => {
+  const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
+  await bea.tap(page.locator('#pin')); await bea.tap(page.locator('#exit')); await named(bea, 'Mio'); if (!(await bea.state()).here) await bea.tap(await bea.space('Mio')); await wrote(bea, 'cipolle'); await bea.tap(page.locator('#pin'))
+  const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), panes = () => page.evaluate(() => window.spaces.panes()), pane = async (n) => (await panes()).find((p) => p.place === n), thing = async (n, text) => (await pane(n)).items.find((i) => i.text === text && i.in === n)
+  await bea.tap((await page.evaluate(() => window.spaces.many())).all); expect((await panes()).map((p) => p.place).sort()).toEqual(['Mio', 'Orto']); await expect.poll(() => thing('Orto', 'pomodori')).toBeTruthy()
+  // nothing goes in, nothing comes out, nothing moves
+  const middle = async (n) => { const { box: b } = await pane(n); return { x: b.x + b.w / 2, y: b.y + b.h - 24 } }
+  await bea.drag(await thing('Mio', 'cipolle'), [await middle('Orto')]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect(await thing('Mio', 'cipolle')).toBeTruthy(); expect(await thing('Orto', 'cipolle')).toBeUndefined()
+  const was = await thing('Orto', 'pomodori'); await bea.drag(was, [await middle('Mio')]); expect(await thing('Orto', 'pomodori')).toBeTruthy(); expect(await thing('Mio', 'pomodori')).toBeUndefined()
+  await bea.twice(await middle('Orto')); await expect(page.locator('#menu').getByRole('button', { name: 'Scrivi' })).toBeHidden(); await sync(bea); expect(json()).toBe(rev)
+})
+
 const where = (who) => who.page.getByRole('group', { name: 'Dove', exact: true }).getByRole('button'), lookOf = async (who, name) => (await who.state()).spaces.find((s) => s.path === name)?.look, pen = (who) => who.page.locator('#crayon')
 const dress = async (who, look) => { await who.tap(pen(who)); await who.tap(who.button('Solo qui')); await who.tap(who.button(look)); await who.tap(pen(who)) }
 /** Two people in the same space, and both can write there. */

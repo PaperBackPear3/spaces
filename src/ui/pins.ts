@@ -3,6 +3,7 @@ import { words } from '../core/words.ts'
 import { gestures, type Grip } from '../map/gestures.ts'
 import { Throw, type Speed } from '../map/throw.ts'
 import { $ } from './dom.ts'
+import { icons } from './icons.ts'
 import { dropOn, FULL, nearest, row, SWOLLEN, type Growth, type Row, type Slot } from './row.ts'
 
 /** A space in the row. `look` changes when what it shows does. */
@@ -20,7 +21,16 @@ export interface PinsHost {
   unpin(id: string): void
   thrown(id: string, x: number, y: number, v: Speed, picture: HTMLCanvasElement): void
   zoom(f: number, x: number, y: number): void
+  /** The last button: all of them on the screen together, or one alone again. */
+  together(): void
+  /** A circle is being carried over the map, at that point, or is not any more. */
+  over(id: string, x: number, y: number): void
+  away(): void
+  /** It was let go there. */
+  beside(id: string, x: number, y: number): void
 }
+/** What the last button is called among the circles. */
+const ALL = '·'
 interface Shown { c: Circle; readonly b: HTMLButtonElement; readonly pic: HTMLCanvasElement; readonly name: HTMLElement; drawn: string }
 
 /** How near a mouse has to be for the row to grow, how long that takes, and how long it stays grown afterwards. */
@@ -34,6 +44,9 @@ export function pinRow(host: PinsHost) {
   let sliding = false, pressed: string | null = null, scheduled = false, timer = 0
   let drag: { readonly id: string; x: number; y: number; at: number | null } | null = null, back: { readonly id: string; readonly x: number; readonly y: number; readonly t: number } | null = null
   let carried: { readonly space: boolean; readonly room: boolean; target: Target | null } | null = null
+  const every = document.createElement('button'), said1 = document.createElement('span'); every.className = 'pin all'; every.append(said1); every.onclick = () => host.together(); every.onfocus = every.onblur = () => again()
+  every.onkeydown = (e) => { if (e.key === 'ArrowLeft') all.at(-1)?.b.focus(); else if (!e.key.startsWith('Arrow')) return; e.stopPropagation() }
+  let many = false, line = 0
   let slots = new Map<string, Slot>(), now: Row = row(0, 1, 0, { p: 0, swell: 0, x: null, from: null, finger, slim: 0 }), gap: Slot | null = null
 
   const again = (): void => { if (!scheduled) { scheduled = true; requestAnimationFrame(step) } }
@@ -44,19 +57,19 @@ export function pinRow(host: PinsHost) {
 
   /** Works out where they all are. A place opens where what is in the hand would go. */
   function lay(): void {
-    const { W, base } = host.place(), rest = all.filter((s) => s.c.id !== drag?.id), g = drag?.at ?? null, r = row(rest.length + (g === null ? 0 : 1), W, base, growth()), to = carried?.space && carried.room && all.length ? carried.target?.at ?? null : null
-    now = r; slots = new Map(rest.map((s, i) => [s.c.id, r[i + (g !== null && i >= g ? 1 : 0)]!])); gap = g === null ? null : r[g]!
+    const { W, base } = host.place(), rest = all.filter((s) => s.c.id !== drag?.id), g = drag?.at ?? null, n1 = rest.length + (g === null ? 0 : 1), r = row(n1 + 1, W, base, growth()), to = carried?.space && carried.room && all.length ? carried.target?.at ?? null : null
+    now = r; slots = new Map(rest.map((s, i) => [s.c.id, r[i + (g !== null && i >= g ? 1 : 0)]!])); gap = g === null ? null : r[g]!; slots.set(ALL, r[n1]!); line = n1 ? (r[n1 - 1]!.x + r[n1 - 1]!.r + r[n1]!.x - r[n1]!.r) / 2 : r[n1]!.x
     if (to === null) return
     // for what comes from outside it is a small one: a circle one is aiming at never runs away from the finger
     const l = r[to - 1], n = r[to], x = l && n ? (l.x + n.x) / 2 : l ? r.right : r.left, d = PLACE / 2
-    gap = { x, y: (n ?? l)!.y, r: PLACE / 2 - 2, w: PLACE }; slots = new Map(rest.map((s, i) => [s.c.id, { ...r[i]!, x: r[i]!.x + (i < to ? -d : d) }]))
+    gap = { x, y: (n ?? l)!.y, r: PLACE / 2 - 2, w: PLACE }; slots = new Map([...rest.map((s) => s.c.id), ALL].map((id, i) => [id, { ...r[i]!, x: r[i]!.x + (i < to ? -d : d) }])); line += to < all.length ? d : -d
     now = Object.assign([...r], { left: r.left - d, right: r.right + d, top: r.top, base })
   }
   /** Where they are when the row has grown and nothing is near: this does not change while something moves over it. */
-  const grown = (): Row => { const { W, base } = host.place(); return row(all.length, W, base, { ...growth(), p: 1, slim: 0, swell: 0, x: null, from: p ? from : null }) }
+  const grown = (): Row => { const { W, base } = host.place(); return row(all.length + 1, W, base, { ...growth(), p: 1, slim: 0, swell: 0, x: null, from: p ? from : null }) }
   function step(t: number): void {
     scheduled = false
-    const dt = Math.min(50, t - t0 || 16), close = near(), hand = !!drag || !!carried, want = close || sliding || hand || !!pressed || !!focused()
+    const dt = Math.min(50, t - t0 || 16), close = near(), hand = !!drag || !!carried, want = close || sliding || hand || !!pressed || !!focused() || every.matches(':focus-visible')
     t0 = t
     if (want) { if (!p) from = x !== null && (close || sliding || !!drag) ? x : null; last = t }
     const go = (a: number, b: number): number => (calm() ? b : a + clamp(b - a, -dt / GROW, dt / GROW)), to = want || (p > 0 && t - last < LINGER) ? 1 : 0, big = sliding || (close && !hand) ? 1 : 0, thin = sliding || (slim && !want && p) ? 1 : 0
@@ -73,10 +86,11 @@ export function pinRow(host: PinsHost) {
     if (pressed) return pressed
     const f = focused()
     if (f) return f.c.id
+    if (every.matches(':focus-visible')) return ALL
     if (x === null || (sliding ? !alongside(y, FULL + 44) : finger || p < 0.3 || y < now.top - 16 || y > now.base + 12 || x < now.left - 4 || x > now.right + 4)) return null
     return at(x)
   }
-  const at = (X: number): string | null => { const l = [...slots]; return l.length ? l.reduce((m, k) => (Math.abs(k[1].x - X) < Math.abs(m[1].x - X) ? k : m))[0] : null }
+  const at = (X: number): string | null => { const l = all.length ? [...slots] : []; return l.length ? l.reduce((m, k) => (Math.abs(k[1].x - X) < Math.abs(m[1].x - X) ? k : m))[0] : null }
   function draw(): void {
     const { W, H, base } = host.place(), name = said(), names = finger && (!!carried || !!drag) && p > 0.5, low = base > H - 40
     box.hidden = !all.length && !carried?.space
@@ -84,6 +98,8 @@ export function pinRow(host: PinsHost) {
     if (!hint.hidden) { hint.style.translate = `${W / 2 - HINT.w / 2}px ${base - HINT.h}px`; hint.classList.toggle('on', carried!.target !== null) }
     $('pinGap').hidden = !gap
     if (gap) { const g = $('pinGap').style; g.width = g.height = `${2 * gap.r}px`; g.translate = `${gap.x - gap.r}px ${gap.y - gap.r}px` }
+    every.hidden = !all.length; $('pinLine').hidden = !all.length
+    { const q = slots.get(ALL)!, l = $('pinLine').style, h = q.r * 1.3; every.style.translate = `${q.x - SWOLLEN / 2}px ${q.y - SWOLLEN / 2}px`; every.style.setProperty('--s', String((2 * q.r) / SWOLLEN)); every.style.setProperty('--r', `${q.r}px`); every.classList.toggle('said', name === ALL); l.height = `${h}px`; l.translate = `${line - 1}px ${q.y - h / 2}px`; const half = said1.offsetWidth / 2 + 6; every.style.setProperty('--dx', `${name === ALL ? clamp(q.x, half, Math.max(half, W - half)) - q.x : 0}px`) }
     // at least as big as a finger, and down to the edge of the screen when nothing is under it
     const tall = Math.max(base - now.top, finger ? TOUCH : 0) + 8
     pad.style.translate = `${now.left}px ${base - tall}px`; pad.style.width = `${now.right - now.left}px`; pad.style.height = `${tall + (low ? H - base : 6)}px`
@@ -105,7 +121,7 @@ export function pinRow(host: PinsHost) {
     b.onfocus = b.onblur = again
     b.onkeydown = (e) => {
       const i = all.findIndex((s) => s.b === b), next = e.key === 'ArrowLeft' ? all[i - 1] : e.key === 'ArrowRight' ? all[i + 1] : undefined
-      if (e.key === 'Delete' || e.key === 'Backspace') { (all[i + 1] ?? all[i - 1])?.b.focus(); host.unpin(c.id) } else if (e.key.startsWith('Arrow')) next?.b.focus(); else if (e.key !== 'Enter' && e.key !== ' ') return
+      if (e.key === 'Delete' || e.key === 'Backspace') { (all[i + 1] ?? all[i - 1])?.b.focus(); host.unpin(c.id) } else if (e.key.startsWith('Arrow')) { if (next || e.key !== 'ArrowRight') next?.b.focus(); else every.focus() } else if (e.key !== 'Enter' && e.key !== ' ') return
       e.stopPropagation()
     }
     return { c, b, pic, name, drawn: '' }
@@ -119,24 +135,26 @@ export function pinRow(host: PinsHost) {
   function lift(id: string, X: number, Y: number): Grip {
     const hand = new Throw(), first = all.findIndex((s) => s.c.id === id), stop = (): void => { drag = null; again() }
     host.press(null); drag = { id, x: X, y: Y, at: first }
-    const slotAt = (X: number, Y: number): number | null => { if (!alongside(Y)) return null; const r = row(all.length, host.place().W, host.place().base, growth()); return nearest(r, X) }
+    const slotAt = (X: number, Y: number): number | null => { if (!alongside(Y)) return null; const r = row(all.length + 1, host.place().W, host.place().base, growth()); return Math.min(nearest(r, X), all.length - 1) }
     again()
     return {
-      move(X, Y, t) { hand.move(X, Y, t); drag = { id, x: X, y: Y, at: slotAt(X, Y) }; again() },
+      move(X, Y, t) { hand.move(X, Y, t); drag = { id, x: X, y: Y, at: slotAt(X, Y) }; if (drag.at === null) host.over(id, X, Y); else host.away(); again() },
       drop(X, Y, t) {
         const { W, H } = host.place(), v = hand.away(X, Y, t, W, H), to = slotAt(X, Y), s = all.find((s) => s.c.id === id)
-        stop()
+        stop(); host.away()
         // along the row one goes fast without wanting to throw anything away
         if (v && s && !(to !== null && Math.abs(v.vx) > Math.abs(v.vy))) return host.thrown(id, X, Y, v, s.pic)
+        if (to === null) return host.beside(id, X, Y)
         if (!calm()) back = { id, x: X, y: Y, t: performance.now() }
         if (to !== null && to !== first) host.order(id, to)
       },
-      cancel: stop,
+      cancel() { stop(); host.away() },
     }
   }
+  const go = (id: string, X: number, Y: number): void => { if (id === ALL) host.together(); else host.tap(id, X, Y) }
   function hold(X: number, Y: number): Grip | null {
     const id = at(X)
-    if (!id) return null
+    if (!id || id === ALL) return null
     let g: Grip | null = null
     host.press(id)
     return { move(x, y, t) { if (!g) { if (Math.hypot(x - X, y - Y) < 8) return; g = lift(id, X, Y) } g.move(x, y, t) }, drop(x, y, t) { g?.drop(x, y, t) }, cancel() { if (g) g.cancel(); else host.press(null) } }
@@ -145,17 +163,19 @@ export function pinRow(host: PinsHost) {
   pad.addEventListener('pointercancel', () => { sliding = false; again() }, true)
   gestures(pad, {
     touch: () => null, hold, hover() {}, glide() {}, twist: () => null, zoom: host.zoom,
-    mouseDrag(X, Y) { const id = at(X); return id ? lift(id, X, Y) : null },
-    menu(X) { const id = at(X); if (id) host.press(id) },
-    tap(X, Y) { const id = at(X); if (id) host.tap(id, X, Y) },
+    mouseDrag(X, Y) { const id = at(X); return id && id !== ALL ? lift(id, X, Y) : null },
+    menu(X) { const id = at(X); if (id && id !== ALL) host.press(id) },
+    tap(X, Y) { const id = at(X); if (id) go(id, X, Y) },
     // without waiting, along the row: it grows under the finger, and one goes where the finger is lifted
     pan() { sliding = true; again() },
-    rest() { if (!sliding) return; sliding = false; again(); const id = x !== null && alongside(y, FULL + 44) ? at(x) : null; if (id && x !== null) host.tap(id, x, y) },
+    rest() { if (!sliding) return; sliding = false; again(); const id = x !== null && alongside(y, FULL + 44) ? at(x) : null; if (id && x !== null) go(id, x, y) },
   })
 
   return {
     /** The spaces to show, in order. */
-    show(list: readonly Circle[]): void {
+    show(list: readonly Circle[], together: boolean): void {
+      if (many !== together || !every.querySelector('svg')) { many = together; every.querySelector('svg')?.remove(); every.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${many ? icons.one : icons.many}</svg>`) }
+      { const t = many ? words.alone : words.together; said1.textContent = t; every.setAttribute('aria-label', t); every.setAttribute('aria-pressed', String(many)); every.classList.toggle('on', many) }
       const old = new Map(all.map((s) => [s.c.id, s])), focus = focused()?.c.id
       for (const [id, s] of old) if (!list.some((c) => c.id === id)) s.b.remove()
       all.splice(0, all.length, ...list.map((c) => { const s = old.get(c.id) ?? make(c); s.c = c; return s }))
@@ -166,6 +186,7 @@ export function pinRow(host: PinsHost) {
         s.name.textContent = c.name; b.setAttribute('aria-label', words.openNamed(c.name)); b.classList.toggle('here', c.here); b.classList.toggle('chosen', c.chosen); b.setAttribute('aria-current', String(c.here))
         if (s.drawn !== c.look) { s.drawn = c.look; const k = pic.getContext('2d')!; k.setTransform(D, 0, 0, D, 0, 0); host.draw(c.id, k, SWOLLEN) }
       })
+      if (box.lastElementChild !== every) { const on = document.activeElement === every; box.append(every); if (on) every.focus() }
       if (focus && !focused()) all.find((s) => s.c.id === focus)?.b.focus()
       if (pressed && !all.some((s) => s.c.id === pressed)) pressed = null
       lay(); draw(); again()
@@ -181,7 +202,9 @@ export function pinRow(host: PinsHost) {
         const l = grown()
         if (!alongside(Y) || X < l.left - 34 || X > l.right + 34) return null
         const d = dropOn(l, X)
-        return 'at' in d && what.space ? { at: d.at } : { on: all['on' in d ? d.on : nearest(l, X)]!.c.id }
+        // over the last button, or after it: at the end
+        if ('on' in d && d.on >= all.length) return what.space ? { at: all.length } : null
+        return 'at' in d && what.space ? { at: Math.min(d.at, all.length) } : { on: all[Math.min('on' in d ? d.on : nearest(l, X), all.length - 1)]!.c.id }
       })()
       if (JSON.stringify(target) !== JSON.stringify(was?.target ?? null)) again()
       carried.target = target
@@ -196,5 +219,7 @@ export function pinRow(host: PinsHost) {
     again,
     get moving(): boolean { return scheduled || !!back },
     get names(): string | null { return said() },
+    /** The last button. */
+    get all(): Slot | undefined { return all.length ? slots.get(ALL) : undefined },
   }
 }

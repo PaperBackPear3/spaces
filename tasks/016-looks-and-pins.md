@@ -13,7 +13,7 @@ Il prototipo della 0.5 è stato disegnato da zero: giochi, tasti e maniglia sono
 
 ## Criteri
 
-I criteri di Insieme e dei passi 6 e 7 si aggiungono qui prima di quei passi. Le prove su forme, mattonelle, tondi, maniglia e azioni portano `{ tag: '@layout' }`. Alla fine di ogni passo si provano tutte su cinque schermi.
+Le prove su forme, mattonelle, tondi, maniglia e azioni portano `{ tag: '@layout' }`. Alla fine di ogni passo si provano tutte su cinque schermi.
 
 ### Niente si perde
 
@@ -143,7 +143,7 @@ Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito.
 **I gesti sul tondo**
 
 - [ ] Un tocco entra dove ero rimasto, due tocchi pure → `pins: a tap goes back where I was`
-- [ ] Tenere premuto mostra Apri, Colora e Sgancia; Insieme arriva al passo 8 → `pins: holding shows what can be done`
+- [ ] Tenere premuto mostra Apri, Insieme, Colora e Sgancia → `pins: holding shows what can be done`
 - [ ] Trascinare lungo la riga cambia l'ordine → `pins: dragged along the row, the order changes`
 - [ ] Lanciarlo lo sgancia, e lo spazio resta dov'è → `pins: thrown away, only the circle goes`
 - [ ] Una cosa o uno spazio lasciati sopra ci entrano; fermandosi sopra si apre → `pins: dropped on a circle, it goes in` `pins: a space dropped on a circle goes in, unless it cannot`
@@ -199,6 +199,39 @@ Il posto dà la forma, lo spazio dà la materia: uno spazio con un aspetto suo r
 - [ ] "Prendilo" lo mette su tutta la mia mappa e lo tiene come "Il mio"; un solo Annulla → `here: taking it`
 - [ ] Uno spazio solo da guardare non cambia aspetto; "A modo mio" e "Prendilo" funzionano → `here: a space to look at keeps its look`
 - [ ] Un aspetto scritto male, o di una versione più nuova, non rompe niente → `here: a broken look breaks nothing`
+
+### Passo 8: Insieme
+
+Più spazi sullo schermo nello stesso momento, fino a quattro. Ogni riquadro è la mappa, solo più piccola: dentro valgono gli stessi gesti, con lo stesso codice. Ognuno resta nel suo spazio, altrimenti allontanando si finirebbe con quattro copie della stessa mappa.
+
+**Aprire e chiudere**
+
+- [ ] Il tasto in fondo ai tondi apre insieme il posto in cui sono e i fissati, al massimo quattro; di nuovo il tasto, o Esc, e resta solo il riquadro in cui lavoro → `together: the last button opens them all, and closes them`
+- [ ] Un tondo trascinato sulla mappa si apre lì accanto, e mentre lo trascino si vede dove; quando sono già quattro prende il posto di uno → `together: a circle dragged onto the map opens there`
+- [ ] Un tondo toccato mentre ci sono i riquadri passa al suo, o lo apre: mai due volte lo stesso → `together: never the same place twice`
+- [ ] Tenere premuto un tondo mostra anche Insieme → `pins: holding shows what can be done`
+- [ ] Su ogni schermo i riquadri non si coprono, stanno tutti dentro, lasciano liberi i tasti, e ogni titolo è alto almeno 44 pixel → `together: everything has its place`
+
+**Dentro un riquadro**
+
+- [ ] Allontanando ci si ferma quando si vede tutto lo spazio, e non se ne esce → `together: one never leaves the space of a pane`
+- [ ] Aprendoli, e quando cambiano misura, si vede tutto quello che c'è nello spazio → `together: all there is can be seen`
+- [ ] Scrivere, aggiungere, spostare, colorare, cancellare, scegliere più cose e Annulla funzionano come sulla mappa, nel riquadro che tocco → `together: a pane is the map, only smaller`
+- [ ] Anche a incastro, e con gli spazi che hanno un aspetto loro → `together: with tiles too`
+- [ ] Il riquadro in cui lavoro cresce quando il gesto è finito, mai sotto il dito → `together: the one I work in grows, but not under the finger`
+- [ ] Scrivendo su un telefono la nota resta sopra la tastiera, e il menu della matita non copre il riquadro che cambia → `together: writing and choosing a look stay in sight`
+
+**Da un riquadro all'altro**
+
+- [ ] Una cosa, uno spazio o più cose insieme si trascinano da un riquadro all'altro; un solo Annulla → `together: things go from one to the other`
+- [ ] Quello che non può andare lì torna dov'era, e una riga dice perché → `together: what cannot go there goes back`
+
+**Il titolo**
+
+- [ ] Dice dove sono; un tocco fa crescere il riquadro, due lo lasciano da solo, la freccia torna indietro di un passo → `together: the title says where I am`
+- [ ] Tenere premuto mostra Da solo, Fissa o Sgancia, Chiudi; trascinato su un altro si scambiano, lanciato si chiude → `together: the title is held, dragged and thrown`
+- [ ] Uno spazio tolto mentre è in un riquadro chiude il riquadro, e gli altri si allargano → `together: a space that is gone closes its pane`
+- [ ] Uno spazio solo da guardare si guarda anche lì, e non cambia → `together: a space to look at stays as it is`
 
 ## Deciso prima dei passi
 

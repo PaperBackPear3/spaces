@@ -2,6 +2,8 @@ import type { Icon } from '../ports/content.ts'
 
 /** Our own drawings, 24 by 24, only lines, all here so that they stay of one hand. */
 export const icons = {
+  many: '<rect x="4" y="4.500" width="16" height="8.500" rx="2.500"/><rect x="4" y="16" width="6.500" height="4" rx="1.500"/><rect x="13.500" y="16" width="6.500" height="4" rx="1.500"/>',
+  one: '<rect x="4.500" y="4.500" width="15" height="15" rx="3.500"/>',
   open: '<path d="M5 12h13M12.500 6.500L18 12l-5.500 5.500"/>',
   edit: '<path d="M5 6h14M5 12h14M5 18h8"/>',
   pin: '<path d="M9 4h6l-.8 6.200L17 13.500H7l2.800-3.300zM12 13.500V20"/>',

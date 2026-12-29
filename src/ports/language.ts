@@ -39,6 +39,13 @@ export interface Words {
   readonly unpin: string
   readonly pinnedSpaces: string
   openNamed(space: string): string
+  /** Several spaces on the screen at the same time. */
+  readonly together: string
+  readonly togetherHow: string
+  readonly alone: string
+  readonly closePane: string
+  readonly myMap: string
+  readonly alreadyOpen: string
   readonly pinnedNow: string
   /** Only the first time: where it went and how to take it off. */
   pinnedFirst(space: string): string

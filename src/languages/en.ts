@@ -29,6 +29,7 @@ export default {
     unpin: 'Unpin',
     pinnedSpaces: 'Pinned spaces',
     openNamed: (space) => `Open ${space}`,
+    together: 'Together', togetherHow: 'Each pane stays in its space. Drag things from one to the other', alone: 'By itself', closePane: 'Close', myMap: 'My map', alreadyOpen: 'It is already open: here it is',
     pinnedNow: 'Pinned',
     pinnedFirst: (space) => `${space} is in the circles at the bottom. To take it off, hold it and choose Unpin`,
     unpinned: 'Unpinned. The space stays where it is',

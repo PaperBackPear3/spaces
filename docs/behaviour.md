@@ -159,12 +159,13 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 - ✓ Canc toglie quello che è scelto [keyboard: delete takes away what is chosen]
 - **0.5** Il tasto indietro del telefono fa come Esc. Oggi esce dall'app.
 
-## Il passaggio da uno spazio all'altro (0.5)
+## Il passaggio da uno spazio all'altro
 
-Un movimento solo, uguale ovunque: tra i fissati, aprendo e chiudendo Insieme, entrando e uscendo, fermandosi su una mattonella. Lo spazio nuovo si apre da dove lo hai toccato e copre quello di prima, che resta fermo sotto. Dura 0,65 secondi, parte e si ferma piano. Un altro tocco a metà cambia direzione senza aspettare; un tocco sulla mappa fa arrivare subito. Chi ha chiesto al dispositivo meno movimento vede una dissolvenza.
+Da un fissato all'altro lo spazio nuovo si apre da dove lo hai toccato e copre quello di prima, che resta fermo sotto. Dura 0,65 secondi, parte e si ferma piano. Un altro tocco a metà cambia direzione senza aspettare; un tocco sulla mappa fa arrivare subito. Chi ha chiesto al dispositivo meno movimento vede una dissolvenza.
 
 - ✓ Tra i fissati [pins: it opens out of its circle] [pins: another tap on the way changes the destination] [pins: a touch during the jump is already there] [pins: with less movement it only fades]
-- **0.5** Aprendo e chiudendo Insieme. Entrando e uscendo dalla mappa oggi ci si avvicina e ci si allontana, come sempre.
+- Aprendo e chiudendo Insieme i riquadri scivolano al loro posto, con lo stesso tempo.
+- Entrando e uscendo dalla mappa ci si avvicina e ci si allontana, come sempre.
 
 ## Fissati
 
@@ -192,9 +193,9 @@ Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde
 |---|---|
 | Un tocco | Entra, alla profondità in cui l'avevi lasciato. Se ci sei già, torna alla porta |
 | Due tocchi | Entra |
-| Tieni premuto, o tasto destro | Apri · Colora · **Sgancia**. Con la 0.5 anche Insieme |
+| Tieni premuto, o tasto destro | Apri · Insieme · Colora · **Sgancia** |
 | Trascina lungo la riga | Cambia l'ordine |
-| Trascina sulla mappa | Torna al suo posto. **0.5**: lo apre accanto a quello che stai guardando |
+| Trascina sulla mappa | Si apre accanto a quello che stai guardando: vedi [Insieme](#insieme) |
 | Lascia una cosa o uno spazio sopra | Ci entra. Fermandosi sopra, si apre |
 | Lascia uno spazio tra due tondi | Lo fissa lì; lo spazio sulla mappa non si sposta |
 | Lascia più cose scelte | Sopra un tondo entrano tutte. Tra due tondi si fissano gli spazi, il resto torna dov'era |
@@ -207,17 +208,25 @@ Da un tondo non si elimina mai lo spazio: si toglie solo il tondo. Lo spazio res
 - ✓ [pins: a tap goes back where I was] [pins: holding shows what can be done] [pins: dragged along the row, the order changes] [pins: dropped on a circle, it goes in] [pins: a space dropped on a circle goes in, unless it cannot] [pins: a space between two circles is pinned there] [pins: thrown away, only the circle goes] [pins: with the keyboard]
 - ✓ Con più cose scelte [pins: several dropped on a circle go in] [pins: several spaces between two circles are pinned] [pins: while choosing, a circle goes there] [pins: a circle is dragged alone] [pins: undone together]
 
-## Insieme (0.5)
+## Insieme
 
 Più spazi sullo schermo nello stesso momento. Ogni riquadro **è la mappa**, solo più piccola: dentro valgono tutti i gesti di sempre, dal primo tocco.
 
-**Aprirlo:** il tasto accanto ai tondi li apre tutti, oppure trascina un tondo sulla mappa. Al massimo quattro.
+**Aprirlo:** il tasto in fondo ai tondi apre il posto in cui sei e i fissati; oppure trascina un tondo sulla mappa, e mentre lo porti si vede dove andrà. Al massimo quattro: quando ci sono già tutti, quello nuovo prende il posto di quello su cui lo lasci. Un tondo toccato passa al suo riquadro, o lo apre.
+
+- ✓ [together: the last button opens them all, and closes them] [together: a circle dragged onto the map opens there] [together: never the same place twice] [together: everything has its place] [together: with the keyboard]
 
 | Gesto | Cosa fa |
 |---|---|
 | Dentro un riquadro | Come sulla mappa. Il riquadro in cui lavori cresce, a gesto finito |
-| Trascina una cosa da un riquadro all'altro | La sposta in quello spazio |
+| Trascina una cosa da un riquadro all'altro | La sposta in quello spazio. Se lì non può stare, torna dov'era e una riga dice perché |
+| Tocca uno spazio che ha già il suo riquadro | Passa a quello |
 | Allontana | Si ferma quando lo spazio si vede tutto. Non ne esce, così due riquadri non mostrano mai lo stesso posto |
+
+Aprendoli, e quando cambiano misura, si vede tutto quello che c'è dentro. Mentre scrivi con il telefono, o scegli un aspetto, il riquadro che usi prende il posto libero e gli altri aspettano.
+
+- ✓ [together: one never leaves the space of a pane] [together: all there is can be seen] [together: a pane is the map, only smaller] [together: with tiles too] [together: the one I work in grows, but not under the finger] [together: writing and choosing a look stay in sight]
+- ✓ Da uno all'altro [together: things go from one to the other] [together: what cannot go there goes back]
 
 | Gesto sul titolo del riquadro | Cosa fa |
 |---|---|
@@ -227,7 +236,11 @@ Più spazi sullo schermo nello stesso momento. Ogni riquadro **è la mappa**, so
 | Trascina | Lo scambia di posto con un altro |
 | Lancia | Lo chiude |
 
-Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi lavorando.
+Il titolo dice dove sei: se dentro il riquadro sei sceso in un altro spazio c'è anche il suo nome, e la freccia torna indietro di un passo. Il nome dello spazio si cambia da solo a tutto schermo, non da qui.
+
+Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi lavorando. I riquadri non si ritrovano alla visita dopo, i fissati sì. Uno spazio tolto mentre è aperto chiude il suo.
+
+- ✓ [together: the title says where I am] [together: the title is held, dragged and thrown] [together: a space that is gone closes its pane] [together: a space to look at stays as it is]
 
 ## Mattonelle e aspetti
 

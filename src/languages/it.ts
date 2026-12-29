@@ -29,6 +29,7 @@ export default {
     unpin: 'Sgancia',
     pinnedSpaces: 'Spazi fissati',
     openNamed: (space) => `Apri ${space}`,
+    together: 'Insieme', togetherHow: 'Ogni riquadro resta nel suo spazio. Le cose si trascinano da uno all’altro', alone: 'Da solo', closePane: 'Chiudi', myMap: 'La mia mappa', alreadyOpen: 'È già aperto: eccolo',
     pinnedNow: 'Fissato',
     pinnedFirst: (space) => `${space} è nei tondi in basso. Per toglierlo tienilo premuto e scegli Sgancia`,
     unpinned: 'Sganciato. Lo spazio resta dov\'è',

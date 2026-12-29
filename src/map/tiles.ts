@@ -17,13 +17,20 @@ export interface Setting {
   /** Between two tiles in that space, in pixels, a little less on a phone: `null` where they are free, each where it was put. */
   gap(s: Space): number | null
   ratio(s: Space, i: number): number
+  /** The screen itself is changing size, at this pace: the tiles go with it. */
+  readonly slow?: boolean
+  /** The screen is only a part of it: what is in a space is seen whole, not just enough to know it is there. */
+  readonly small?: boolean
   /** Who asked for less movement finds everything already in its place. */
   readonly calm: boolean
 }
 /** A tile compared with the space it is in, whose radius is 1. */
 interface Place { readonly x: number; readonly y: number; readonly hw: number; readonly hh: number }
-interface Way { from: Place; to: Place; t: number }
+interface Way { from: Place; to: Place; t: number; slow?: boolean | undefined }
 
+/** How long the big movements take, and how: slow at the start and at the end. */
+export const SLOW = 650
+export const ease = (q: number): number => (q < 0.5 ? 4 * q ** 3 : 1 - (2 - 2 * q) ** 3 / 2)
 const TIME = 380, mix = (a: number, b: number, e: number): number => a + (b - a) * e
 const between = (a: Place, b: Place, e: number): Place => ({ x: mix(a.x, b.x, e), y: mix(a.y, b.y, e), hw: mix(a.hw, b.hw, e), hh: mix(a.hh, b.hh, e) })
 const same = (a: Place, b: Place): boolean => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.hw - b.hw) + Math.abs(a.hh - b.hh) < 1e-6
@@ -43,7 +50,7 @@ export function orders(a: Space | undefined, b: Space | undefined, n: number): n
 const alone = (W: number, H: number, top: number, bottom: number): Rect => ({ x: W * 0.14, y: top + (H - top - bottom - H * 0.72) / 2, w: W * 0.72, h: H * 0.72 })
 
 /** Where it is after so much time: it starts at once and stops slowly. */
-const at = (w: Way, now: number): Place => { const q = Math.min(1, (now - w.t) / TIME); return q >= 1 ? w.to : between(w.from, w.to, 1 - (1 - q) ** 3) }
+const at = (w: Way, now: number): Place => { const q = Math.min(1, (now - w.t) / (w.slow ? SLOW : TIME)); return q >= 1 ? w.to : between(w.from, w.to, w.slow ? ease(q) : 1 - (1 - q) ** 3) }
 
 /**
  * Lays the spaces as tiles that fill the screen, instead of where they are on the map: the numbers that are kept do not change,
@@ -138,7 +145,7 @@ export class Tiles {
           let way = this.#ways.get(k.id)
           // one that has just come here grows from the middle of its place
           if (!way || this.#still) this.#ways.set(k.id, (way = this.#still || !known ? { from: to, to, t: -Infinity } : { from: { ...to, hw: to.hw * 0.3, hh: to.hh * 0.3 }, to, t: now }))
-          else if (!same(way.to, to)) this.#ways.set(k.id, (way = { from: at(way, now), to, t: now }))
+          else if (!same(way.to, to)) this.#ways.set(k.id, (way = { from: at(way, now), to, t: now, slow: set.slow }))
           there.add(k.id)
           const p = at(way, now)
           if (p !== way.to) this.moving = true
@@ -152,7 +159,7 @@ export class Tiles {
         if (table) this.#tables.set(s.id, { x: s.X - w / 2 + table.x * px, y: s.Y - h / 2 + table.y * px, w: table.w * px, h: table.h * px })
       }
       if (!n || !s.things.length) { this.#tables.delete(s.id); this.#rooms.delete(s.id) }
-      s.table = table && s.things.length ? this.#glide(`${s.id} ${TABLE}`, s, this.#table(s, table, set, { x: s.X - w / 2, y: s.Y - h / 2, px }), now, known, there) : { X: s.X, Y: s.Y, R: unit(s) }
+      s.table = table && s.things.length ? this.#glide(`${s.id} ${TABLE}`, s, this.#table(s, table, set, { x: s.X - w / 2, y: s.Y - h / 2, px }), now, known, there, set.slow) : { X: s.X, Y: s.Y, R: unit(s) }
       if (s.ready) this.#known.add(s.id)
     }
     Object.assign(root, { X: 0, Y: 0, R: set.gap(root) === null ? 1 : full })
@@ -162,11 +169,11 @@ export class Tiles {
   }
 
   /** The group of the things goes to its new place as the tiles do. */
-  #glide(id: string, s: Space, f: Frame, now: number, known: boolean, there: Set<string>): Frame {
+  #glide(id: string, s: Space, f: Frame, now: number, known: boolean, there: Set<string>, slow?: boolean): Frame {
     const to: Place = { x: (f.X - s.X) / s.R, y: (f.Y - s.Y) / s.R, hw: f.R / s.R, hh: 0 }, was = this.#ways.get(id)
     let way = was
     if (!way || this.#still || !known) way = { from: to, to, t: -Infinity }
-    else if (!same(way.to, to)) way = { from: at(way, now), to, t: now }
+    else if (!same(way.to, to)) way = { from: at(way, now), to, t: now, slow }
     this.#ways.set(id, way); there.add(id)
     const p = at(way, now)
     if (p !== way.to) this.moving = true
@@ -178,8 +185,8 @@ export class Tiles {
    * With tiles beside them they have one of their own: the group is in the middle of it, as big as it can be. While that tile stays the same so does the group,
    * as long as everything fits: whoever drags a note must find it where it was let go.
    */
-  #table(s: Space, q: Rect, { W, H, full, top, bottom, ratio }: Setting, o: { x: number; y: number; px: number }): Frame {
-    const alone = !s.spaces.length, part = alone ? 0.2 : 0.5, x: number[] = [], y: number[] = []
+  #table(s: Space, q: Rect, { W, H, full, top, bottom, ratio, small }: Setting, o: { x: number; y: number; px: number }): Frame {
+    const alone = !s.spaces.length, part = alone && !small ? 0.2 : 0.5, x: number[] = [], y: number[] = []
     s.things.forEach((t, i) => { const w = t.w * part, h = w * ratio(s, i); x.push(t.x - w, t.x + w); y.push(t.y - h, t.y + h) })
     const x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y)
     const l = q.x + 14, r = q.x + q.w - 14, t = q.y + (q.y < 20 ? top : 14), b = q.y + q.h - (q.y + q.h > H - 20 ? bottom : 14)

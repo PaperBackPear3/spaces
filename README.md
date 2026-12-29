@@ -20,8 +20,9 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 
 | C'è                                                                  | Non c'è ancora                                       |
 | -------------------------------------------------------------------- | ---------------------------------------------------- |
-| Spazi dentro spazi, colore per tutti o solo per me                   | Più spazi insieme sullo schermo                      |
+| Spazi dentro spazi, colore per tutti o solo per me                   |                                                      |
 | Spazi fissati in basso, a un tocco da dove si è                      |                                                      |
+| Fino a quattro spazi insieme sullo schermo                           |                                                      |
 | Aspetti per la mappa o per uno spazio solo: Pastello, Mattonelle, Ritagli, Quaderno, uno fatto da te o preso da un altro | |
 | L'interno di uno spazio si vede già da fuori                         |                                                      |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
@@ -52,6 +53,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Cambiare colore a uno spazio         | tasto pastello, poi il colore                                                   | 2      |
 | Fissare uno spazio                   | lo tieni premuto, poi Fissa; oppure lo trascini in basso, o la puntina accanto al titolo | 1 o 2  |
 | Andare in uno spazio fissato         | un tocco sul suo tondo, da qualsiasi punto                                      | 1      |
+| Vedere più spazi insieme             | il tasto in fondo ai tondi; oppure trascini un tondo sulla mappa                | 1      |
 | Cambiare aspetto alla mappa          | sulla mappa: tasto pastello, poi l'aspetto                                      | 2      |
 | Dare un aspetto a uno spazio solo    | da dentro: tasto pastello, Solo qui, poi l'aspetto                              | 3      |
 | Farsi un aspetto                     | sulla mappa: tasto pastello, due tocchi su un aspetto, poi disposizione, forma, carta, bordo, colori, lettere; oppure A caso | 2-4    |

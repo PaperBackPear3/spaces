@@ -4,6 +4,7 @@ The infinite map.
 
 - `scene.ts`: from documents to a tree of spaces and things.
 - `camera.ts`: where one is looking, and movement.
+- `view.ts`: one look at the map, the whole screen or a pane of it, with a camera, a tree of spaces and tiles of its own.
 - `painter.ts`: draws, and says what is under the finger.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
 - `tiles.ts`: where the spaces are when they fit one against the other: their order, how they move, which edge is under the finger. `pack.ts` is the arithmetic of it, from sizes to rectangles.
@@ -41,6 +42,12 @@ It redraws only when something changed, so a still map costs no battery. What is
 **Pins.** Each is an object of one's own map (`pin_` and the id of the space), so it follows a person on their devices, two devices never write over each other's, and nobody else sees it. It names the document of the space too: a space inside another can be pinned, and it is read only when one goes there. A pin taken off keeps its place with no order, so undo is one change. Five show; two devices that were offline may make more, and the others wait instead of being thrown away. Where one was in each space is kept on the device only: it changes at every movement, and it is of no use on another screen.
 
 **The jump.** What is on the screen is copied once and stays still, and only the space one goes to is drawn at each frame, inside the window. So it costs less than flying over the map, and what is on the way does not have to be read. One is in the new space from the first instant: a touch finds it already there.
+
+**Panes.** Several looks at the map on one canvas, one for each `View`. The code of the gestures works on one of them at a time and does not know which, so inside a pane everything is what it is on the map, not a second version of it. Each has its own tree, because tiles are cut for the shape they are in. One canvas and one painter, because pictures and names are kept once, and a second context on a phone costs memory.
+
+**A pane does not leave its space.** `Camera.whole` is the view from which all of it is seen: from there one can only get nearer, and past the edges it follows the finger less and less. Whoever is looking at all of it goes on doing so when what is there changes, or the pane does (`resting`). The colour of its space fills the pane to the corners, but what is put in a corner still lands inside the space.
+
+**Nothing moves under a finger.** The pane one works in grows only when the gesture is over, and there is nothing open; two taps are still two.
 
 **Each on its own.** What fails while being drawn becomes a small "broken" card that can still be moved or deleted, and it is not tried again until it changes. A space that cannot be read stays closed on the map. `scene.ts` checks sizes and colours, because other people's documents may hold anything.
 

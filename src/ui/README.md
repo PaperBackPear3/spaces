@@ -6,6 +6,8 @@ The few buttons and panels that float over the map: helpers (`dom.ts`), profile 
 
 `pins.ts` is the row of the spaces kept at hand, and `row.ts` where each circle is, a calculation with no page in it. The circles are little pictures of their own, so the row grows and moves without drawing the map again. It behaves like a dock because people know it: small, and bigger around the pointer, which always stays on the circle it was on. With something in the hand, what a point means does not depend on what is moving: a circle one is aiming at never runs away.
 
+`panes.ts` is the titles of the panes when several spaces are on the screen, and `frames.ts` how they share it, a calculation with no page in it: the one in use takes the most, and nobody changes place when another one grows, or one would have to look for them again. The titles are above the panes, never over what is in them.
+
 **The same rules for everything on screen.** Hold or right click: what can be done, four at most (five for a space that can be shared), the main one first and Delete last. Two taps: the main one. Drag: move. Throw: delete. Handle: bigger. A new kind of thing only says its own choices; the rest comes by itself.
 
 **Three shapes.** Round is something to do, a pill is words or a place to write them, a rounded square is a sheet or a panel. What is chosen is outlined in coral, on the map and in the dump.

@@ -91,7 +91,7 @@ test('pins: a tap goes back where I was', { tag: '@layout' }, async ({ hands, pa
 })
 
 test('pins: holding shows what can be done', { tag: '@layout' }, async ({ hands, page }) => {
-  await pinned(hands, 'Vacanza', 'Idee di Natale'); await hands.hold(await pin(hands, 'Vacanza')); await expect(page.locator('#around > *')).toHaveText(['Apri', 'Colora', 'Sgancia']); expect((await hands.state()).said).toBe((await pin(hands, 'Vacanza')).id)
+  await pinned(hands, 'Vacanza', 'Idee di Natale'); await hands.hold(await pin(hands, 'Vacanza')); await expect(page.locator('#around > *')).toHaveText(['Apri', 'Insieme', 'Colora', 'Sgancia']); expect((await hands.state()).said).toBe((await pin(hands, 'Vacanza')).id)
   const name = await page.locator('.pin.said span').boundingBox(); for (const b of await page.locator('#around > *').all()) { const q = await b.boundingBox(); expect(q.y + q.height <= name.y + 1 || q.x >= name.x + name.width - 1 || q.x + q.width <= name.x + 1, 'the name can be read').toBe(true) }
   await hands.tap(hands.button('Sgancia')); hands.within(2); expect(await names(hands)).toEqual(['Idee di Natale']); await expect(page.locator('#toast')).toContainText("Lo spazio resta dov'è"); expect(await hands.space('Vacanza')).toBeDefined()
   await hands.tap(hands.button('Annulla')); expect(await names(hands)).toEqual(['Vacanza', 'Idee di Natale'])
@@ -99,11 +99,11 @@ test('pins: holding shows what can be done', { tag: '@layout' }, async ({ hands,
   await hands.hold(await pin(hands, 'Vacanza')); await hands.tap(hands.button('Apri')); expect((await hands.state()).here).toBe('Vacanza')
 })
 
-test('pins: dragged along the row, the order changes', { tag: '@layout' }, async ({ hands }) => {
+test('pins: dragged along the row, the order changes', { tag: '@layout' }, async ({ hands, page }) => {
   await pinned(hands, 'Vacanza', 'Idee di Natale', 'Spazio con Marco'); await carry(hands, await pin(hands, 'Vacanza'), place(hands, 'Spazio con Marco')); await up(hands); await hands.settle()
   expect(await names(hands)).toEqual(['Idee di Natale', 'Spazio con Marco', 'Vacanza']); await hands.tap(hands.button('Annulla')); expect(await names(hands)).toEqual(['Vacanza', 'Idee di Natale', 'Spazio con Marco'])
-  // on the map it means nothing yet: it goes back
-  const { width, height } = hands.page.viewportSize(); await carry(hands, await pin(hands, 'Vacanza'), { x: width / 2, y: height / 2 }); await up(hands); await still(hands); expect(await names(hands)).toEqual(['Vacanza', 'Idee di Natale', 'Spazio con Marco']); expect((await hands.state()).here).toBe('')
+  // on the map it opens there, and the circle is where it was
+  const { width, height } = page.viewportSize(); await carry(hands, await pin(hands, 'Vacanza'), { x: width / 2, y: height / 2 }); await up(hands); await still(hands); expect(await names(hands)).toEqual(['Vacanza', 'Idee di Natale', 'Spazio con Marco']); await expect(page.locator('.pane b')).toHaveCount(2); await page.keyboard.press('Escape'); await hands.settle(); await expect(page.locator('.pane b')).toHaveCount(0)
 })
 
 test('pins: thrown away, only the circle goes', async ({ hands }) => {
