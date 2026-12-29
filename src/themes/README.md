@@ -1,18 +1,24 @@
 # themes
 
-What the map looks like. A look is a **recipe**: five words, each the name of an ingredient. `pastel` is crayon on white paper, `cutouts` is coloured paper cut with scissors. One engine draws them all.
+What the map looks like. A look is a **recipe**: five words, each the name of an ingredient; whoever uses the app can make their own. `pastel` is crayon on white paper, `cutouts` is coloured paper cut with scissors. One engine draws them all.
 
 - `pastel.ts`, `cutouts.ts`: the recipes one can choose.
 - `ingredients.ts`: palettes, letters, ways of filling and of ending a space.
-- `shapes.ts`: the shape of a space, from its seed.
-- `grain.ts`: how crayon and tempera cover the paper.
-- `engine.ts`: from a recipe to something that implements `ports/theme.ts`.
+- `shapes.ts`: the shape of a space, from its seed. `hand.ts`: a shape drawn with a finger.
+- `photo.ts`: ten crayons out of a picture.
+- `color.ts`: lighter, heavier, and whether words can be read on it.
+- `grain.ts`: how crayon, tempera and the other papers cover a space.
+- `engine.ts`: from a recipe to something that implements `ports/theme.ts`, the dice, and the small pictures of the menu.
 
 **Why this way.** A look is data and not code, so it can be saved on the map, travel with it, and one day be made by a person and lent to another. What arrives may come from a newer version or be broken: a value that is not known becomes the one of pastel, and the others still count.
 
 **Colours are saved as they are in pastel, whatever the look.** The ten crayons and the sheets are like numbers, and `tint` gives each look's own version. So changing look changes nothing of what people have written, going back loses nothing, and who has an older version sees the usual colours. A colour that is not one of those stays as it is.
 
 **The shape says three things at once:** where the line goes, what is touched, where the handle sits. They all ask `edge`, through `map/outline.ts`, so they cannot disagree. It comes from the identifier of the space: everybody sees the same one and nobody has to store it.
+
+**Any ingredient goes with any other, and words can always be read.** Whoever composes a look must not have to think about it. So the engine makes the strokes of a colour lighter when words on them would have a contrast under 4.5 (`depth`), and the colours of a photo are made lighter until they can be read. The dice is stricter: it only throws edges that suit the paper.
+
+**What a person draws or photographs becomes numbers.** The line drawn with a finger is kept as 72 distances from its middle, with the area of a circle: spaces keep their size, and touching, handle and outline work as with any shape. Of the photo only ten colours, the ink and the sheet are kept; the picture itself is not saved and goes nowhere. Both stay in the recipe while something else is in use, so that trying another shape does not lose them.
 
 **What does not change with the look:** buttons, panels and boards of the games. Only the paper and the letters of the cards do, through `card`, `titleFont` and `textFont`.
 
@@ -21,3 +27,5 @@ The grain is one generated tile for each way of filling, tinted once per colour:
 Light only, by choice: the paper is white, or nearly.
 
 **Adding a look:** a recipe, a line in `composition.ts`, its name in every language. `tests/unit/looks.test.ts` and `tests/e2e/looks.e2e.mjs` try them one by one: add it to both lists. Words must have a contrast of at least 4.5 on every colour.
+
+**Adding an ingredient:** its name in `ports/theme.ts`, what it is in `ingredients.ts` or `shapes.ts`, its name in every language. The menu shows it by itself.

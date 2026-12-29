@@ -47,4 +47,26 @@ const cutout: Shape = {
   path: once((s) => { const p = new Path2D(); for (const { a, d } of corners(s)) p.lineTo(Math.cos(a) * d, Math.sin(a) * d); p.closePath(); return p }),
 }
 
-export const SHAPES = { cloud, cutout }
+/** Any curve, from how far its edge is in each direction. */
+const curve = (edge: Shape['edge']): Shape => ({
+  edge, turns: () => TURNS,
+  path: once((s) => { const p = new Path2D(); for (let i = 0; i < 144; i++) { const a = (i / 144) * TAU, r = edge(s, a); p.lineTo(Math.cos(a) * r, Math.sin(a) * r) } p.closePath(); return p }),
+})
+const pebble = curve((s, a) => (Math.abs(Math.cos(a)) ** 3.4 + Math.abs(Math.sin(a)) ** 3.4) ** (-1 / 3.4) * (0.95 + 0.018 * Math.sin(2 * a + s)))
+const flower = curve((s, a) => 0.95 + 0.09 * Math.cos(8 * a + s))
+
+/** Half its side: less than the radius, because its corners reach farther than those of any other shape. */
+const HALF = 0.83, CORNERS = [0.25, 0.75, 1.25, 1.75].map((k) => k * Math.PI)
+const square: Shape = {
+  edge: (_s, a) => HALF / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))),
+  turns: () => CORNERS,
+  path: once(() => { const p = new Path2D(); p.rect(-HALF, -HALF, 2 * HALF, 2 * HALF); return p }),
+}
+
+/** Drawn by hand: the same for every space. */
+export const byHand = (radii: readonly number[]): Shape => curve((_s, a) => {
+  const n = radii.length, k = ((((a / TAU) * n) % n) + n) % n, i = Math.floor(k) % n
+  return radii[i]! + (radii[(i + 1) % n]! - radii[i]!) * (k - Math.floor(k))
+})
+
+export const SHAPES = { cloud, pebble, flower, cutout, square }

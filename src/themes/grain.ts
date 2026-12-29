@@ -1,11 +1,6 @@
-import { clamp, smooth } from '../core/math.ts'
+import { smooth } from '../core/math.ts'
 
 const SIDE = 512
-const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
-const hex = (a: number[]) => '#' + a.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('')
-/** Heavier (k > 1) without muddying the hue. */
-export const deepen = (h: string, k: number): string => hex(rgb(h).map((v) => 255 - (255 - v) * k))
-export const lighten = (h: string, a: number): string => hex(rgb(h).map((v) => v + (255 - v) * a))
 
 type C = CanvasRenderingContext2D
 type Dice = () => number
@@ -46,6 +41,20 @@ const WEAVES = {
     }
     paper(c, rnd, 0.3, 0.7, 0.6)
   },
+  /** Chips of stone in cement. */
+  terrazzo(c: C, rnd: Dice) {
+    for (let i = 0; i < 150; i++) {
+      const x = rnd() * SIDE, y = rnd() * SIDE, q = 4 + rnd() ** 2 * 17, n = 4 + Math.floor(rnd() * 3), t = rnd() * 6.28
+      const chip = Array.from({ length: n }, (_, j) => { const a = t + ((j + rnd() * 0.5) / n) * Math.PI * 2, d = q * (0.7 + rnd() * 0.5); return [Math.cos(a) * d, Math.sin(a) * d * 0.8] as const })
+      c.fillStyle = `rgba(0,0,0,${0.28 + rnd() * 0.5})`
+      again((u, v) => { c.beginPath(); for (const [a, b] of chip) c.lineTo(x + u + a, y + v + b); c.closePath(); c.fill() })
+    }
+  },
+  stripes(c: C) { c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 3; for (let i = -SIDE; i < SIDE * 2; i += 32) { c.beginPath(); c.moveTo(i, SIDE); c.lineTo(i + SIDE, 0); c.stroke() } },
+  dots(c: C) { c.fillStyle = 'rgba(0,0,0,.7)'; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.beginPath(); c.arc(x * 64 + (y % 2 ? 48 : 16), y * 64 + 32, 11, 0, 7); c.fill() } },
+  linen(c: C, rnd: Dice) {
+    for (let i = 0; i < SIDE; i += 4) { c.fillStyle = `rgba(0,0,0,${0.1 + rnd() * 0.42})`; c.fillRect(0, i, SIDE, 2); c.fillStyle = `rgba(0,0,0,${0.1 + rnd() * 0.42})`; c.fillRect(i, 0, 2, SIDE) }
+  },
 }
 export type Weave = keyof typeof WEAVES
 
@@ -66,4 +75,9 @@ export function ink(c: C, how: Weave, color: string, scale: number): CanvasPatte
   }
   p.setTransform(new DOMMatrix([scale, 0, 0, scale, 0, 0]))
   return p
+}
+/** For the small pictures of the menu: the colours used only there are not kept. */
+export function trying(f: () => void): void {
+  const before = new Set(inks.keys())
+  try { f() } finally { for (const k of inks.keys()) if (!before.has(k)) inks.delete(k) }
 }

@@ -17,7 +17,7 @@ I criteri di Insieme e dei passi 6 e 7 si aggiungono qui prima di quei passi. Le
 
 ### Niente si perde
 
-- [ ] Tutte le prove della 0.4.2 passano così come sono, tranne quelle su "Rinomina" attorno a uno spazio → la suite intera
+- [ ] Tutte le prove della 0.4.2 passano così come sono, tranne quelle su "Rinomina" attorno a uno spazio → by hand: la suite intera su cinque schermi
 - [ ] Giochi, calendario, disegni, file, dump, cartoline dei link, Incolla, Condividi, impostazioni, lingue, Annulla e Solo per me ci sono in ogni aspetto → `looks: everything is there in every look`
 - [ ] La maniglia sta sul bordo della cosa scelta, anche quando la forma non è tonda → `looks: the handle sits on the edge`
 - [ ] Le azioni seguono il bordo come oggi, su ogni forma → `looks: the choices follow the edge`
@@ -47,6 +47,25 @@ Niente di nuovo da vedere: serve ai passi dopo.
 - [ ] Nessun aspetto scarica niente da altri siti → `looks: nothing is fetched`
 - [ ] Pizzicare resta fluido in ogni aspetto → by hand: su un telefono, mappa vera, tutti gli aspetti
 
+### Il menu degli aspetti (era il passo 7, viene prima delle mattonelle)
+
+Tutto in un posto, come nel prototipo: si tocca e la mappa dietro cambia subito. Quello che non funziona ancora non si mostra: "A incastro", "Con aria", Mattonelle e Quaderno arrivano con il passo 3, "Si vede dentro" e "Solo il nome" con il passo 4.
+
+- [ ] Ogni aspetto è una piccola figura con il nome sotto; un tocco lo mette → `recipe: each look is a picture with its name`
+- [ ] Cambialo mostra forma, carta e bordo, colori e lettere: un tocco per ciascuno, e la mappa dietro cambia subito → `recipe: one tap on an ingredient, and the map changes at once`
+- [ ] Due tocchi su un aspetto, tenerlo premuto o il tasto destro lo aprono per cambiarlo → `recipe: two taps or holding a look open it to be changed`
+- [ ] Ogni scelta è un Annulla; più volte A caso di fila tornano indietro una alla volta → `recipe: each choice is one undo, the dice too`
+- [ ] A caso fa solo combinazioni che stanno bene insieme e si leggono: contrasto almeno 4,5 su molti risultati → `recipe: the dice only throws what can be read`
+- [ ] Una forma disegnata con il dito diventa quella dei miei spazi, e resta → `recipe: drawn with a finger, it is the shape of my spaces`
+- [ ] Uno scarabocchio troppo piccolo lo dice e non cambia niente → `recipe: a line too small changes nothing, and says so`
+- [ ] Dieci colori da una foto; la foto non viene salvata né mandata → `recipe: the colours of a photo, and the photo goes nowhere`
+- [ ] Qualunque foto dà colori su cui si legge → `recipe: whatever the picture, words can be read`
+- [ ] Quello che ho fatto io resta a portata di mano dopo averne provato un altro → `recipe: mine stays at hand after trying another`
+- [ ] Il colore del foglio si sceglie ancora → `recipe: the sheet can still be chosen`
+- [ ] Con il menu aperto la mappa si vede sopra, e il menu sta nello schermo → `recipe: the map is in sight above the open menu`
+- [ ] Con ogni forma, anche disegnata, si tocca quello che si vede → `outline: what is traced is what is touched`
+- [ ] Una forma o dei colori rovinati, arrivati da altri, si vedono in Pastello → `recipe: a broken drawing or palette becomes pastel`
+
 ### Passo 3: le mattonelle
 
 - [ ] Le mattonelle riempiono lo schermo, senza buchi e senza coprirsi, su ogni misura e girando il telefono → `tiles: they fill the screen`
@@ -57,14 +76,19 @@ Niente di nuovo da vedere: serve ai passi dopo.
 - [ ] Un solo Annulla rimette tutte al loro posto → `tiles: undo puts all of them back`
 - [ ] Passando a un aspetto libero e tornando indietro niente si sposta e niente si sovrappone → `tiles: changing look moves nothing`
 - [ ] Trascinando il vuoto ci si ferma su una mattonella intera → `tiles: it stops on a whole one`
-- [ ] La maniglia sceglie tra tre misure; le altre si muovono solo quando il dito si alza → `tiles: three sizes, and nothing moves under the finger`
+- [ ] La maniglia sceglie tra tre misure, a scatti; quella che si tira resta sotto il dito → `tiles: three sizes, and it stays under the finger`
 - [ ] Più cose scelte, al centro di una mattonella: ci entrano tutte → `tiles: several on the middle go in`
 - [ ] Più spazi scelti, sul bordo: prendono quel posto uno dopo l'altro, nell'ordine in cui erano. Note e foto vanno nello spazio che contiene quel bordo → `tiles: several on the edge stay together`
 - [ ] Trascinando più mattonelle, quelle rimaste non si spostano finché non si lascia → `tiles: the rest waits for the end of the drag`
 - [ ] Con una cosa in mano, il bordo dello schermo fa salire di un livello, come oggi, anche se è anche il bordo di una mattonella → `tiles: resting on the edge of the screen still goes up`
-- [ ] Uno spazio condiviso lasciato al centro di un'altra resta dov'era, e lo dice → `tiles: a shared one does not go in`
 - [ ] Uno spazio da guardare si riordina sulla mia mappa, ma non dentro → `tiles: a space to look at moves only on my map`
 - [ ] Con tutto lo schermo pieno si può ancora creare uno spazio, aprire il menu e scegliere più cose → `tiles: a full map can still be added to`
+- [ ] Si incastrano sempre, senza buchi e senza coprirsi, con ogni miscuglio delle tre misure, da uno a dodici spazi, anche girando o aprendo il telefono; tra loro c'è solo lo spazio scelto, uguale ovunque. Se il miscuglio non riempie il rettangolo, si allungano le ultime → `tiles: any mix of sizes fits together`
+- [ ] Quando una cambia misura, arriva, si sposta o se ne va, le altre chiudono il buco: si muovono in poche, l'ordine resta, e il numero di quelle che cambiano posto non supera quello misurato → `tiles: few of them move`
+- [ ] Quelle che si muovono scivolano al loro posto, non saltano → `tiles: they glide to their place`
+- [ ] Mentre si tira la maniglia si vede già dove andranno le altre, prima di lasciare → `tiles: while pulling, one sees how they will settle`
+- [ ] Lo spazio tra le mattonelle e il margine attorno contano come vuoto → `tiles: the gap counts as empty`
+- [ ] Una condivisa portata al centro di un'altra dice perché non può e torna scivolando al suo posto → `tiles: a shared one does not go in`
 - [ ] Aggiungendo uno spazio si capisce dove sono finiti gli altri → by hand: una persona che non conosce l'app, con sette spazi
 
 ### Passo 4: l'interno già da fuori
@@ -108,7 +132,7 @@ Niente di nuovo da vedere: serve ai passi dopo.
 **Con più cose scelte**
 
 - [ ] Lasciate sopra un tondo ci entrano tutte, disposte come erano; uno spazio condiviso resta dov'è → `pins: several dropped on a circle go in`
-- [ ] Più spazi lasciati tra due tondi si fissano in fila, finché c'è posto; note e foto tornano dov'erano → `pins: several spaces between two circles are pinned`
+- [ ] Più spazi lasciati tra due tondi si fissano in fila, finché c'è posto; note e foto tornano dov'erano, e una riga lo dice → `pins: several spaces between two circles are pinned`
 - [ ] Mentre si sceglie, un tocco su un tondo ci porta lì e non perde la scelta → `pins: while choosing, a circle goes there`
 - [ ] Uno spazio scelto ha il bordo anche sul suo tondo → `pins: a chosen space shows on its circle too`
 - [ ] Trascinare il tondo di uno spazio scelto muove solo quel tondo → `pins: a circle is dragged alone`
@@ -128,9 +152,10 @@ Niente di nuovo da vedere: serve ai passi dopo.
 - [ ] Chi ha chiesto meno movimento vede una dissolvenza → `pins: with less movement it only fades`
 - [ ] Il salto è fluido e non lampeggia → by hand: su un telefono, dieci salti di fila, in ogni aspetto
 
-## Da decidere prima del passo indicato
+## Deciso prima dei passi
 
-1. **Passo 3.** Sulla mappa a mattonelle non c'è un punto vuoto: tenere premuto per creare uno spazio, i due tocchi per il menu e il riquadro con il dito non hanno dove cominciare. *Proposta:* si creano dal +, e per scegliere si usa "Scegli altre", poi un tocco per ciascuna. Dentro uno spazio, attorno alle cose, il vuoto c'è.
-2. **Passo 3.** La maniglia ha tre misure invece di una qualsiasi. È un'eccezione da scrivere in `docs/behaviour.md`. *Motivo:* con misure libere le mattonelle non combaciano.
-3. **Passo 5.** Trascinare un tondo sulla mappa apre un riquadro accanto, ma Insieme arriva al passo 8. *Proposta:* fino ad allora il tondo torna al suo posto.
-4. **Passo 5.** Più cose scelte che comprendono note, lasciate tra due tondi: *proposta* sopra, si fissano gli spazi e il resto torna dov'era.
+1. **Mappa piena di mattonelle.** Si crea dal +, si sceglie con "Scegli altre". In più contano come vuoto lo spazio tra le mattonelle e il margine attorno.
+2. **Maniglia.** Tre misure, a scatti: con misure libere le mattonelle non combaciano. Il proprietario è d'accordo; l'eccezione va in `docs/behaviour.md`.
+3. **Un tondo trascinato sulla mappa prima che ci sia Insieme.** Torna al suo posto scivolando, senza perdere niente.
+4. **Più cose scelte lasciate tra due tondi.** Gli spazi si fissano, il resto torna dov'era, e una riga lo dice. Un solo Annulla.
+5. **Quello che non si può fare** passa da `cannot(perché)`, quello che si rompe da `failed(perché)`; quello che non può restare dov'è scivola indietro.

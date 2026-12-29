@@ -44,12 +44,12 @@ export const storages = new Registry<StorageProvider>('storages').add(
 const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId } = import.meta.env
 if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google Drive', load: async () => (await import('./storage/drive/index.ts')).drive({ clientId, apiKey, appId }) })
 
-/** The looks one can choose, built in: they are a few words each. The one who draws them all is `themeOf`. */
+/** The looks one can choose, built in: they are a few words each. The one who draws them all is `looks`. */
 export const themes = new Registry<Recipe>('themes').add(
   { id: 'pastel', name: () => words.pastel, load: async () => pastel },
   { id: 'cutouts', name: () => words.cutouts, load: async () => cutouts },
 )
-export { themeOf } from './themes/engine.ts'
+export { looks } from './themes/engine.ts'
 
 /** Sites that tell title and picture of their own pages. The id is the domain of the links; no other site is ever asked. */
 export const sites = new Registry<Site>('sites').add(

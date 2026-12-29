@@ -2,7 +2,7 @@ import '@fontsource/playpen-sans/latin-600.css'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
-import { contents, games, languages, live, preview, storages, themeOf, themes, using } from './composition.ts'
+import { contents, games, languages, live, looks, preview, storages, themes, using } from './composition.ts'
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
 import { forgetWraps } from './content/paper.ts'
@@ -21,10 +21,12 @@ import { transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
+import type { Recipe } from './ports/theme.ts'
 import { copied } from './previews/clipboard.ts'
 import { exportAll, importAll } from './core/backup.ts'
 import { bars, hideAround, placeAround, showAround, showMenu, type Action, type Box, type Point } from './ui/around.ts'
 import { icons } from './ui/icons.ts'
+import { lookMenu } from './ui/look.ts'
 import { pick } from './ui/pick.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
@@ -44,7 +46,7 @@ fillPage()
 let unsaved = false
 const nearest = async (): Promise<StorageProvider> => { try { const s = await storages.get(demo ? 'demo' : using.near); await s.signIn(); return s } catch (e) { console.error(e); unsaved = true; return storages.get('memory') } }
 const [near, usual] = await Promise.all([nearest(), themes.get(using.theme), ...themes.list().map((t) => themes.get(t.id))])
-let theme = themeOf(usual), P = theme.palette
+let theme = looks.of(usual), P = theme.palette
 const dress = (): void => { P = theme.palette; for (const [k, v] of Object.entries(theme.css)) document.documentElement.style.setProperty(k, v) }
 dress()
 
@@ -120,7 +122,7 @@ function frame(t: number): void {
 function refresh(): void {
   if (!stale) return
   stale = false
-  const { x, y, k } = cam.aim, wear = themeOf(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(root, x, y, k)
+  const { x, y, k } = cam.aim, wear = looks.of(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(root, x, y, k)
   if (wear !== theme) { theme = wear; dress() }
   root = build(store, P.crayons, heads)
   keepHeads()
@@ -176,6 +178,7 @@ function compose(): void {
     ctx.lineWidth = PEN; ctx.lineCap = ctx.lineJoin = 'round'
     for (const s of strokes) { theme.stroke(ctx, s.color); ctx.beginPath(); s.points.forEach(([x, y], i) => (i ? ctx.lineTo(cam.sx(x), cam.sy(y)) : ctx.moveTo(cam.sx(x), cam.sy(y)))); ctx.stroke(); ctx.stroke() }
   }
+  if (shaping?.length) { theme.stroke(ctx, P.crayons[6]!); ctx.lineWidth = PEN; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); for (const p of shaping) ctx.lineTo(...p); ctx.stroke() }
   if (held) {
     const w = HELD, h = held.many ? w : painter.ratio(held.o) * w, m = pointer.mouse
     ctx.globalAlpha = 0.94
@@ -791,6 +794,10 @@ gestures(canvas, {
     if (more && pressed && !dumpOpen) startPicking(pressed)
     if (!at || (at.t?.o.id ?? at.s.id) !== pressed) press(null)
     closeMenu(); closeInvite(); cam.stop(); pointer = { x, y, mouse }
+    if (shaping) {
+      const line = (shaping = [[x, y]])
+      return { move(x, y) { line.push([x, y]); redraw() }, drop: endShaping, cancel() { if (shaping) shaping = []; redraw() } }
+    }
     if (!strokes) return more && !h && !held ? lasso(x, y) : null
     const list = strokes, line: Line = { color: penColor, points: [[cam.wx(x), cam.wy(y)]] }
     list.push(line); redraw()
@@ -811,7 +818,7 @@ gestures(canvas, {
     return !h ? null : h.t ? lift(h.t.o, h.t.doc, x, y) : holdSpace(h.s, x, y, false)
   },
   menu(x, y) {
-    if (held || strokes) return
+    if (held || strokes || shaping) return
     const h = painter.hit(root, cam.wx(x), cam.wy(y))
     if (picked) return h ? togglePick(h.t?.o.id ?? h.s.id) : stopPicking()
     if (h) press(h.t?.o.id ?? h.s.id); else openMenu({ x, y })
@@ -1064,33 +1071,69 @@ function paintLook(): void {
   if (coloring && !note && !findSpace(root, coloring)) return closeLook()
   const s = (coloring && findSpace(root, coloring)) || current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
   // buttons replaced under a finger lose the tap: they change only when what they show does
-  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, onlyMe, !!strokes, penColor, sheet(), theme.id])
-  if (now === painted && options.childElementCount + colors.childElementCount) return
+  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, onlyMe, !!strokes, penColor, sheet(), theme.id, look.changing, own()])
+  if (now === painted && $('look').querySelector('button')) return
   painted = now
   const choice = (act: () => void) => () => { act(); paintLook(); redraw() }
-  options.hidden = !strokes && (!!note || (!!s.parent && s.people < 2))
+  options.hidden = !strokes && (!!note || !s.parent || s.people < 2)
+  // the look is that of the whole map: it is chosen from there
+  if (s.parent || note) look.changing = false
+  if (strokes || s.parent || note) $('looks').replaceChildren(); else look.paint($('looks'))
+  colors.hidden = look.changing && !strokes; if (colors.hidden) options.hidden = true
   if (strokes) {
     colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(words.crayon(i + 1), theme.tint(c), penColor === c, choice(() => { penColor = c }))))
     options.replaceChildren(text(words.undoStroke, () => strokes?.pop()), text(words.done, endDrawing, undefined, 'hot last'))
   } else if (note) colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), theme.tint(c), note.o['color'] === c, choice(() => revise(note.doc, note.o.id, { color: c })))))
   else if (!s.parent) {
     colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), theme.tint(c), sheet() === c, choice(() => revise(MAP, 'sheet', { type: 'sheet', color: c })))))
-    options.replaceChildren(...themes.list().map((t) => { const recipe = themes.ready(t.id)!; return text(t.name!(), () => revise(MAP, 'me', { theme: { ...recipe } }), themeOf(recipe) === theme) }))
+    options.replaceChildren()
   } else {
     colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), theme.tint(c), colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
     options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []))
   }
   colors.scrollLeft = keep
+  // the panel can be tall: what undoes the last choice stays in sight, just above it
+  const panel = $('look').getBoundingClientRect(); $('undo').style.setProperty('--over', panel.left < 90 ? `${panel.height + 28}px` : '14px')
 }
-function closeLook(): void { if ($('look').hidden || strokes) return; coloring = null; painter.choose(pressed); markDump(); redraw(); $('look').hidden = true; $('dock').hidden = false; $('crayon').setAttribute('aria-expanded', 'false') }
+const own = (): Recipe | null => { const o = store.object(MAP, 'me')?.['ownTheme']; return o ? looks.read(o) : null }
+const wearing = (): Recipe => looks.read(store.object(MAP, 'me')?.['theme'] ?? usual)
+/** One that the person has made is also kept aside, to find it again after trying others. */
+function wearLook(r: Recipe, made: boolean): void { const theme = r as unknown as Json; revise(MAP, 'me', { theme, ...(made && { ownTheme: theme }) }); redraw() }
+const look = lookMenu({
+  looks, own,
+  ready: themes.list().map((t) => ({ name: t.name!, recipe: themes.ready(t.id)! })),
+  now: wearing,
+  put: wearLook,
+  repaint: () => paintLook(),
+  photo: () => $('photo').click(),
+  draw() { closeLook(); shaping = []; canvas.classList.add('pen'); say(words.drawShape, undefined, undefined, { up: true, stay: true }) },
+})
+/** The line being drawn on the screen, to become the shape of the spaces. */
+let shaping: [number, number][] | null = null
+function stopShaping(): void { shaping = null; canvas.classList.remove('pen'); hush(); redraw() }
+function endShaping(): void {
+  const radii = looks.shapeOf(shaping ?? []); stopShaping()
+  if (radii) look.make({ shape: 'mine', radii }); else cannot(words.shapeTooSmall)
+  openLook(null, true)
+}
+$<HTMLInputElement>('photo').onchange = async (e) => {
+  const from = e.target as HTMLInputElement, f = from.files?.[0]; from.value = ''
+  if (!f) return
+  try {
+    const picture = await createImageBitmap(f), colors = looks.colorsOf(picture)
+    picture.close(); look.make({ palette: 'photo', colors })
+  } catch { failed(words.cannotOpenFile) }
+}
+function closeLook(): void { if ($('look').hidden || strokes) return; coloring = null; look.changing = false; painter.choose(pressed); markDump(); redraw(); $('look').hidden = true; $('dock').hidden = false; $('crayon').setAttribute('aria-expanded', 'false') }
 $('crayon').onclick = () => {
   if (strokes) return endDrawing()
+  if (shaping) return stopShaping()
   if (held) letGo()
   if (!$('look').hidden) return closeLook()
   stopPicking(); openLook(null)
 }
-function openLook(id: string | null): void {
-  closeMenu(); hush(); press(null); coloring = id; painted = ''; painter.choose(id, calm()); markDump()
+function openLook(id: string | null, changing = false): void {
+  closeMenu(); hush(); press(null); coloring = id; look.changing = changing; painted = ''; painter.choose(id, calm()); markDump()
   onlyMe = !!((id && findSpace(root, id)) || current()).mine; $('look').hidden = false; $('dock').hidden = true; $('crayon').setAttribute('aria-expanded', 'true'); paintLook()
 }
 
@@ -1405,6 +1448,7 @@ addEventListener('keydown', (e) => {
     if (held) return letGo()
     if (picked) return stopPicking()
     if (strokes) return endDrawing()
+    if (shaping) return stopShaping()
     if (!$('menu').hidden) return closeMenu()
     if (!$('look').hidden) return closeLook()
     return $('exit').click()
@@ -1413,7 +1457,7 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undoLast() }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !dumpOpen && !held && !strokes) { e.preventDefault(); const s = current(); return startPicking(...s.things.map((t) => t.o.id), ...s.spaces.map((k) => k.id)) }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (picked) deleteMany([...picked]); else if (pressed) $('around').querySelector<HTMLElement>('.danger')?.click(); return }
-  if (startsWriting(e) && !held && !strokes) { if (dumpOpen) return dumpText.focus(); closeMenu(); closeLook(); return write(underMouse()) }
+  if (startsWriting(e) && !held && !strokes && !shaping) { if (dumpOpen) return dumpText.focus(); closeMenu(); closeLook(); return write(underMouse()) }
   if (dumpOpen) return
   const m = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key]
   if (m) cam.go({ x: cam.x + (m[0] * cam.W * 0.3) / cam.k, y: cam.y + (m[1] * cam.H * 0.3) / cam.k, k: cam.k })

@@ -16,16 +16,23 @@ export interface Palette {
 
 export interface Area { readonly x: number; readonly y: number; readonly r: number; readonly open: number }
 
-/**
- * What a look is made of: data, never code, so that it can be saved, and one day made by a person and lent to another.
- * Each value is the name of an ingredient that the engine knows how to draw.
- */
-export interface Recipe {
-  readonly shape: string
-  readonly fill: string
-  readonly edge: string
-  readonly palette: string
-  readonly letters: string
+/** What a look is made of. Every language has a name for each. */
+export interface Ingredients {
+  readonly shape: 'cloud' | 'pebble' | 'flower' | 'cutout' | 'square' | 'mine'
+  readonly fill: 'crayon' | 'tempera' | 'terrazzo' | 'stripes' | 'dots' | 'linen'
+  readonly edge: 'crayon' | 'none' | 'ink' | 'stitched' | 'shadow'
+  readonly palette: 'pastel' | 'majolica' | 'tempera' | 'highlighter' | 'sand' | 'photo'
+  readonly letters: 'hand' | 'round' | 'book' | 'typewriter'
+}
+export type Part = keyof Ingredients
+/** Taken from a photo. */
+export interface Colors { readonly sheet: string; readonly ink: string; readonly crayons: readonly string[] }
+/** Data, never code, so that a look can be saved, made by a person and one day lent to another. */
+export interface Recipe extends Ingredients {
+  /** For the shape `mine`, drawn with a finger: how far its edge is in each direction. It stays also while another shape is in use. */
+  readonly radii?: readonly number[]
+  /** For the palette `photo`, in the same way. */
+  readonly colors?: Colors
 }
 
 /** What the map looks like. The map knows where things are, the theme knows how they are drawn. */
@@ -37,8 +44,8 @@ export interface Theme {
   readonly textFont: string
   /** How this look shows a colour that has been saved: its own version of the crayons and of the sheets, any other colour as it is. */
   tint(color: string): string
-  /** The sheets of paper that lie on the map: how round their corners are, compared with their width, and the colour of their shadow. */
-  readonly card: { readonly round: number; /** What is inside, like a picture. */ readonly inner: number; readonly shadow: string }
+  /** The sheets of paper that lie on the map: how round their corners are, compared with their width, the colour of their shadow, and of the line around them when there is one. */
+  readonly card: { readonly round: number; /** What is inside, like a picture. */ readonly inner: number; readonly shadow: string; readonly line: string | null }
   /** CSS variables for buttons and panels. */
   readonly css: Readonly<Record<string, string>>
   /** Distance of the edge from the centre in that direction, with radius 1. Also used to know what was touched. */
@@ -49,4 +56,21 @@ export interface Theme {
   stroke(c: CanvasRenderingContext2D, color: string): void
   /** The glow behind the name of a space. */
   halo(color: string): string
+}
+
+/** Who makes a look out of a recipe, and helps to compose one. */
+export interface Looks {
+  /** Whatever was saved, by anybody: what is not known, or is broken, becomes as in pastel. */
+  read(saved: unknown): Recipe
+  of(saved: unknown): Theme
+  /** What there is to choose from, in order. */
+  readonly parts: { readonly [K in Part]: readonly Ingredients[K][] }
+  /** Any other, among those that go well together and can be read. */
+  random(from: Recipe): Recipe
+  /** From a line drawn with a finger; `null` when it is too small. */
+  shapeOf(points: readonly (readonly [number, number])[]): readonly number[] | null
+  colorsOf(picture: CanvasImageSource): Colors
+  /** Small pictures: a piece of map, or a space alone. */
+  portrait(c: CanvasRenderingContext2D, look: Recipe, size: number): void
+  sample(c: CanvasRenderingContext2D, look: Recipe, size: number, crayon: number): void
 }

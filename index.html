@@ -67,7 +67,7 @@
   <div id="manyActions"><button class="round" id="manyMove"><svg viewBox="0 0 24 24" data-icon="move"></svg><span data-text="move"></span></button><button class="round" id="manySpace" data-label="newSpace"><svg viewBox="0 0 24 24" data-icon="space"></svg><span data-text="space"></span></button><button class="round danger" id="manyDelete"><svg viewBox="0 0 24 24" data-icon="remove"></svg><span data-text="remove"></span></button></div>
 </div>
 <button id="undo" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29.500" pathLength="1"/><path d="M27 15l-5 5 5 5M22 20h13a6 6 0 0 1 0 12h-6"/></svg><span data-text="undo"></span></button>
-<div id="look" role="toolbar" data-label="colorButton" hidden><div id="colors"></div><div id="options"></div></div>
+<div id="look" role="toolbar" data-label="colorButton" hidden><div id="colors"></div><div id="options"></div><div id="looks"></div></div>
 
 <div id="settings" role="dialog" data-label="profile" hidden>
   <div class="row"><h2 data-text="you"></h2><button class="ico" id="settingsClose" data-label="closeSettings"><svg viewBox="0 0 24 24" data-icon="close"></svg></button></div>
@@ -87,5 +87,6 @@
 <input id="rename" data-label="rename" data-hint="unnamed" maxlength="40" autocomplete="off" enterkeyhint="done" hidden>
 <div id="toast" role="status"><svg viewBox="0 0 24 24" data-icon="no" aria-hidden="true"></svg><span></span><button hidden></button></div>
 <input type="file" id="file" hidden multiple>
+<input type="file" id="photo" accept="image/*" hidden>
 </body>
 </html>

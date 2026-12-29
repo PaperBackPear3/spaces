@@ -5,9 +5,10 @@ export const font = (env: Env, px: number, weight = 600): string => `${weight} $
 
 /** Everything that is a sheet starts from here: corners and shadow are those of the look. */
 export function card(c: C, env: Env, w: number, h: number, fill = env.theme.palette.paper): void {
-  const { round, shadow } = env.theme.card
+  const { round, shadow, line } = env.theme.card
   c.fillStyle = shadow; c.beginPath(); c.roundRect(w * 0.012, w * 0.03, w, h, w * round); c.fill()
   c.fillStyle = fill; c.beginPath(); c.roundRect(0, 0, w, h, w * round); c.fill()
+  if (line) { c.strokeStyle = line; c.lineWidth = Math.max(0.8, w * 0.008); c.stroke() }
 }
 
 const wrapped = new Map<string, string[]>()

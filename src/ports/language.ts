@@ -1,3 +1,5 @@
+import type { Ingredients, Part } from './theme.ts'
+
 /**
  * Everything the app says, in one language. Short: most of it sits on buttons and small cards.
  * Texts that change with a number or a name are functions, so each language can put them where its grammar wants.
@@ -113,6 +115,22 @@ export interface Words {
   /* the looks of the map, chosen from the crayon */
   readonly pastel: string
   readonly cutouts: string
+  readonly looks: string
+  /** The look that the person has made. */
+  readonly myLook: string
+  readonly changeIt: string
+  readonly anyLook: string
+  readonly shape: string
+  readonly paperAndEdge: string
+  readonly colors: string
+  readonly letters: string
+  readonly drawYours: string
+  /** While drawing one's own shape. */
+  readonly drawShape: string
+  readonly shapeTooSmall: string
+  readonly fromPhoto: string
+  /** Each different from the others, also from one group to the next: for who listens to them, they are all there is. */
+  readonly ingredients: { readonly [K in Part]: Readonly<Record<Ingredients[K], string>> }
   readonly forEverybody: string
   readonly onlyForMe: string
   readonly undoStroke: string

@@ -94,10 +94,10 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 #undo { position: fixed; left: 14px; bottom: calc(14px + var(--b)); width: 64px; height: 64px; padding: 26px 0 0; font-size: 12px }
 #undo svg { position: absolute; inset: 0; width: 64px; height: 64px }
 #undo circle { stroke: var(--hot); stroke-width: 4; stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: center }
-body:has(#look:not([hidden])) #undo { bottom: calc(150px + var(--b)) }
+body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)) }
 @media (prefers-reduced-motion: reduce) { #around > *, #menu > *, #shape { animation: none } }
 
-#look { position: fixed; left: 50%; bottom: calc(16px + var(--b)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); background: #fffffff2; border-radius: 26px; box-shadow: 0 4px 22px var(--shadow); padding: 10px 0; display: grid; gap: 4px }
+#look { position: fixed; left: 50%; bottom: calc(16px + var(--b)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); background: #fffffff2; border-radius: 26px; box-shadow: 0 4px 22px var(--shadow); padding: 10px 0; display: grid; gap: 4px; max-height: 60dvh; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain }
 #look div { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 2px 12px }
 #look button { flex: none; width: 46px; height: 50px; min-height: 0; padding: 0; box-shadow: none; background: none; border-radius: 16px }
 #look button[aria-pressed=true] { background: #efeaf8 }
@@ -105,6 +105,20 @@ body:has(#look:not([hidden])) #undo { bottom: calc(150px + var(--b)) }
 #look .text { width: auto; padding: 0 15px; font-size: 15px }
 #look .last { margin-left: auto }
 #look .hot { background: var(--hot) }
+/* the looks, and what each is made of: rows like those above. On a small screen they scroll, so that the map stays in sight */
+#look:has(.line) { width: min(572px, calc(100vw - 20px)); max-width: none } /* always the same, or what one is tapping would move as it grows */
+#look #looks { display: contents }
+#look .line { align-items: center; position: relative }
+#look .line b { flex: none; width: 1.5px; height: 28px; background: #e2dcf2; margin: 0 8px }
+#look .line canvas { width: 44px; height: 44px; display: block; margin: auto }
+#look .line .text { display: flex; align-items: center; gap: 7px }
+#look .line .text svg { width: 22px; height: 22px; stroke: currentColor }
+#look .look { width: 80px; height: 94px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px }
+#look .look canvas, #look .look i { width: 64px; height: 64px; margin: 0; border-radius: 18px; box-shadow: 0 0 0 1px #443f5c1f }
+#look .look i { display: grid; place-items: center }
+#look .look i svg { width: 30px; height: 30px; stroke: currentColor }
+#look .look[aria-pressed=true] { background: none }
+#look .look[aria-pressed=true] canvas { box-shadow: 0 0 0 4px var(--hot) }
 
 /* at the top, near its button: at the bottom the keyboard of a phone would cover it */
 #invite { position: fixed; top: calc(78px + var(--t)); right: 14px; width: min(400px, calc(100vw - 28px)); background: #fff; border-radius: 26px; box-shadow: 0 4px 22px var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start }

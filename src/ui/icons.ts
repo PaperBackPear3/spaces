@@ -18,6 +18,7 @@ export const icons = {
   draw: '<path d="M3 17c3-8 6-10 7-7s-3 8 0 8 4-7 6-7 0 5 5 4"/>',
   photo: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.600"/><path d="M4 17l5-4 3 2 4-4 5 5"/>',
   paste: '<path d="M9 4H6.500A1.500 1.500 0 0 0 5 5.500v14A1.500 1.500 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-14A1.500 1.500 0 0 0 17.500 4H15"/><rect x="9" y="2.500" width="6" height="4" rx="1.200"/>',
+  dice: '<rect x="4.500" y="4.500" width="15" height="15" rx="4"/><circle cx="9" cy="9" r=".6"/><circle cx="15" cy="15" r=".6"/><circle cx="15" cy="9" r=".6"/><circle cx="9" cy="15" r=".6"/><circle cx="12" cy="12" r=".6"/>',
   // the page
   back: '<path d="M15 5l-7 7 7 7"/>',
   no: '<circle cx="12" cy="12" r="7.500"/><path d="M7 7l10 10"/>',
