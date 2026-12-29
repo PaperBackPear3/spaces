@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>spaces: prove con Drive vero</title>
+<style>
+:root { color-scheme: light } body { font: 16px/1.5 system-ui, sans-serif; color: #443f5c; background: #fffefc; max-width: 680px; margin: 0 auto; padding: 28px 18px 60px }
+button { font: 600 16px/1 system-ui, sans-serif; color: #443f5c; background: #ffc4b8; border: 0; border-radius: 99px; padding: 16px 22px; cursor: pointer; margin: 6px 8px 6px 0 } button:disabled { opacity: .45; cursor: default }
+ol { padding: 0; list-style: none } li { padding: 7px 0; border-bottom: 1px solid #443f5c1c } li b { display: inline-block; width: 28px } small { color: #756f8c; display: block; padding-left: 28px; overflow-wrap: anywhere }
+</style></head><body>
+<h1>Prove con Google Drive vero</h1>
+<p>Le prove creano solo file loro, e alla fine li mettono nel cestino. Quello che c'è già nel tuo Drive non viene toccato. Google apre una finestra: scegli un account aggiunto ai tester.</p>
+<button id="one">1. Prova con un account</button><button id="two" disabled>2. Prova la condivisione con un secondo account</button>
+<p id="now" role="status"></p><ol id="list"></ol>
+<script type="module" src="./drive.ts"></script>
+</body></html>

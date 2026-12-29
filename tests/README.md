@@ -2,6 +2,7 @@
 
 - `unit/`: the logic, without a browser. Under a second: `npm test`.
 - `e2e/`: the real app in a browser, on five screens: `npm run e2e`.
+- `real/`: a page that checks the real Google Drive. A person has to tap: see its README.
 
 **Why two.** Rules and merging have thousands of cases and need speed; gestures exist only in a browser. Each thing is tested in the cheapest place where it can really break.
 

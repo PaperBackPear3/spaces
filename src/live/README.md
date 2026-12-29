@@ -11,6 +11,6 @@ Who else is in the shared space, now, with their name. It implements `ports/live
 
 **What leaves this device.** To Drive, on the file of the space: the person's id and the time. It is taken away on leaving; if the device disappears without a word, the others stop showing it after two and a half minutes and whoever comes later wipes it.
 
-**What was there before.** The others' hands moving live, straight from browser to browser (WebRTC): it worked, but a connection like that tells each side the internet address of the other. It was never online. The code is in commit `49b45f4`; to have it back without that, the connections must pass through a server in the middle (TURN, with `iceTransportPolicy: 'relay'`).
+**What was there before.** The others' hands moving live, straight from browser to browser (WebRTC): it worked, but a connection like that tells each side the internet address of the other. It was never online. The code is in commit `49b45f4`; to have it back without that, the connections must pass through a server of ours: it is planned in `tasks/011-hands-server.md`.
 
 **Limits.** Who can only read the file cannot leave a sign. **Not proven yet:** that Google shows the labels written by one person to the others.

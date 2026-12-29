@@ -1,0 +1,9 @@
+# real
+
+`drive.html` + `drive.ts`: whether Google Drive really behaves as `src/storage/drive` believes. The pretend Drive of the other tests proves our side of the story, this one Google's.
+
+With `npm run dev` running, open `http://localhost:5173/tests/real/drive.html` and tap. A person has to choose the account, one of the testers of the development project; the rest goes by itself. The second button needs another account and tries sharing.
+
+**It touches only what it makes.** Every document has a new id, the others are only counted, and at the end its files go to the bin of Drive. The results are written in `.deliveries/real-drive.json`, without addresses nor tokens.
+
+**Why not automatic.** Google's sign-in is for people: no password is ever given to a test.
