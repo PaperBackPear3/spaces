@@ -47,14 +47,14 @@ export function say(text: string, action?: string, onAction?: () => void, { up =
 }
 
 /** Something was asked for and does not happen: what is wrong on top, why under it, with the time to read both. */
-function sorry(title: string, why: string, stay = false): void {
-  say('', undefined, undefined, { stay: true })
+function sorry(title: string, why: string, stay = false, action?: string, onAction?: () => void): void {
+  say('', action, onAction, { stay: true })
   const t = $('toast'), b = document.createElement('b')
   b.textContent = title; t.querySelector('span')!.replaceChildren(b, ' ', why); t.classList.add('no')
   if (!stay) timer = window.setTimeout(hush, 3000 + why.length * 45)
 }
-/** It is not allowed, and it never will be like this. */
-export const cannot = (why: string, stay?: boolean): void => sorry(words.cantDoThat, why, stay)
+/** It is not allowed, and it never will be like this: `action` is what would make it possible. */
+export const cannot = (why: string, stay?: boolean, action?: string, onAction?: () => void): void => sorry(words.cantDoThat, why, stay, action, onAction)
 /** It should have worked: trying again may be enough. */
 export const failed = (why: string, stay?: boolean): void => sorry(words.didntWork, why, stay)
 

@@ -32,6 +32,8 @@ export interface Env {
   save(id: string): void
   /** Shows a file on the whole screen. */
   view(id: string): void
+  /** The page of a file too big to be here, on the storage where it is. `null` when that storage is not this one. */
+  page(way: string): string | null
   closer(id: string): void
 }
 

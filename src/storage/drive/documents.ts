@@ -13,10 +13,14 @@ const JSON_TYPE = 'application/json'
 export const FOLDER_TYPE = 'application/vnd.google-apps.folder'
 /** Enough for the index of about a thousand images in one request. */
 const FIRST_BYTES = 64 * 1024
-/** Drive allows 30 labels, and two are already taken to recognise the file. */
-const ROOM = 28
+/** Drive allows 30 labels, and three are already taken: two to recognise the file, one for its folder. */
+const ROOM = 27
 
-export type Kind = 'doc' | 'pack' | 'folder'
+/** On a big file that went into the bin with its space, and not by hand in Drive's page: only that one may come out by itself. */
+export const BINNED = 'binned'
+
+/** `big`: a file by itself (large.ts). There may be many for a document. */
+export type Kind = 'doc' | 'pack' | 'folder' | 'big'
 interface Label { readonly doc: string; readonly kind: Kind }
 export interface Found { doc?: DriveFile; pack?: DriveFile; folder?: DriveFile; all: DriveFile[] }
 
@@ -50,6 +54,7 @@ export function documents(http: Http, session: Session) {
     const g = known.get(label.doc) ?? { all: [] }
     known.set(label.doc, g)
     g.all = [...g.all.filter((x) => x.id !== f.id), f]
+    if (label.kind === 'big') return
     const other = g[label.kind]
     // two devices may create the same document at once: everybody has to choose the same copy
     if (!other || other.id === f.id || f.createdTime < other.createdTime || (f.createdTime === other.createdTime && f.id < other.id)) g[label.kind] = f
@@ -57,7 +62,7 @@ export function documents(http: Http, session: Session) {
 
   async function labelOf(f: DriveFile): Promise<Label | null> {
     const p = f.appProperties
-    if (p?.['doc'] && (p['kind'] === 'doc' || p['kind'] === 'pack' || p['kind'] === 'folder')) return { doc: p['doc'], kind: p['kind'] }
+    if (p?.['doc'] && (p['kind'] === 'doc' || p['kind'] === 'pack' || p['kind'] === 'folder' || p['kind'] === 'big')) return { doc: p['doc'], kind: p['kind'] }
     if (f.mimeType === FOLDER_TYPE) return null
     // also when it is not one of ours, or every look would download it again
     if (!labels.has(f.id)) labels.set(f.id, await lookInside(f))
@@ -141,7 +146,10 @@ export function documents(http: Http, session: Session) {
 
   return {
     mine, lookup, stat, put, content, readIndex,
-    remember(f: DriveFile, l: Label): void { labels.set(f.id, l); put(l, f) },
+    /** A big file may have come from another document. */
+    remember(f: DriveFile, l: Label): void { if (l.kind === 'big') for (const g of known.values()) g.all = g.all.filter((x) => x.id !== f.id); labels.set(f.id, l); put(l, f) },
+    /** What is known of it, without asking. */
+    seen: (id: string): Found | undefined => known.get(id),
 
     /** Google gives the address when there is no name. */
     async account() { const { displayName, emailAddress: email } = await whoami(), name = displayName?.trim(); return { ...(name && !name.includes('@') && { name }), ...(email && { email }) } },
@@ -176,7 +184,11 @@ export function documents(http: Http, session: Session) {
       const k = known.get(doc.id), g = k?.doc ? k : await lookup(doc.id)
       const body = new Blob([JSON.stringify(doc)], { type: JSON_TYPE })
       if (g?.doc) {
-        try { g.doc = await http.replace(g.doc.id, body) } catch (e) { if (isGone(e)) known.delete(doc.id); throw e }
+        try {
+          g.doc = await http.replace(g.doc.id, body)
+          // guests need it to add a big file, and do not see it by themselves. Once: for spaces shared before there were any
+          if (g.folder && g.doc.ownedByMe && g.doc.appProperties?.['folder'] !== g.folder.id) g.doc = await http.change(g.doc.id, { appProperties: { folder: g.folder.id } })
+        } catch (e) { if (isGone(e)) known.delete(doc.id); throw e }
         return version(g)
       }
       await ensurePack(doc.id, g)
@@ -190,7 +202,7 @@ export function documents(http: Http, session: Session) {
       const g = known.get(id)
       if (!g?.doc?.ownedByMe) return
       // every copy, or an older double would bring the document back
-      for (const f of g.all) if (f.ownedByMe && f.id !== g.folder?.id) try { await http.change(f.id, { trashed: true }) } catch (e) { if (!isGone(e)) throw e }
+      for (const f of g.all) if (f.ownedByMe && f.id !== g.folder?.id) try { await http.change(f.id, { trashed: true, ...(f.appProperties?.['kind'] === 'big' && { appProperties: { [BINNED]: '1' } }) }) } catch (e) { if (!isGone(e)) throw e }
       known.delete(id)
     }),
 

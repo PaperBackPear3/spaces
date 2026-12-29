@@ -8,6 +8,7 @@ import type { StorageProvider } from '../../src/ports/storage.ts'
 import { readToken, realBrowser, type Browser, type Token } from '../../src/storage/drive/browser.ts'
 import { documents } from '../../src/storage/drive/documents.ts'
 import { http } from '../../src/storage/drive/http.ts'
+import { large } from '../../src/storage/drive/large.ts'
 import { session } from '../../src/storage/drive/session.ts'
 import { sharing } from '../../src/storage/drive/sharing.ts'
 import { memory } from '../../src/storage/memory.ts'
@@ -34,11 +35,11 @@ function person() {
       }).requestAccessToken())
     },
   }
-  const s = session(browser, clientId!), h = http(browser, s), d = documents(h, s), mine = new Set<string>()
-  const share = sharing({ browser, session: s, http: h, documents: d, config: { clientId: clientId!, apiKey: apiKey!, appId: appId! } }).sharing
+  const s = session(browser, clientId!), h = http(browser, s), d = documents(h, s), big = large(h, d), mine = new Set<string>()
+  const share = sharing({ browser, session: s, http: h, documents: d, large: big, config: { clientId: clientId!, apiKey: apiKey!, appId: appId! } }).sharing
   /** Only the documents made here: a store connected to this cannot even see the others. */
   const only: StorageProvider = { ...d, id: 'drive', signIn: s.signIn, signedIn: s.signedIn, list: async () => (await d.list()).filter((e) => mine.has(e.id)) } as StorageProvider
-  return { s, h, d, share, only, mine }
+  return { s, h, d, big, share, only, mine }
 }
 type Someone = ReturnType<typeof person>
 
@@ -139,9 +140,12 @@ async function together(): Promise<void> {
     const sees: string[] = [], leave = [A, B].map((d, i) => signs().join({ board: d.board(id), me: who[i]!, onPeople: (l) => { sees[i] = l.join() } }))
     try { return await until('presenza', async () => sees[0] === who[1] && sees[1] === who[0]) } finally { leave.forEach((f) => f()); await later(1500) }
   })
-  await check('Il secondo può aggiungere un file suo nella cartella (serve ai file grandi)', async () => {
-    const f = await bea.h.create({ name: 'prova.bin', mimeType: 'application/octet-stream', parents: [folder] }, new Blob([noise(1000)]))
-    try { const r = await anna.h.get(f.id).catch(() => null); return r ? 'e il primo lo vede' : 'ma il primo non lo vede da questa app' } finally { await bea.h.change(f.id, { trashed: true }) }
+  for (const [name, one, other] of [['Il secondo', bea, anna], ['Il primo', anna, bea]] as const) await check(`${name} manda un file grande, a pezzi`, async () => {
+    const parts: number[] = [], way = (await one.big.send(id, new Blob([noise(1.8e7)]), 'prova.bin', (p) => parts.push(Math.round(p * 100))))!, f = way.split('.')[1]!
+    try {
+      const g = await one.h.get(f); same(g.size, '18000000', 'dimensione'); yes((g.permissions ?? []).some((p) => p.id === who[one === anna ? 1 : 0]), 'l\'altro non ha il permesso')
+      return `arrivato al ${parts.join('%, ')}%; ${await other.h.get(f).then(() => 'l\'altro lo vede', () => 'l\'altro non lo vede da questa app')}. A mano: apri ${one.big.page(way)} con l'altro account`
+    } finally { await later(60_000); await one.h.change(f, { trashed: true }) }
   })
 }
 

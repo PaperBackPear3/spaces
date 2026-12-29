@@ -1,5 +1,6 @@
 import { newId, read, type Json, type Obj } from '../core/document.ts'
 import type { Store } from '../core/store.ts'
+import { canTake, keepWith } from './big.ts'
 import { MAP } from './scene.ts'
 
 export interface Place { readonly x: number; readonly y: number; readonly r: number }
@@ -7,10 +8,10 @@ export interface Place { readonly x: number; readonly y: number; readonly r: num
 /**
  * Copies a space, with everything inside, to another document: into the space `to`, or out on the map with a document of its own.
  * Everything gets a new id: going back and forth, the same one would find what it had left behind the time before.
- * The original is not touched. It fails, having changed nothing, when a file is not on this device and cannot be fetched.
- * Returns the id of the copy.
+ * The original is not touched. It fails, having changed nothing, when a file is not on this device and cannot be fetched, or is big and of somebody else.
+ * Returns the id of the copy. `taken` gets the big files that went along: undoing, they have to be kept again with where they were.
  */
-export async function transplant(store: Store, doc: string, id: string, to: { readonly id: string; readonly doc: string } | null, at: Place): Promise<string> {
+export async function transplant(store: Store, doc: string, id: string, to: { readonly id: string; readonly doc: string } | null, at: Place, taken: string[] = []): Promise<string> {
   const d = await store.load(doc), space = d && read(d, id)
   if (!d || !space) throw new Error(`${id} is not here`)
   const children = new Map<string, Obj[]>()
@@ -19,6 +20,8 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
   for (const next = [id]; next.length;) for (const o of children.get(next.pop()!) ?? []) if (!ids.has(o.id)) { ids.set(o.id, newId()); inside.push(o); next.push(o.id) }
 
   const root = ids.get(id)!, target = to?.doc ?? root, refs = new Map<string, string>()
+  const big: string[] = []
+  for (const o of inside) if (await canTake(store, doc, o['big'])) big.push(o['big'] as string)
   for (const o of inside as (Obj & { ref?: Json; cover?: Json })[]) for (const k of ['ref', 'cover'] as const) {
     const ref = o[k]
     if (typeof ref !== 'string') continue
@@ -35,6 +38,8 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
     store.change(target, ids.get(old)!, { ...o, parent: ids.get(String(o['parent']))!, ...(typeof o['ref'] === 'string' && { ref: refs.get(o['ref']) ?? null }), ...(typeof o['cover'] === 'string' && { cover: refs.get(o['cover']) ?? null }) })
   }
   if (!to) store.change(MAP, root, { type: 'place', look, ...at })
+  for (const way of big) keepWith(store, way, target)
+  taken.push(...big)
   // the colours only I see, and which ones show only their name
   for (const [old, now] of ids) { const mine = store.object(MAP, `mine_${old}`); if (mine?.['color'] || mine?.['closed']) store.change(MAP, `mine_${now}`, { type: 'mine', color: mine['color'] ?? null, closed: mine['closed'] ?? null }) }
   return root

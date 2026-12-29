@@ -50,6 +50,9 @@ export class Store {
   /** Where to remember, between visits, what is already aligned with the far storage. Without it everything is checked again. */
   notes: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = null
 
+  /** This big file is with this document because I put it there. A card that names it is not enough: it may come from anybody in the space. */
+  belongs: (doc: string, way: string) => boolean = () => false
+
   /** Only looked at, through somebody's link: never changed here, never sent to my far storage. Its files come from `outside`. */
   sealed: (id: string) => boolean = () => false
   outside: (id: string, ref: string) => Promise<Blob | null> = async () => null
@@ -131,6 +134,9 @@ export class Store {
     this.#timer = setTimeout(() => void this.#save(), 200)
     this.onChange()
   }
+
+  /** To be aligned with the far storage at the next save, even if nothing in it has changed. */
+  recheck(id: string): void { this.#know(id, null); if (this.far && !this.sealed(id)) this.#unsent.add(id) }
 
   remove(doc: string, id: string, yes = true): void { this.change(doc, id, { [DELETED]: yes }) }
 
@@ -287,6 +293,8 @@ export class Store {
     if (still ? still.rev !== rev : !r || merge(r.doc, mine)) version = await s.write(mine)
     if (far) {
       await this.#sendFiles(s, mine)
+      const big = Object.values(mine.objects).filter((f) => !f[DELETED]?.[0]).map((f) => f['big']?.[0]).filter((w) => typeof w === 'string' && this.belongs(id, w)) as string[]
+      if (big.length) await s.large?.hold(id, big)
       // changed meanwhile, or not connected any more: the next round will say
       if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#base.set(id, { version, rev }); this.#unsent.delete(id); this.onSync() }
     }

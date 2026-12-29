@@ -101,3 +101,80 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+------------------------------------------------------------
+
+The reader of iPhone photos (HEIC): where its source is
+
+libheif.js and libheif.wasm come unchanged from the package libheif-js 1.23.7.
+They contain two libraries, both under the GNU Lesser General Public License,
+version 3 or later. Its text, and that of the GNU General Public License it
+refers to, are further down in the published app, under "libheif-js".
+
+libheif 1.23.7, Copyright (c) 2017 Dirk Farin and the libheif authors
+  source: https://github.com/strukturag/libheif/tree/v1.23.7
+libde265 1.0.15, Copyright (c) 2013-2014 struktur AG, Dirk Farin
+  source: https://github.com/strukturag/libde265/tree/v1.0.15
+How the two are built into those files
+  https://github.com/catdad-experiments/libheif-emscripten/tree/v1.23.7
+  https://github.com/catdad-experiments/libheif-js
+
+They are files of their own, in the folder "libraries": another build with the
+same functions can take their place.
+
+------------------------------------------------------------
+
+Pieces that other libraries carry inside, all under the MIT License
+
+In pdfjs-dist
+  core-js 3.51.0, https://github.com/zloirock/core-js
+  Copyright (c) 2013-2025 Denis Pushkarev (zloirock.ru)
+  Copyright (c) 2025-2026 CoreJS Company (core-js.io)
+
+In jszip, of which spaces uses the MIT License and not the other one it offers
+  pako, https://github.com/nodeca/pako
+  Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn
+  with parts of zlib, https://zlib.net, under the zlib License
+  Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
+  lie, https://github.com/calvinmetcalf/lie
+  Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband
+  immediate, https://github.com/calvinmetcalf/immediate
+  Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, Domenic Denicola, Brian Cavalier
+  setimmediate, https://github.com/YuzuJS/setImmediate
+  Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, and Domenic Denicola
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+The zlib License, for the parts of zlib in pako
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+  claim that you wrote the original software. If you use this software
+  in a product, an acknowledgment in the product documentation would be
+  appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+  misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.

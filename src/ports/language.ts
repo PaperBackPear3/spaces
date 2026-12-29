@@ -94,6 +94,12 @@ export interface Words {
   readonly draw: string
   readonly write: string
   readonly fileTooBig: string
+  /** A big file goes to the far storage: which one, how far it is, and why it cannot. */
+  bigGoesTo(storage: string): string
+  bigSending(name: string, part: number): string
+  readonly bigStops: string
+  readonly bigStays: string
+  readonly bigElsewhere: string
   readonly cannotOpenFile: string
   /** A file of a kind the app reads, but damaged, or not read by this browser. */
   readonly photoComing: string
@@ -274,6 +280,7 @@ export interface Words {
   readonly driveBusy: string
   readonly spaceGone: string
   readonly noPermission: string
+  readonly bigRefused: string
   readonly spaceFileDamaged: string
   readonly picturesDamaged: string
   readonly picturesMissing: string

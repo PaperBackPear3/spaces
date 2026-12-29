@@ -110,7 +110,11 @@ export const file: Content = {
     lines(c, env, wrap(c, env, name, 0.09, 0.56, 3), w, 0.35, 0.18, 0.09, 0.12)
   },
   // what nobody here can read is only downloaded
-  choices: (o, env) => [...(kindOf(str(o['name'])) ? [{ label: words.open, icon: 'open' as const, act: () => env.view(o.id) }] : []), { label: words.saveFile, icon: 'save', act: () => env.save(o.id) }],
+  choices(o, env) {
+    // one too big to be here is seen on the storage where it is
+    if (str(o['big'])) { const href = env.page(str(o['big'])); return [{ label: words.open, icon: 'open', ...(href ? { href } : { act: () => env.notify(words.bigElsewhere) }) }] }
+    return [...(kindOf(str(o['name'])) ? [{ label: words.open, icon: 'open' as const, act: () => env.view(o.id) }] : []), { label: words.saveFile, icon: 'save', act: () => env.save(o.id) }]
+  },
   describe: (o) => str(o['name']),
 }
 

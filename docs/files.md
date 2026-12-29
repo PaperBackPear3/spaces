@@ -87,19 +87,29 @@ Un file può contenere codice ostile. Nel 2026 pdf.js ha avuto [una falla](https
 
 ### 3. I file grandi non devono riempire il dispositivo
 
-**Oggi sul dispositivo resta tutto.** Quello che aggiungo ci viene salvato, quello che apro da Drive anche, e niente viene mai tolto. Su Drive, invece, i file di uno spazio stanno in un unico pacchetto che si rispedisce **intero** a ogni aggiunta: con 100 MB già dentro, una ricevuta ne spedisce 100.
+Su Drive le foto e i file di uno spazio stanno in un unico pacchetto, che si rispedisce **intero** a ogni aggiunta: con 100 MB già dentro, una ricevuta ne spedisce 100. E quello che si aggiunge resta anche sul dispositivo. Un video non può seguire questa strada.
 
 | | Dove sta | Sul dispositivo |
 | --- | --- | --- |
 | Foto e copertine | Nel pacchetto, come oggi | Sì: sono leggere e servono per disegnare la mappa |
-| File fino a 10 MB (0.6) | Nel pacchetto, come oggi | Solo da chi li aggiunge. Chi li apre li scarica e non li conserva |
-| File più grandi (dopo la 0.6) | Un file a sé su Drive | Mai: solo la copertina |
+| File fino a 10 MB | Nel pacchetto, come oggi | Solo da chi li aggiunge. Chi li apre li scarica e non li conserva |
+| File più grandi | Un file a sé su Drive | Mai: solo la copertina |
 
 **Perché chi li aggiunge ne tiene una copia.** Se due persone aggiungono un file nello stesso momento, una può sovrascrivere il pacchetto dell'altra. Il file perso torna solo perché chi l'aveva messo ce l'ha ancora. Toglierlo dal dispositivo per fare posto vorrebbe dire rischiare di perderlo.
 
-**Come funzionerebbero i file grandi.** Il file va dritto su Drive, da solo: nessuno riscrive un file a sé, quindi non serve una copia di sicurezza. Sulla mappa c'è la copertina, e "Apri" porta alla pagina di Drive, che mostra i video senza scaricarli interi. Senza Drive collegato non si possono aggiungere, e la copia di sicurezza ne riporta solo il nome.
+**Come funzionano i file grandi.**
 
-**Provato con due account veri il 29 dicembre 2026:** chi è invitato può aggiungere un file nella cartella di chi ha creato lo spazio. L'altra persona però non lo vede da questa app finché non lo sceglie nel selettore di Google, mentre dalla pagina di Drive dovrebbe aprirlo (non provato). Vedere il video dentro spaces invece che su Drive è un passo ancora successivo: ogni persona dovrebbe scegliere quel file nel selettore di Google.
+- Il file va su Drive da solo, a pezzi: se cade la linea riprende da dove era. Si può andare avanti con la mappa, o fermarlo.
+- La card compare **solo quando è arrivato**. Chiudendo la pagina a metà non resta niente, né qui né su Drive.
+- Sulla mappa c'è la copertina, e "Apri" porta alla pagina di Drive, che mostra i video senza scaricarli interi.
+- Senza Drive collegato si legge che serve, con il tasto per collegarlo: poi il file parte senza sceglierlo di nuovo.
+- Il file è di chi lo aggiunge e occupa il suo Drive. In uno spazio condiviso va nella cartella dello spazio, quindi lo aprono tutti.
+- Spostando la card o lo spazio, il file va con loro. Se è di un'altra persona può farlo solo lei: chi c'è nell'altro spazio non potrebbe aprirlo.
+- La copia di sicurezza ne riporta il nome e l'indirizzo, non il contenuto.
+
+**Cosa resta su Drive.** Eliminando la card, il file resta su Drive finché non si elimina lo spazio: per liberare posto prima, va tolto da lì a mano. Un file tolto da Drive a mano lascia sulla mappa una card che porta a una pagina di Drive che dice che non c'è più.
+
+**Provato con due account veri il 29 dicembre 2026:** chi è invitato può aggiungere un file nella cartella di chi ha creato lo spazio. L'altra persona però non lo vede da questa app finché non lo sceglie nel selettore di Google, mentre dalla pagina di Drive dovrebbe aprirlo (non provato). L'invio a pezzi è provato solo contro un Drive finto: la prova con due account veri è pronta in `tests/real`. Vedere il video dentro spaces invece che su Drive è un passo ancora successivo: ogni persona dovrebbe scegliere quel file nel selettore di Google.
 
 Anche la copertina va nel pacchetto, accanto al file.
 
@@ -134,7 +144,7 @@ Il rischio vero non è una libreria mancante:
 1. **La base:** interfaccia comune (`src/ports/viewer.ts`), stanza chiusa, copertina, tutto schermo, uso senza rete. Con i formati del browser: audio, video, SVG, testo.
 2. **PDF e HEIC**, i più utili ogni giorno.
 3. **Word, Excel, Markdown, zip.**
-4. **I file grandi, solo su Drive:** [tasks/010](../tasks/010-big-files.md).
+4. **I file grandi, solo su Drive:** [tasks/010](../tasks/010-big-files.md). Fatto, da provare con account veri.
 
 Ogni passo si può pubblicare da solo. I criteri si scrivono in `tasks/` prima del codice.
 
@@ -143,4 +153,4 @@ Ogni passo si può pubblicare da solo. I criteri si scrivono in `tasks/` prima d
 - Librerie per i formati, visualizzatore nostro.
 - Audio e video non partono mai da soli.
 - PowerPoint fuori dalla 0.6: icona e Scarica.
-- I file grandi non si salvano sul dispositivo. Finché non c'è il passo 4, il limite resta 10 MB.
+- I file sopra i 10 MB non si salvano sul dispositivo: stanno su Drive, da soli.

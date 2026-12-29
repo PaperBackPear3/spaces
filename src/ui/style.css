@@ -139,6 +139,9 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 #toast.no > svg { display: block; box-sizing: content-box; padding: 8px; border-radius: 99px; background: var(--hot); color: var(--ink) }
 #toast.no b { display: block; color: var(--ink); font-weight: 600 }
 #toast button { background: none; box-shadow: none; color: #ffe9a8; min-height: 44px; margin: -10px -8px -10px 0; padding: 0 8px }
+#toast.no { flex-wrap: wrap }
+#toast.no > span { flex: 1 1 0 }
+#toast.no button { flex: 1 0 100%; margin: 0; background: var(--hot); color: var(--ink) }
 
 /* always 26px, then scaled: under 16px iPhone would zoom the page when writing */
 #inline { position: fixed; left: 0; top: 0; border: 0; background: none; padding: 0; margin: 0; resize: none; overflow: hidden; outline: 0; color: var(--map-ink); font: 600 26.25px/35px var(--map-text); transform-origin: 0 0; -webkit-user-select: text; user-select: text }

@@ -29,7 +29,7 @@ export class FakeDrive {
   now = Date.parse('2027-01-01T10:00:00Z')
   #tokens = new Map<string, string>()
   #ids = new Set<string>()
-  #uploads = new Map<string, { user: string; method: string; id: string; meta: Record<string, unknown> }>()
+  #uploads = new Map<string, { user: string; method: string; id: string; meta: Record<string, unknown>; got: Uint8Array; made?: string }>()
   #n = 0
   #rules: { match: RegExp; answer: Answer }[] = []
 
@@ -52,7 +52,8 @@ export class FakeDrive {
 
   #role(f: FakeFile, user: string): 'owner' | 'writer' | 'reader' | undefined {
     if (f.owner === user) return 'owner'
-    return f.shared.get(user) ?? f.parents.map((p) => this.files.get(p)).map((p) => p && p.shared.get(user)).find(Boolean)
+    // whoever owns the folder can do in it what those they let in can do
+    return f.shared.get(user) ?? f.parents.map((p) => this.files.get(p)).map((p) => p && (p.owner === user ? 'writer' : p.shared.get(user))).find(Boolean)
   }
   #trashed(f: FakeFile): boolean { return f.trashed || f.parents.some((p) => this.files.get(p)?.trashed) }
 
@@ -108,16 +109,29 @@ export class FakeDrive {
     if (upload && method === 'PUT') {
       const s = this.#uploads.get(q.get('upload_id') ?? '')
       if (!s || s.user !== user) return refusal(404, 'notFound')
-      return this.#save(user, s.method, s.id, s.meta, body)
+      const range = /^bytes (?:(\d+)-(\d+)|\*)\/(\d+)$/.exec(headers.get('Content-Range') ?? '')
+      if (!range) return this.#save(user, s.method, s.id, s.meta, body)
+      if (range[1] !== undefined) {
+        assert.equal(Number(range[1]), s.got.length, 'a piece starts where the one before ended'); assert.equal(Number(range[2]) - Number(range[1]) + 1, body.length)
+        assert.ok(body.length % (256 * 1024) === 0 || Number(range[2]) + 1 === Number(range[3]), 'pieces of 256 KB, except the last')
+        const all = new Uint8Array(s.got.length + body.length); all.set(s.got); all.set(body, s.got.length); s.got = all
+      }
+      if (s.got.length < Number(range[3])) return new Response(null, { status: 308, ...(s.got.length && { headers: { Range: `bytes=0-${s.got.length - 1}` } }) })
+      // finished already, and asked again: the same file, not another
+      if (s.made) return Response.json(this.#show(this.files.get(s.made)!, user))
+      const before = new Set(this.files.keys()), r = this.#save(user, s.method, s.id, s.meta, s.got)
+      s.made = [...this.files.keys()].find((k) => !before.has(k))
+      return r
     }
     const id = path.split('/')[1] ?? ''
     if (upload) {
       const type = q.get('uploadType')
       if (type === 'resumable') {
-        const denied = method === 'PATCH' ? this.#denied(id, user, 'write') : undefined
+        const meta = JSON.parse(new TextDecoder().decode(body) || '{}') as Record<string, unknown>
+        const denied = method === 'PATCH' ? this.#denied(id, user, 'write') : this.#closed(meta, user)
         if (denied) return denied
         const key = `u${++this.#n}`
-        this.#uploads.set(key, { user, method, id, meta: JSON.parse(new TextDecoder().decode(body) || '{}') as Record<string, unknown> })
+        this.#uploads.set(key, { user, method, id, meta, got: new Uint8Array() })
         assert.ok(Number(headers.get('X-Upload-Content-Length')) > 0)
         return new Response(null, { headers: { Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${key}` } })
       }
@@ -158,7 +172,7 @@ export class FakeDrive {
       }
       assert.ok(Object.keys(f.appProperties).length <= 30, 'at most 30 labels')
       if (m.trashed !== undefined) f.trashed = m.trashed
-      const out = q.get('removeParents')?.split(',') ?? [], into = q.get('addParents')?.split(',') ?? []
+      const out = q.get('removeParents')?.split(',') ?? [], into = (q.get('addParents')?.split(',') ?? []).map((p) => (p === 'root' ? `root-${user}` : p))
       f.parents = [...f.parents.filter((p) => !out.includes(p)), ...into]
       assert.equal(f.parents.length, 1, 'a file has one folder')
     }
@@ -172,6 +186,16 @@ export class FakeDrive {
     return undefined
   }
 
+  /** Who is let into a folder can add to it, even if the app has never been shown that folder: seen with two real accounts. */
+  #closed(meta: Record<string, unknown>, user: string): Response | undefined {
+    for (const p of (meta['parents'] as string[] | undefined) ?? []) {
+      const f = this.files.get(p), role = f && this.#role(f, user)
+      if (!role) return refusal(404, 'notFound', `File not found: ${p}.`)
+      if (role === 'reader') return refusal(403, 'insufficientFilePermissions')
+    }
+    return undefined
+  }
+
   #save(user: string, method: string, id: string, meta: Record<string, unknown>, content: Uint8Array): Response {
     if (method === 'PATCH') {
       const denied = this.#denied(id, user, 'write')
@@ -180,12 +204,12 @@ export class FakeDrive {
       f.content = content; f.rev = ++this.#n
       return Response.json(this.#show(f, user))
     }
-    const m = meta as { id: string; name: string; mimeType: string; appProperties?: Record<string, string> }
-    assert.ok(this.#ids.has(m.id), 'ids have to come from generateIds')
+    const m = { id: `fakeid${String(++this.#n).padStart(8, '0')}`, ...meta } as { id: string; name: string; mimeType: string; appProperties?: Record<string, string>; parents?: string[] }
+    if ('id' in meta) assert.ok(this.#ids.has(m.id), 'ids have to come from generateIds')
     if (this.files.has(m.id)) return refusal(409, 'fileIdInUse')
     const f: FakeFile = {
       id: m.id, name: m.name, mimeType: m.mimeType, owner: user, createdTime: new Date(this.now).toISOString(), rev: ++this.#n, content,
-      trashed: false, parents: [`root-${user}`], appProperties: m.appProperties ?? {}, shared: new Map(), granted: new Set([user]),
+      trashed: false, parents: m.parents ?? [`root-${user}`], appProperties: m.appProperties ?? {}, shared: new Map(), granted: new Set([user]),
     }
     this.files.set(f.id, f)
     return Response.json(this.#show(f, user))

@@ -11,6 +11,7 @@ The infinite map.
 - `throw.ts`: whether what was in the hand has been put down or thrown away.
 - `outline.ts`: the shape of a space, in one place: what is drawn around it, what is touched and what it hides start from the same edge, which the theme gives.
 - `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
+- `big.ts`: which document each of my big files is with, written on my map, where nobody else writes. A card may come from anybody, so by itself it moves nothing of mine.
 - `transplant.ts`: copies a space with everything inside to another document, when it is dragged in or out of another one.
 - `images.ts`: pictures as big as they are seen, within a memory budget; and making them lighter before they travel.
 

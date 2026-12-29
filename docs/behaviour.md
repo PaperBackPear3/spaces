@@ -37,6 +37,7 @@ Due conseguenze:
 | **Foto** | Azioni | Avvicina | Avvicina · Salva · Elimina |
 | **Disegno** | Azioni | Avvicina | Avvicina · Elimina |
 | **File** | Azioni | Lo apre a tutto schermo. Se non si sa leggere, lo scarica | Apri (se si sa leggere) · Scarica · Elimina |
+| **File grande**, sopra i 10 MB | Azioni | Apre la pagina di Drive dove sta | Apri · Elimina |
 | **Gioco** | Fa la mossa. Se è piccolo, prima si avvicina | Due mosse | Rigioca · Elimina |
 | **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Elimina |
 

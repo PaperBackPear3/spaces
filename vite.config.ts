@@ -13,14 +13,16 @@ const LIBRARY = /node_modules\/.*\.(js|mjs|wasm|pfb)$/
 const libraryName = (f: string) => (/\/index\.\w+$/.test(f) ? /node_modules\/(?:@[^/]+\/)?([^/]+)/.exec(f)![1]! : '[name]')
 const packageFile = fileURLToPath(new URL('package.json', import.meta.url))
 const { version } = JSON.parse(readFileSync(packageFile, 'utf8')) as { version: string }
-/** `public/licenses.txt` has the licences of the fonts: here come those of the libraries, read from the packages. One without a licence stops the build. */
+/** Pieces of pdfjs-dist that the app does not carry: their licences would speak of something that is not there. */
+const NOT_HERE = /LIBERATION|QCMS|QUICKJS/
+/** `public/licenses.txt` has the licences of the fonts, and what the packages do not say of the pieces inside them: here come those of the libraries, read from the packages. One without a licence stops the build. */
 const licences: Plugin = {
   name: 'licences', apply: 'build',
   generateBundle() {
     const { dependencies } = JSON.parse(readFileSync(packageFile, 'utf8')) as { dependencies: Record<string, string> }
     const texts = Object.keys(dependencies).map((n) => {
       const folder = fileURLToPath(new URL(`node_modules/${n}/`, import.meta.url)), p = JSON.parse(readFileSync(`${folder}package.json`, 'utf8')) as { version: string; license: string }
-      const files = ['', 'wasm/', 'standard_fonts/'].flatMap((d) => { try { return readdirSync(folder + d).filter((f) => /^licen[cs]e/i.test(f)).map((f) => d + f) } catch { return [] } })
+      const files = ['', 'wasm/', 'standard_fonts/', 'libheif-wasm/'].flatMap((d) => { try { return readdirSync(folder + d).filter((f) => /^licen[cs]e/i.test(f) && !NOT_HERE.test(f)).map((f) => d + f) } catch { return [] } })
       if (!files.length) throw new Error(`${n} has no licence`)
       return `${'='.repeat(80)}\n${n} ${p.version} - ${p.license}\nhttps://www.npmjs.com/package/${n}/v/${p.version}\n\n${files.map((f) => readFileSync(folder + f, 'utf8').trim()).join('\n\n')}\n`
     })

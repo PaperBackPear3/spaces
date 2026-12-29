@@ -35,14 +35,14 @@ Whoever shows a file, on the whole screen and as a cover on the map. Each one im
 | Library | Version | Licence | For | Received, compressed |
 | --- | --- | --- | --- | --- |
 | `pdfjs-dist` | 6.5.438 | Apache 2.0 | PDF | 693 KB |
-| `libheif-js` | 1.23.7 | LGPL 3.0 | HEIC, only where the browser does not read it | 511 KB |
+| `libheif-js` | 1.23.7 | LGPL 3.0, like the `libheif` and `libde265` inside it | HEIC, only where the browser does not read it | 511 KB |
 | `@e965/xlsx` | 0.20.3 | Apache 2.0 | Excel, LibreOffice, CSV | 157 KB |
 | `docx-preview`, `jszip` | 0.4.1, 3.10.2 | Apache 2.0, MIT | Word | 48 KB |
 | `marked`, `dompurify` | 18.4.4, 3.5.2 | MIT, Apache 2.0 | Markdown | 34 KB |
 | `fflate` | 0.8.4 | MIT | Zip, and unpacking Word and Excel within limits | 13 KB |
 
 - **Only when needed, only from our site.** `libraries.ts` is read when a file of that kind is opened or added. Built, they are in `libraries/`, out of the list of what is saved at the first opening; `public/sw.js` saves each at its first use.
-- **Untouched.** They are copied as they are, each its own file: it can be compared with the published one, and replaced (the LGPL asks for it). Their licences are added to `licenses.txt` from the packages at every build, and are in the settings.
+- **Untouched.** They are copied as they are, each its own file: it can be compared with the published one, and replaced (the LGPL asks for it). Their licences are added to `licenses.txt` from the packages at every build, and are in the settings. What a package does not say, the pieces it has inside and where the source of the LGPL ones is, is written by hand in `public/licenses.txt`: `tests/unit/licences.test.ts` stops an update that leaves it behind.
 - **`@e965/xlsx` and not `xlsx`.** SheetJS left npm: what is there, 0.18.5, has two serious known holes. This is their 0.20.3, published again by others, with a signed trace of where it was built.
 - **pdf.js in its "legacy" build**, for phones a few years old. It is only made as a module, and a worker that is a module hangs in this room in Chromium: `plain.ts` turns it into a script.
 - **Exact versions, and `npm audit` at every push.** If it stops the publishing: update that library alone, run `npm run deliver`, and look at a real file of that kind. If there is no fixed version yet, take its line out of `composition.ts`: those files can still be downloaded.

@@ -65,10 +65,30 @@ export interface StorageProvider {
   used?(): Promise<number>
   /** The same, document by document with its files. One that takes no room of mine is not there. */
   sizes?(): Promise<ReadonlyMap<string, number>>
+  /** For files too big for a device. Without it they are refused. */
+  readonly large?: Large
   /** Short labels next to a document, for whoever is in it now (ports/live.ts). Only for storages that can share. */
   board?(id: string): Board
   /** Present only when the storage can share. */
   readonly sharing?: Sharing
+}
+
+/**
+ * Files that stay over there, each on its own: never on the device, never sent again, opened in the storage's own page.
+ * `way` is what the app writes in the document: only the storage that made it knows how to read it, and it may come from somebody else.
+ */
+export interface Large {
+  /** Sends one, where whoever is in the document can open it. If it fails, or `stop` says so between two pieces, nothing is left behind. `null` when it was stopped. */
+  send(doc: string, file: Blob, name: string, progress?: (part: number) => void, stop?: () => boolean): Promise<string | null>
+  /** The page where it is seen. `null` when it is not one of its own. Asks nothing to anybody. */
+  page(way: string): string | null
+  /** It belongs to who is signed in: only then can it be taken to another document. */
+  mine(way: string): Promise<boolean>
+  /**
+   * These are with the document now: those that came from another, or were thrown away with it, are put next to it.
+   * Only for what this person has put there: a way read in a document may come from anybody. Whatever is not a big file of theirs is left alone.
+   */
+  hold(doc: string, ways: readonly string[]): Promise<void>
 }
 
 export interface Sharing {

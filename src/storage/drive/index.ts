@@ -2,6 +2,7 @@ import type { Pace, StorageProvider } from '../../ports/storage.ts'
 import { realBrowser, type Browser } from './browser.ts'
 import { documents } from './documents.ts'
 import { http } from './http.ts'
+import { large } from './large.ts'
 import { session } from './session.ts'
 import { sharing, type Config, type DriveSharing, type Returned } from './sharing.ts'
 
@@ -25,12 +26,13 @@ const PACE: Pace = { rest: 5_000, longest: 15_000, look: 15_000, all: 180_000 }
 export function drive(config: Config, browser: Browser = realBrowser()): DriveProvider {
   const s = session(browser, config.clientId)
   const h = http(browser, s)
-  const d = documents(h, s)
+  const d = documents(h, s), big = large(h, d)
   const { list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes } = d
   return {
     id: 'drive', pace: PACE,
     prepare: s.prepare, signIn: s.signIn, signedIn: s.signedIn,
     list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes, used: () => d.used(),
-    ...sharing({ browser, session: s, http: h, documents: d, config }),
+    large: big,
+    ...sharing({ browser, session: s, http: h, documents: d, large: big, config }),
   }
 }

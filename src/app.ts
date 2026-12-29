@@ -21,6 +21,7 @@ import { Throw, type Speed } from './map/throw.ts'
 import { Tiles, byOrder, orders, type Border, type Setting } from './map/tiles.ts'
 import { summary } from './map/glimpse.ts'
 import { DUMP, MAP, all, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
+import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
 import { transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
@@ -83,6 +84,7 @@ const env: Env = {
   save(id) { const f = whole(id); if (f) void saveFile(f.o, f.doc) },
   view(id) { const f = whole(id); if (f) void openFile(f.o, f.doc) },
   closer(id) { const f = findThing(root, id); if (f) closer(f.s, f.t) },
+  page: (way) => far?.large?.page(way) ?? null,
 }
 contents.add({ id: 'game', load: async () => gameCard(games, () => redraw(), (o) => findThing(root, o.id)?.s.people ?? 1) })
 const hide = (...ids: readonly string[]): void => { painter.hidden = new Set(ids) }
@@ -364,12 +366,16 @@ function dropAt(sx: number, sy: number): void {
 async function moveTo(h: Held, doc: string, at: Record<string, Json>, done: Done = undoable): Promise<void> {
   if (doc === h.doc) return revise(doc, h.o.id, at, undefined, done)
   const { id, ...fields } = h.o as Record<string, Json>
+  let big: string | null = null
+  try { if (await canTake(store, h.doc, fields['big'])) big = fields['big'] as string } catch (e) { return notMoved(e) }
   if (typeof fields['ref'] === 'string') { const b = await store.getFile(h.doc, fields['ref']).catch(() => null); if (b) fields['ref'] = await store.putFile(doc, b); else if (fields['type'] === 'link') fields['ref'] = null; else return failed(words.cannotMove) } // a link is a link even without its picture
   if (typeof fields['cover'] === 'string') { const b = await store.getFile(h.doc, fields['cover']).catch(() => null); fields['cover'] = b && (await store.putFile(doc, b)) }
   change(doc, id as string, { ...fields, ...at, [DELETED]: false })
   store.remove(h.doc, id as string)
-  done(() => { store.remove(doc, id as string); store.remove(h.doc, id as string, false) })
+  if (big) keepWith(store, big, doc)
+  done(() => { store.remove(doc, id as string); store.remove(h.doc, id as string, false); if (big) keepWith(store, big, h.doc) })
 }
+const notMoved = (e: unknown): void => { if (e instanceof NotMine) cannot(words.bigStays); else failed(words.cannotMove) }
 function deleteThing(o: Obj, doc: string): void { store.remove(doc, o.id); say(words.deleted); undoable(() => store.remove(doc, o.id, false)) }
 
 /** While carrying, the view follows: stopping on a space goes in; on the edge of the screen, on what is outside, or on the title, goes out.
@@ -558,11 +564,11 @@ async function moveSpace(s: Space, to: Space, where: Place & { readonly order?: 
   const no = whyNot(s, to)
   if (no) { cannot(no); return false }
   try {
-    const top = !to.parent, id = await transplant(store, s.doc, s.id, top ? null : to, at), now = top ? MAP : to.doc
+    const top = !to.parent, big: string[] = [], id = await transplant(store, s.doc, s.id, top ? null : to, at, big), now = top ? MAP : to.doc
     store.remove(doc, s.id)
-    done(() => { store.remove(now, id); bringBack(s.id, doc, s.name) })
+    done(() => { store.remove(now, id); bringBack(s.id, doc, s.name); for (const w of big) keepWith(store, w, s.doc) })
     return true
-  } catch (e) { console.error(e); failed(words.cannotMove); return false }
+  } catch (e) { console.error(e); notMoved(e); return false }
 }
 
 /* ---------- what is chosen, and what can be done with it: the same way for everything ---------- */
@@ -1140,17 +1146,24 @@ async function giveCover(doc: string, id: string, fields: Record<string, Json>, 
 const little = (): number => (Math.random() - 0.5) * 0.08
 
 interface Added { readonly id: string; readonly doc: string; readonly forget: () => void }
+interface Where { readonly doc: string; readonly at: Record<string, Json> }
 /** In the middle of what I see, or at the point `p` of the map. */
-function add(fields: Record<string, Json>, p: Point | null = null, scatter = false): Added {
-  const id = newId()
-  if (dumpOpen) { change(MAP, id, { ...fields, parent: DUMP, z: Date.now() }); page.add(id); paintDump(); return { id, doc: MAP, forget: undoable(() => store.remove(MAP, id)) } }
+function where(fields: Record<string, Json>, p: Point | null, scatter: boolean): Where {
+  if (dumpOpen) return { doc: MAP, at: { parent: DUMP, z: Date.now() } }
   refresh()
   const { x, y } = p ?? cam, s = painter.spaceAt(root, x, y), j = () => (scatter ? ((Math.random() - 0.5) * 70) / cam.k : 0)
-  const o = { ...fields, id, type: String(fields['type']) } as Obj, at = spot(s, x + j(), y + j(), widthOf(o), o)
+  // its id comes later: a big file has a place before it has a card
+  const o = { ...fields, id: '', type: String(fields['type']) } as Obj, at = spot(s, x + j(), y + j(), widthOf(o), o)
   // among the tiles the middle of the screen may be on a border: nobody has chosen it, so it goes where there is room
-  change(s.doc, id, { ...fields, ...at, ...((!p || scatter) && s.spaces[0]?.tile && beside(s, Number(at['w']))) })
-  return { id, doc: s.doc, forget: undoable(() => store.remove(s.doc, id)) }
+  return { doc: s.doc, at: { ...at, ...((!p || scatter) && s.spaces[0]?.tile && beside(s, Number(at['w']))) } }
 }
+function putAt(fields: Record<string, Json>, { doc, at }: Where): Added {
+  const id = newId()
+  change(doc, id, { ...fields, ...at })
+  if (dumpOpen && at['parent'] === DUMP) { page.add(id); paintDump() }
+  return { id, doc, forget: undoable(() => store.remove(doc, id)) }
+}
+const add = (fields: Record<string, Json>, p: Point | null = null, scatter = false): Added => putAt(fields, where(fields, p, scatter))
 function addText(s: string, html: string, p: Point | null, scatter: boolean): void { const f = fromText(s, html), a = add(f, p, scatter); void postcard(a.doc, a.id, f) }
 async function addFile(f: Blob, name: string, p: Point | null = null): Promise<void> {
   if (blocked(p)) return
@@ -1160,9 +1173,25 @@ async function addFile(f: Blob, name: string, p: Point | null = null): Promise<v
     if ((f.type.startsWith('image/') && f.type !== 'image/svg+xml') || kindOf(name) === 'photo') {
       const { blob, aspect } = await shrink(f).catch(async () => { say(words.photoComing, undefined, undefined, { stay: true }); return shrink(await photo(f, name).finally(hush)) })
       add({ type: 'photo', ref: await store.putFile(doc, blob), aspect, name, rot: little() }, at, !p)
-    } else if (f.size > 10e6) cannot(words.fileTooBig)
+    } else if (f.size > 10e6) await addBig(f, name, at, !p)
     else { const fields: Record<string, Json> = { type: 'file', ref: await store.putFile(doc, f), name }, a = add(fields, at, !p); void giveCover(a.doc, a.id, fields, f) }
   } catch (e) { failed(e instanceof Away ? words.needsNetwork : words.cannotOpenFile) }
+}
+/** Too big for a device: it goes to the far storage by itself, and its card comes when it has arrived, so there is never one that leads to nothing. */
+async function addBig(f: Blob, name: string, p: Point, scatter: boolean): Promise<void> {
+  const large = far?.large, there = storages.list().find((s) => s.id === far?.id)?.name?.() ?? ''
+  if (!large) return cannot(words.fileTooBig)
+  if (!store.far?.signedIn()) return cannot(words.bigGoesTo(there), true, words.connectTo(there), () => { far!.signIn().then(connected).then(() => addBig(f, name, p, scatter)).catch(farFailed) })
+  let to = where({ type: 'file' }, p, scatter)
+  // of a video a moment is enough; anything else would be read whole
+  const seen = kindOf(name) === 'video' || f.size < 50e6 ? cover(f, name) : null
+  try {
+    const { send } = await import('./ui/sending.ts'), way = await send(large, to.doc, f, name)
+    if (!way) return
+    if (to.at['parent'] !== DUMP && !findSpace(root, String(to.at['parent']))) to = { doc: MAP, at: { parent: DUMP, z: Date.now() } } // the space is gone meanwhile
+    const pic = await seen?.then((c) => c && shrink(c, 640)).catch(() => null)
+    putAt({ type: 'file', name, big: way, ...(pic && { cover: await store.putFile(to.doc, pic.blob), aspect: pic.aspect }) }, to); keepWith(store, way, to.doc)
+  } catch (e) { farFailed(e) }
 }
 async function paste(p: Point | null = null): Promise<void> {
   closeMenu()
@@ -1473,6 +1502,7 @@ async function introduce(): Promise<void> {
 let far: StorageProvider | null = null
 const watch = new Watch(store, MAP, () => far?.sharing)
 store.onSealed = () => cannot(words.onlyLook)
+store.belongs = (doc, way) => belongs(store, doc, way)
 const FAR = 'spaces.far'
 const remembered = (): boolean => { if (demo) return !!store.far; try { return localStorage.getItem(FAR) === far?.id } catch { return false } }
 const ready = (): void => { far?.prepare?.().catch(() => {}) }

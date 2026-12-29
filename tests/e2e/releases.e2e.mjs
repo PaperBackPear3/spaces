@@ -33,6 +33,7 @@ test('releases: what others wrote is there with its licence', async ({ fresh, pa
   const { dependencies } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')); await fresh.tap(fresh.button('Profilo e impostazioni'))
   const link = page.locator('#licences'), a = await page.request.get(new URL(await link.getAttribute('href'), page.url()).href), text = await a.text()
   for (const [n, v] of Object.entries(dependencies)) expect(text).toContain(`${n} ${v} - `)
-  for (const t of ['GNU LESSER GENERAL PUBLIC LICENSE', 'GNU GENERAL PUBLIC LICENSE', 'SIL OPEN FONT LICENSE', 'Apache License']) expect(text).toContain(t)
+  for (const t of ['GNU LESSER GENERAL PUBLIC LICENSE', 'GNU GENERAL PUBLIC LICENSE', 'SIL OPEN FONT LICENSE', 'Apache License', 'github.com/strukturag/libheif/tree/', 'github.com/strukturag/libde265/tree/', 'core-js', 'pako']) expect(text).toContain(t)
+  expect(text, 'the licence of fonts that the app does not carry').not.toContain('LIBERATION FONT SOFTWARE')
   await link.scrollIntoViewIfNeeded(); expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)
 })

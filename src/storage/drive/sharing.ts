@@ -1,4 +1,4 @@
-import type { Sharing } from '../../ports/storage.ts'
+import type { Large, Sharing } from '../../ports/storage.ts'
 import { words } from '../../core/words.ts'
 import { readToken, type Browser } from './browser.ts'
 import { FOLDER_TYPE, PERSONAL, type Documents } from './documents.ts'
@@ -30,8 +30,8 @@ const parse = (invite: string): Pair | null => {
   return m ? { doc: m[1]!, pack: m[2]! } : null
 }
 
-export function sharing(o: { browser: Browser; session: Session; http: Http; documents: Documents; config: Config }): { sharing: DriveSharing; finishRedirect(): Promise<Returned | null> } {
-  const { browser, session, http, documents, config } = o
+export function sharing(o: { browser: Browser; session: Session; http: Http; documents: Documents; large: Large; config: Config }): { sharing: DriveSharing; finishRedirect(): Promise<Returned | null> } {
+  const { browser, session, http, documents, large, config } = o
   const page = redirectPicker(browser, config.clientId)
   /** The invite whose files were just chosen in Google's page, when only the sign-in is missing. */
   let chosen = ''
@@ -47,9 +47,11 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
       documents.put({ doc: id, kind: 'folder' }, folder)
     }
     for (const [f, label] of [[g.doc, `${name}.json`], [g.pack, `${words.mapPictures(name)}.pack`]] as const) {
-      if (f.parents?.includes(folder.id)) continue
-      await http.change(f.id, { name: label }, { addParents: folder.id, ...(f.parents?.length && { removeParents: f.parents.join(',') }) })
+      const told = f !== g.doc || f.appProperties?.['folder'] === folder.id, appProperties = { folder: folder.id }
+      if (f.parents?.includes(folder.id)) { if (!told) await http.change(f.id, { appProperties }); continue }
+      await http.change(f.id, { name: label, ...(!told && { appProperties }) }, { addParents: folder.id, ...(f.parents?.length && { removeParents: f.parents.join(',') }) })
     }
+    await large.hold(id, g.all.filter((f) => f.appProperties?.['kind'] === 'big').map((f) => `drive.${f.id}`))
     if (!folder.webViewLink) throw new DriveError(words.noSharingPage)
     const here = browser.location()
     return { folder: folder.id, page: folder.webViewLink, link: `${here.origin}${here.pathname}#invite=drive.${g.doc.id}.${g.pack.id}` }

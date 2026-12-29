@@ -8,6 +8,8 @@ const HOST = 'https://www.googleapis.com'
 const SMALL = 5 * 1024 * 1024
 const TRIES = 5
 const LONGEST_WAIT = 60_000
+/** Drive wants multiples of 256 KB. Small enough for a slow line to get one through in time, and to lose little when it drops. */
+const PIECE = 8 * 1024 * 1024
 
 export interface DriveFile {
   readonly id: string
@@ -26,7 +28,7 @@ export interface DriveFile {
 }
 const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,ownedByMe,trashed,parents,webViewLink,appProperties,permissions(id,displayName,type,deleted)'
 
-interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean }
+interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean; /** Half of something is an answer too. */ part?: boolean }
 
 export type Http = ReturnType<typeof http>
 
@@ -49,7 +51,7 @@ export function http(browser: Browser, session: Session | { readonly key: string
         signal: AbortSignal.timeout(o.slow ? 300_000 : 30_000),
       })
     } catch (e) { throw offline(e) }
-    if (r.ok) return r
+    if (r.ok || (o.part && r.status === 308)) return r
     if (r.status === 401 && !('key' in session)) session.expire(token)
     const error = await fromResponse(r)
     throw isBusy(error) ? new Busy(error, retryAfter(r, browser.now())) : error
@@ -94,6 +96,36 @@ export function http(browser: Browser, session: Session | { readonly key: string
     return file(call(path, { method, query: { uploadType: 'multipart', fields: FIELDS }, headers: { 'Content-Type': `multipart/related; boundary=${edge}` }, body, slow: true }))
   }
 
+  /**
+   * A big one, piece by piece: what has arrived is not sent again. The file appears only when the last piece is there,
+   * so one left halfway leaves nothing. `null` when `stop` says so.
+   */
+  async function sendInPieces(meta: object, content: Blob, progress?: (part: number) => void, stop?: () => boolean): Promise<DriveFile | null> {
+    const start = await call('/upload/drive/v3/files', {
+      method: 'POST', query: { uploadType: 'resumable', fields: FIELDS },
+      headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': content.type || 'application/octet-stream', 'X-Upload-Content-Length': String(content.size) }, body: JSON.stringify(meta),
+    }), to = start.headers.get('Location'), all = content.size
+    if (!to) throw new DriveError(words.driveRefused, { cause: new Error('no upload address') })
+    let from = 0, failures = 0, ask = false
+    for (;;) {
+      if (stop?.()) return null
+      const end = Math.min(from + PIECE, all), body = ask ? '' : content.slice(from, end)
+      try {
+        const r = await once(to, { method: 'PUT', part: true, slow: true, body, headers: { 'Content-Range': ask ? `bytes */${all}` : `bytes ${from}-${end - 1}/${all}` } })
+        if (r.status !== 308) return await r.json() as DriveFile
+        const got = /-(\d+)$/.exec(r.headers.get('Range') ?? '')
+        // no answer about how much has arrived: after a piece that went well, all of it; when asking, nothing
+        from = got ? Number(got[1]) + 1 : ask ? 0 : end
+        ask = false; failures = 0; progress?.(from / all)
+      } catch (e) {
+        const lost = e instanceof Busy || (e instanceof DriveError && e.reason === 'offline')
+        if (!lost || ++failures === TRIES) throw e instanceof Busy ? e.error : e
+        await browser.wait(Math.max(e instanceof Busy ? e.after : 0, 500 * 2 ** failures * (0.5 + browser.random() / 2)))
+        ask = true // some of it may have arrived all the same
+      }
+    }
+  }
+
   const get = (id: string, fields = FIELDS) => file(call(`/drive/v3/files/${id}`, { query: { fields } }))
 
   return {
@@ -121,6 +153,7 @@ export function http(browser: Browser, session: Session | { readonly key: string
         throw e
       }
     },
+    sendInPieces,
     replace: (id: string, content: Blob) => upload('PATCH', id, content),
     change: (id: string, meta: object, query: Record<string, string> = {}) =>
       file(call(`/drive/v3/files/${id}`, { method: 'PATCH', query: { ...query, fields: FIELDS }, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(meta) })),
