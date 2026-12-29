@@ -28,7 +28,7 @@ export function documents(http: Http, session: Session) {
   const queues = new Map<string, Promise<unknown>>()
   /** The last pack written, so that adding ten images does not download it ten times. */
   let last: { id: string; rev: string; content: Blob } | undefined
-  let me: Promise<string> | undefined
+  let me: ReturnType<Http['me']> | undefined
   let account = 0
 
   /** Changes to one document go one at a time, or two images added together would overwrite each other. */
@@ -38,10 +38,11 @@ export function documents(http: Http, session: Session) {
     return p
   }
 
-  function mine(): Promise<string> {
+  function whoami(): ReturnType<Http['me']> {
     if (account !== session.count()) { account = session.count(); known.clear(); me = undefined }
     return me ??= http.me().catch((e) => { me = undefined; throw e })
   }
+  const mine = async (): Promise<string> => (await whoami()).permissionId
 
   function put(label: Label, f: DriveFile): void {
     const g = known.get(label.doc) ?? { all: [] }
@@ -139,6 +140,16 @@ export function documents(http: Http, session: Session) {
   return {
     mine, lookup, stat, put, content, readIndex,
     remember(f: DriveFile, l: Label): void { labels.set(f.id, l); put(l, f) },
+
+    /** Google gives the address when there is no name. */
+    async accountName(): Promise<string | undefined> { const n = (await whoami()).displayName?.trim(); return n && !n.includes('@') ? n : undefined },
+
+    /** Only what is mine: the others' files take their own room. */
+    async used(): Promise<number> {
+      await whoami()
+      if (!known.size) await refresh()
+      return [...known.values()].flatMap((g) => g.all).reduce((sum, f) => sum + (f.ownedByMe ? Number(f.size ?? 0) : 0), 0)
+    },
 
     async list(): Promise<Entry[]> {
       const who = await mine()

@@ -126,6 +126,10 @@ export interface Words {
   readonly exampleOnly: string
   savedAlsoOn(storage: string): string
   readonly savedHere: string
+  usedHere(size: string): string
+  usedAlsoOn(size: string, storage: string): string
+  /** An invitation, not a warning: shown until the storage is connected. */
+  connectHint(storage: string): string
   readonly syncing: string
   /** `when` is already in words: "now", "2 minutes ago". */
   synced(when: string): string

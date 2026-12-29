@@ -30,3 +30,15 @@ test('backup: a copy brings everything back on another device', async ({ fresh, 
 test('sync: with nothing connected there is nothing to tell', async ({ fresh, page }) => {
   await fresh.tap(fresh.button('Profilo e impostazioni')); await expect(page.locator('#dataText')).toBeVisible(); await expect(page.locator('#sync')).toBeHidden()
 })
+
+test('drive hint: only where drive can be connected', async ({ hands, page }) => {
+  await hands.tap(hands.button('Profilo e impostazioni')); await expect(page.locator('#dataText')).toBeVisible(); await expect(page.locator('#connectHint')).toBeHidden(); await expect(page.locator('#used')).toBeHidden()
+})
+
+test('settings: nothing moves from under the finger', async ({ fresh, page }) => {
+  // a slow device: the number comes long after the page
+  await page.evaluate(() => { navigator.storage.estimate = () => new Promise((ok) => setTimeout(() => ok({ usage: 4_200_000 }), 400)) })
+  await page.waitForFunction(() => [...document.fonts].filter((f) => f.status === 'loaded').length >= 3) // by itself, before anybody opens the page
+  await fresh.tap(fresh.button('Profilo e impostazioni')); const top = () => fresh.button('Scarica una copia').boundingBox().then((b) => b.y), before = await top()
+  await expect(page.locator('#used')).toHaveText('Spazio usato qui: 4,2 MB'); expect(await top()).toBe(before)
+})

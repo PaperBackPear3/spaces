@@ -13,6 +13,8 @@ export interface SettingsHost {
   far(): { name: string; connected: boolean; connect(): void } | null
   /** How it is going with the far storage. Null when none has ever been connected. */
   sync(): Sync | null
+  /** Bytes, where they are known. */
+  used(): Promise<{ here?: number; far?: number }>
   readonly languages: readonly { readonly id: string; readonly name: string }[]
   setLanguage(id: string): void
   /** What a gesture on an empty spot can do, and which one it does. */
@@ -41,7 +43,9 @@ export function openSettings(host: SettingsHost): void {
 
   const far = host.far()
   $('dataText').textContent = host.demo ? words.exampleOnly : far?.connected ? words.savedAlsoOn(far.name) : words.savedHere
-  showSync(host)
+  showSync(host); void showUsed(host)
+  const hint = $('connectHint'), missing = far && !far.connected && !host.sync()
+  hint.hidden = !missing; hint.textContent = missing ? words.connectHint(far.name) : ''
   const pick = document.createElement('input')
   pick.type = 'file'; pick.accept = 'application/json,.json'
   pick.onchange = () => { const f = pick.files?.[0]; if (f) host.importAll(f) }
@@ -63,6 +67,26 @@ export function openSettings(host: SettingsHost): void {
   // read only by who opens this page, so the list of versions can grow without weighing on the map
   void import('../releases.ts').then(({ releases }) => $('news').replaceChildren(...newsIn(releases[0]!, language.id).map((n) => { const li = document.createElement('li'); li.textContent = n; return li })), () => {})
   page.hidden = false
+}
+
+const inWords = (bytes: number): string => {
+  const [n, unit] = bytes < 1e6 ? [bytes / 1e3, 'kilobyte'] : bytes < 1e9 ? [bytes / 1e6, 'megabyte'] : [bytes / 1e9, 'gigabyte']
+  return new Intl.NumberFormat(language.id, { style: 'unit', unit, maximumFractionDigits: n < 10 && unit !== 'kilobyte' ? 1 : 0 }).format(n)
+}
+/** The last known, so the page opens already whole: a line that arrives later would move the buttons from under the finger. */
+let known: { here?: number; far?: number } = {}
+function writeUsed(host: SettingsHost): void {
+  const p = $('used'), { here, far } = known, there = host.far()
+  p.hidden = host.demo
+  // short lines, one for each place, so they never wrap; what cannot be known is not said, but keeps its place
+  p.style.visibility = here === undefined ? 'hidden' : ''
+  p.textContent = (here === undefined ? '\u00a0' : words.usedHere(inWords(here))) + (there?.connected ? `\n${far === undefined ? '\u00a0' : words.usedAlsoOn(inWords(far), there.name)}` : '')
+}
+/** Called also while the page is closed, whenever the number may have changed. */
+export async function showUsed(host: SettingsHost): Promise<void> {
+  writeUsed(host)
+  known = await host.used().catch(() => ({}))
+  writeUsed(host)
 }
 
 /** "now", "2 minutes ago", in the language in use. */

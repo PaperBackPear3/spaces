@@ -1,0 +1,181 @@
+# Come si comporta ogni cosa
+
+L'elenco di tutti i gesti, su ogni cosa e in ogni pagina. Serve a controllare: prima di aggiungere qualcosa si guarda qui, e se un gesto fa una cosa diversa dalla regola è un errore, oppure va scritto tra le eccezioni con il motivo.
+
+Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e non c'è ancora. Tra parentesi quadre la prova che lo controlla: `tests/unit/behaviour.test.ts` verifica che esista davvero.
+
+## Le regole, valide ovunque
+
+| Gesto | Cosa fa, sempre |
+|---|---|
+| **Un tocco** | La usa: uno spazio si apre, a un gioco si gioca. Se non c'è niente da usare, mostra le azioni attorno |
+| **Due tocchi** | La prima delle sue azioni |
+| **Tieni premuto**, o tasto destro | Le azioni attorno: quattro al massimo, la prima è la principale, l'ultima la toglie |
+| **Trascina** (con il dito dopo aver tenuto premuto, con il mouse subito) | La sposta |
+| **Lasciala sopra** qualcosa | Ci entra. Fermandosi sopra senza lasciare, si apre |
+| **Lancia** fuori dallo schermo | La toglie |
+| **Maniglia**, o due dita su quella scelta | La ingrandisce. Foto e disegni ruotano anche |
+| **Trascina il vuoto**, pizzica, rotella | Muove la mappa, avvicina e allontana |
+| **Annulla** | Riporta indietro l'ultima modifica, per 30 secondi |
+| **Esc** | Un passo indietro: chiude quello che è aperto, poi esce dallo spazio |
+| **La X** in alto a destra | Chiude una pagina. È sempre in vista |
+
+Due conseguenze:
+- Niente si muove da sotto il dito: se qualcosa deve cambiare misura o posto, aspetta la fine del gesto.
+- "Togliere" non chiede conferma, perché si può annullare.
+
+## Le cose sulla mappa
+
+| Cosa | Un tocco | Due tocchi | Azioni attorno, in ordine |
+|---|---|---|---|
+| **Spazio** | Entra | Entra | Apri · Rinomina · Colora · Elimina (se è di altri: Togli) |
+| **Nota** | Azioni | Scrive | Scrivi · Colora · Copia · Elimina |
+| **Link** | Azioni | Apre il sito | Apri · Copia · Elimina |
+| **Foto** | Azioni | Avvicina | Avvicina · Salva · Elimina |
+| **Disegno** | Azioni | Avvicina | Avvicina · Elimina |
+| **File** | Azioni | Salva | Salva · Elimina |
+| **Gioco** | Fa la mossa. Se è piccolo, prima si avvicina | Due mosse | Rigioca · Elimina |
+| **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Elimina |
+
+Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
+
+- ✓ Azioni e ordine [same: every kind of thing, its choices in order]
+- ✓ Due tocchi [same: two taps do the first choice]
+- ✓ Tieni premuto e tocco danno le stesse azioni [around: holding does the same, and nothing moves] [around: with a mouse, drag at once and right click]
+- ✓ Trascina, anche dentro e fuori da uno spazio [move: into an inner space, one gesture] [move: outside, stopping on the title, one gesture] [move space: into another one, with everything inside]
+- ✓ Lancia [throw: a thing thrown away is deleted] [throw: a space too]
+- ✓ Maniglia e due dita [same: everything can be made bigger, only pictures turn] [shape: two fingers on a picture just touched]
+- ✓ Annulla [same: undo brings back every kind of change]
+- **0.5** Attorno a uno spazio **Fissa** prende il posto di Rinomina: il nome si cambia toccando il titolo, da dentro. *Da confermare.*
+
+## Un punto vuoto
+
+| Gesto | Cosa fa |
+|---|---|
+| Un tocco | Chiude quello che è aperto |
+| Due tocchi | Apre il menu lì. Si cambia nelle impostazioni |
+| Tieni premuto | Crea uno spazio lì. Si cambia nelle impostazioni |
+| Tasto destro | Apre il menu lì |
+
+- ✓ [twice: two taps on an empty spot open the menu there] [twice: the settings say what it does] [new space: holding an empty spot, one gesture] [hold: the same as two taps, when chosen on purpose]
+
+## I bottoni sulla mappa
+
+| Bottone | Un tocco | Altri gesti |
+|---|---|---|
+| **+** | Apre il menu | Tieni premuto e scivola su una voce: la sceglie |
+| **Dump** | Apre la pagina | Una cosa lasciata sopra ci entra |
+| **Titolo** dello spazio in cui sei | Cambia il nome | Una cosa tenuta ferma sopra esce dallo spazio |
+| **Freccia** accanto al titolo | Esce | |
+| **Matita** | Colori dello spazio in cui sei | |
+| **Profilo** | Impostazioni | |
+
+- ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
+- **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
+
+## Le pagine
+
+**Dump**
+
+| Gesto | Cosa fa |
+|---|---|
+| Un tocco su una cosa, o tieni premuto | Le azioni attorno: Prendi, poi le sue |
+| Trascina | La pagina svanisce e la cosa è in mano, sulla mappa |
+| Lancia | La elimina |
+
+- ✓ [dump: the same choices, around the thing] [dump: dragged onto the map]
+- **0.5** Due tocchi: la sua azione principale, come sulla mappa. Oggi non fanno niente in più di uno.
+- **0.5** Due tocchi su un punto vuoto: il menu, con le voci che possono stare nel dump. Oggi non fanno niente.
+
+**Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti.
+
+- ✓ [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger]
+
+**Colori.** Un tocco applica subito, e la barra resta aperta per provarne un altro. Un tocco sulla mappa la chiude. **Disegno.** Il dito disegna, due dita muovono la mappa, Fatto conclude.
+
+- ✓ [color: for everybody in two taps] [draw: two taps and you draw]
+
+## Tastiera e mouse
+
+| Tasto | Cosa fa |
+|---|---|
+| Una lettera | Comincia una nota dove si trova il mouse |
+| Incolla | Mette lì quello che è stato copiato |
+| Ctrl o Cmd + Z | Annulla |
+| Frecce, + e − | Muovono la mappa, avvicinano e allontanano |
+| Esc | Un passo indietro |
+
+- ✓ [keyboard: typing starts a note where the mouse is] [keyboard: paste goes where the mouse is] [keyboard: shortcuts do not write]
+- **0.5** Con una cosa scelta: Invio fa la sua prima azione, Canc la toglie. Oggi non fanno niente.
+- **0.5** Il tasto indietro del telefono fa come Esc. Oggi esce dall'app.
+
+## Fissati (0.5)
+
+Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde come lo spazio.
+
+**Crearne uno**, tre modi per la stessa cosa: trascina uno spazio sulla riga in basso, scegli Fissa tra le sue azioni, oppure tocca la puntina accanto al titolo. Al massimo cinque.
+
+| Gesto sul tondo | Cosa fa |
+|---|---|
+| Un tocco | Entra, alla profondità in cui l'avevi lasciato |
+| Due tocchi | Entra |
+| Tieni premuto, o tasto destro | Apri · Insieme · Colora · **Sgancia** |
+| Trascina lungo la riga | Cambia l'ordine |
+| Trascina sulla mappa | Lo apre accanto a quello che stai guardando |
+| Lascia una cosa sopra | Ci entra. Fermandosi sopra, si apre |
+| Lancia | Lo sgancia |
+
+Da un tondo non si elimina mai lo spazio: si toglie solo il tondo. Lo spazio resta dov'è.
+
+## Insieme (0.5)
+
+Più spazi sullo schermo nello stesso momento. Ogni riquadro **è la mappa**, solo più piccola: dentro valgono tutti i gesti di sempre, dal primo tocco.
+
+**Aprirlo:** il tasto accanto ai tondi li apre tutti, oppure trascina un tondo sulla mappa. Al massimo quattro.
+
+| Gesto | Cosa fa |
+|---|---|
+| Dentro un riquadro | Come sulla mappa. Il riquadro in cui lavori cresce, a gesto finito |
+| Trascina una cosa da un riquadro all'altro | La sposta in quello spazio |
+| Allontana | Si ferma quando lo spazio riempie il riquadro. Non ne esce, così due riquadri non mostrano mai lo stesso posto |
+
+| Gesto sul titolo del riquadro | Cosa fa |
+|---|---|
+| Un tocco | Il riquadro cresce |
+| Due tocchi | Resta solo quello, a tutto schermo |
+| Tieni premuto, o tasto destro | Da solo · Fissa o Sgancia · Chiudi |
+| Trascina | Lo scambia di posto con un altro |
+| Lancia | Lo chiude |
+
+Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi lavorando.
+
+## Mattonelle e aspetti (0.5)
+
+- Una mattonella è uno spazio: stessi gesti e stesse azioni.
+- Trascinata **al centro** di un'altra ci entra, come ovunque. **Sul bordo** tra due, prende quel posto.
+- Trascinando il vuoto ci si ferma sempre su una mattonella intera.
+- Un aspetto nella barra: un tocco lo applica. Due tocchi, o tieni premuto, per modificarlo.
+
+## Eccezioni, con il motivo
+
+- **Giochi e calendario:** due tocchi sono due mosse. Aspettare per capire se arriva il secondo renderebbe lento il gioco.
+- **Tasto destro su un punto vuoto:** apre sempre il menu, anche se tenere premuto fa altro. Con il mouse è quello che ci si aspetta.
+- **Uno spazio non va nel dump:** il dump tiene cose singole. *Oggi, lasciato su quel bottone, finisce sulla mappa lì sotto.*
+- **Uno spazio condiviso non entra in un altro:** cambierebbe chi lo vede [move space: a shared one stays where the others see it].
+- **Nel dump non c'è la maniglia:** la misura si sceglie sulla mappa.
+
+## Dove il prototipo della 0.5 non rispetta ancora le regole
+
+Letto nel codice del prototipo il 29 dicembre. Una riga si toglie quando è a posto.
+
+1. **Tondi:** tenerli premuti li ingrandisce invece di mostrare le azioni, trascinarli sceglie un altro tondo invece di spostarli. Non si riordinano e non si lanciano.
+2. **Riquadri:** il primo tocco li sceglie soltanto e va perso. Crescono sotto il dito. Il titolo non risponde.
+3. **Riquadri:** allontanando, tutti tornano alla stessa mappa.
+4. **Mattonelle:** trascinarne una sopra un'altra le scambia, mentre negli altri aspetti ci entra.
+5. **Punto vuoto:** tenere premuto crea sempre uno spazio.
+6. **Due dita** su una cosa scelta muovono la mappa invece di ingrandirla. Le foto non ruotano.
+7. **Colora** su una nota passa al colore dopo, invece di farlo scegliere.
+8. **Titolo:** toccarlo non cambia il nome.
+9. **+:** non si può tenere premuto e scivolare.
+10. **Tastiera:** risponde solo Esc.
+11. **Aspetti:** toccare di nuovo quello scelto apre la modifica, anche dopo minuti.

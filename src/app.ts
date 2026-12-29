@@ -29,7 +29,7 @@ import { drawHand } from './ui/hand.ts'
 import { icons } from './ui/icons.ts'
 import { pick } from './ui/pick.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
-import { avatar, openSettings, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
+import { avatar, openSettings, showSync, showUsed, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { $, button, crayonButton, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
@@ -940,6 +940,11 @@ const settings: SettingsHost = {
     if (error !== null) return { state: 'failed', why: error instanceof Error ? error.message : String(error) }
     return at === null || (busy && store.pending) ? { state: 'busy' } : { state: 'done', at }
   },
+  async used() {
+    if (demo) return {}
+    const [here, there] = await Promise.all([navigator.storage?.estimate?.().then((e) => e.usage, () => undefined), store.far?.signedIn() ? store.far.used?.().catch(() => undefined) : undefined])
+    return { ...(here !== undefined && { here }), ...(there !== undefined && { far: there }) }
+  },
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
   gesture(g) { const on = gestureOf(g); return [{ id: 'ask', name: words.askMe }, ...entries().map((e) => ({ id: e.id, name: e.full ?? e.label }))].map((c) => ({ ...c, on: c.id === on })) },
   setGesture(g, id) { change(MAP, 'me', { [g]: id }) },
@@ -989,7 +994,15 @@ async function connected(): Promise<void> {
   try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
   if (store.far !== far) store.connect(far)
   showFar(); if (!$('settings').hidden) openSettings(settings)
-  await store.sync(); void introduce(); images.retry(); redraw()
+  await store.sync(); await takeName(); void introduce(); images.retry(); redraw()
+}
+/** After the first round: my map, from another device, may already have the name I chose. */
+async function takeName(): Promise<void> {
+  if (settings.profile().name) return
+  const name = await far!.accountName?.().catch(() => undefined)
+  if (!name || settings.profile().name) return
+  change(MAP, 'me', { name: [...name].slice(0, 30).join('') }); avatar(settings)
+  if (!$('settings').hidden) openSettings(settings)
 }
 // signIn first, with nothing before it: Google's window opens only straight from the tap
 function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), failed) }
@@ -1031,7 +1044,7 @@ async function startFar(): Promise<void> {
 }
 const POLL = 15_000
 setInterval(() => { if (!document.hidden && store.far) { showFar(); void store.sync(); tellSync() } }, POLL)
-function tellSync(): void { if (!$('settings').hidden) showSync(settings) }
+function tellSync(): void { if (!$('settings').hidden) showSync(settings); if (!store.syncState.busy) void showUsed(settings) }
 store.onSync = tellSync
 for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSync(); if (navigator.onLine) void store.sync() })
 
@@ -1117,12 +1130,14 @@ document.addEventListener('visibilitychange', () => { meet(); void (document.hid
 addEventListener('pagehide', () => { company?.room?.leave(); company = null; void store.flush() })
 addEventListener('resize', resize)
 resize()
-document.fonts.load('600 20px "Playpen Sans"').then(() => document.fonts.load('600 20px Figtree')).then(() => { forgetWraps(); redraw() }, () => {})
+// the last one is for the pages of words: arriving when they open, it would move every line
+document.fonts.load('600 20px "Playpen Sans"').then(() => Promise.all(['600 20px Figtree', '400 20px Figtree'].map((f) => document.fonts.load(f)))).then(() => { forgetWraps(); redraw() }, () => {})
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !demo) {
   void navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active?.postMessage('fill'))
 }
 
 startFar().catch(failed)
+void showUsed(settings)
 
 /** Read only: what a test, or a curious person in the console, can know about the map. */
 const state = () => {
@@ -1137,3 +1152,6 @@ const state = () => {
 }
 declare global { interface Window { spaces: { state: typeof state; flush: () => Promise<void> } } }
 window.spaces = { state, flush: () => store.flush() }
+
+// several copies can be open at once: while developing, each says which one it is
+if (import.meta.env.DEV) { const v = document.createElement('div'); v.id = 'copy'; v.textContent = `${__VERSION__} dev`; document.body.append(v) }

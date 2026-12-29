@@ -125,6 +125,18 @@ test('people have names, never addresses', async () => {
   assert.ok(!JSON.stringify([await anna.s.list(), await bruno.s.list(), await anna.s.read(id)]).includes('@'))
 })
 
+test('the account has a name, never an address, and says how much room is mine', async () => {
+  const { d, anna, bruno, id } = await together()
+  assert.equal(await anna.s.accountName!(), 'ANNA')
+  d.share(kindOf(d, 'doc')[0]!.id, 'nameless')
+  const nameless = await seat(d, 'nameless')
+  assert.equal(await nameless.s.accountName!(), undefined)
+  const before = await anna.s.used!(), mine = [...d.files.values()].filter((f) => f.owner === 'anna').reduce((n, f) => n + f.content.length, 0)
+  assert.equal(before, mine); assert.ok(before > 0)
+  await anna.s.putFile(id, 'r1', new Blob(['x'.repeat(5000)])); assert.ok(await anna.s.used!() >= before + 5000)
+  assert.equal(await bruno.s.used!(), [...d.files.values()].filter((f) => f.owner === 'bruno').reduce((n, f) => n + f.content.length, 0), 'what others own takes none of my room')
+})
+
 test('removing is for the owner', async () => {
   const { d, anna, bruno, id } = await together()
   await bruno.s.remove(id)

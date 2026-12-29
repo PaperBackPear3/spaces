@@ -125,3 +125,39 @@ test('sync: the settings tell how it is going', async ({ person }) => {
   await expect(line).toContainText('Non ancora sincronizzato'); await expect(line).toContainText('Lo spazio su Google Drive è finito')
   refusing = false; await sync(anna); await expect(line).toHaveText('Tutto sincronizzato, ora')
 })
+
+const connect = async (who) => { await who.tap(who.button('Profilo e impostazioni')); await who.tap(who.button('Collega Google Drive')); await expect(who.page.locator('#sync')).toHaveText('Tutto sincronizzato, ora') }
+const nameOf = (who) => who.page.getByLabel('Il tuo nome')
+
+test('name: it comes from the account', async ({ person }) => {
+  const anna = await person('anna'); await connect(anna)
+  await expect(nameOf(anna)).toHaveValue('ANNA'); await expect(anna.page.locator('#me span')).toHaveText('A')
+})
+
+test('name: the one I wrote stays', async ({ person }) => {
+  const anna = await person('anna'); await anna.tap(anna.button('Profilo e impostazioni')); await anna.tap(nameOf(anna)); await anna.page.keyboard.type('Nina'); await anna.page.keyboard.press('Enter')
+  await anna.tap(anna.button('Collega Google Drive')); await expect(anna.page.locator('#sync')).toHaveText('Tutto sincronizzato, ora'); await anna.page.waitForTimeout(300); await expect(nameOf(anna)).toHaveValue('Nina')
+})
+
+test('name: an address is never taken', async ({ person }) => {
+  const nobody = await person('nameless'); await connect(nobody); await nobody.page.waitForTimeout(300); await expect(nameOf(nobody)).toHaveValue('')
+})
+
+test('space used: here and on drive, and it follows what is added', async ({ person }) => {
+  const anna = await person('anna'), line = anna.page.locator('#used')
+  await anna.hold(await anna.emptySpot()); await connect(anna)
+  await expect(line).toHaveText(/^Spazio usato qui: .+\s+Su Google Drive: .+$/); const before = await line.textContent()
+  await anna.page.locator('#file').setInputFiles({ name: 'appunti.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(3_000_000, 7) })
+  await expect(async () => { await sync(anna); expect(await line.textContent()).toMatch(/Su Google Drive: 3(,\d)?\s?MB$/) }).toPass({ timeout: 8000 }); expect(await line.textContent()).not.toBe(before)
+})
+
+test('space used: unknown is not shown', async ({ person }) => {
+  const anna = await person('anna'); await anna.page.evaluate(() => { navigator.storage.estimate = async () => { throw new Error('no') } })
+  await anna.tap(anna.button('Profilo e impostazioni')); await anna.page.waitForTimeout(200); await expect(anna.page.locator('#used')).toBeHidden()
+})
+
+test('drive hint: shown until connected, gone afterwards', async ({ person }) => {
+  const anna = await person('anna'), hint = anna.page.locator('#connectHint')
+  await expect(hint).toBeHidden(); await anna.tap(anna.button('Profilo e impostazioni')); await expect(hint).toContainText('Collega Google Drive per avere spazio condiviso')
+  await anna.tap(anna.button('Collega Google Drive')); await expect(anna.page.locator('#sync')).toHaveText('Tutto sincronizzato, ora'); await expect(hint).toBeHidden()
+})

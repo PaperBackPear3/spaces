@@ -58,7 +58,7 @@ export class FakeDrive {
     const people = new Map([[f.owner, 'owner'], ...f.parents.flatMap((p) => [...this.files.get(p)?.shared ?? []]), ...f.shared])
     return {
       id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user,
-      ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}` }),
+      ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}`, size: String(f.content.length) }),
       webViewLink: `https://drive.google.com/fake/${f.id}`,
       ...(f.owner === user && { parents: f.parents }),
       ...((!this.hideLabels || f.owner === user) && { appProperties: f.appProperties }),
@@ -83,7 +83,7 @@ export class FakeDrive {
 
   #answer(user: string, method: string, u: URL, headers: Headers, body: Uint8Array): Response {
     const path = u.pathname.replace(/^(\/upload)?\/drive\/v3\//, ''), q = u.searchParams, upload = u.pathname.startsWith('/upload/')
-    if (path === 'about') return Response.json({ user: { permissionId: `p-${user}`, emailAddress: mail(user) } })
+    if (path === 'about') return Response.json({ user: { permissionId: `p-${user}`, displayName: user === 'nameless' ? mail(user) : user.toUpperCase(), emailAddress: mail(user) } })
     if (path === 'files/generateIds') {
       const ids = Array.from({ length: Number(q.get('count')) }, () => `fakeid${String(++this.#n).padStart(8, '0')}`)
       for (const id of ids) this.#ids.add(id)

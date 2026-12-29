@@ -12,6 +12,8 @@ const LONGEST_WAIT = 60_000
 export interface DriveFile {
   readonly id: string
   readonly mimeType: string
+  /** Bytes, as text. Folders have none. */
+  readonly size?: string
   readonly createdTime: string
   readonly modifiedTime?: string
   readonly headRevisionId?: string
@@ -22,7 +24,7 @@ export interface DriveFile {
   readonly appProperties?: Readonly<Record<string, string>>
   readonly permissions?: readonly { readonly id: string; readonly displayName?: string; readonly type: string; readonly deleted?: boolean }[]
 }
-const FIELDS = 'id,mimeType,createdTime,modifiedTime,headRevisionId,ownedByMe,trashed,parents,webViewLink,appProperties,permissions(id,displayName,type,deleted)'
+const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,ownedByMe,trashed,parents,webViewLink,appProperties,permissions(id,displayName,type,deleted)'
 
 interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean }
 
@@ -127,8 +129,8 @@ export function http(browser: Browser, session: Session) {
       try { b = await r.blob() } catch (e) { throw offline(e) }
       return part && r.status === 200 ? b.slice(from, to + 1) : b
     },
-    /** The id under which this person appears in `permissions`. */
-    me: async () => (await (await call('/drive/v3/about', { query: { fields: 'user(permissionId)' } })).json() as { user: { permissionId: string } }).user.permissionId,
+    /** The id under which this person appears in `permissions`, and the name of their account. */
+    me: async () => (await (await call('/drive/v3/about', { query: { fields: 'user(permissionId,displayName)' } })).json() as { user: { permissionId: string; displayName?: string } }).user,
   }
 }
 

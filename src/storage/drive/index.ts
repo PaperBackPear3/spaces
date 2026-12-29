@@ -20,11 +20,11 @@ export function drive(config: Config, browser: Browser = realBrowser()): DrivePr
   const s = session(browser, config.clientId)
   const h = http(browser, s)
   const d = documents(h, s)
-  const { list, read, write, remove, putFile, getFile, listFiles, board } = d
+  const { list, read, write, remove, putFile, getFile, listFiles, board, accountName, used } = d
   return {
     id: 'drive',
     prepare: s.prepare, signIn: s.signIn, signedIn: s.signedIn,
-    list, read, write, remove, putFile, getFile, listFiles, board,
+    list, read, write, remove, putFile, getFile, listFiles, board, accountName, used,
     ...sharing({ browser, session: s, http: h, documents: d, config }),
   }
 }
