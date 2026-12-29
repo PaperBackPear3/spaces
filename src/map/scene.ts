@@ -11,6 +11,8 @@ export const DUMP = 'dump'
 
 export interface Thing { readonly o: Obj; readonly doc: string; readonly x: number; readonly y: number; readonly w: number }
 export interface Face { readonly letter: string; readonly color: string }
+export interface Person { readonly name: string; readonly color: string }
+const NOBODY: ReadonlyMap<string, Person> = new Map()
 export interface Space {
   readonly id: string
   readonly doc: string
@@ -24,6 +26,8 @@ export interface Space {
   readonly people: number
   /** Who is in, only for shared spaces: first letter and colour. */
   readonly faces: readonly Face[]
+  /** The same people by id, with their whole name. */
+  readonly who: ReadonlyMap<string, Person>
   /** False while what is inside has not been read yet: name, colour and place are already right. */
   readonly ready: boolean
   /** Inside its parent, which has radius 1. */
@@ -59,14 +63,14 @@ function parse(d: Doc, rev: number): Parsed {
 
 /** Builds the tree of spaces from the documents. Cheap, and done again only when something changes. */
 export function build(store: Store, colors: readonly string[], heads: ReadonlyMap<string, Head> = new Map()): Space {
-  const root: Space = { id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, parent: null, spaces: [], things: [], people: 1, faces: [], ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1 }
+  const root: Space = { id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1 }
   const map = store.doc(MAP)
   if (!map) return root
-  const add = (o: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, faces: readonly Face[], ready = true): Space => {
+  const add = (o: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
     const s: Space = {
       id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(read(map, `mine_${o.id}`)?.['color']) ?? null,
       // one that has changed document has a new id, and keeps its shape
-      seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, faces, ready, x, y, r, X: 0, Y: 0, R: 0,
+      seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, who, faces: [...who.values()].map(({ name, color }) => ({ letter: ([...name][0] ?? '?').toUpperCase(), color })), ready, x, y, r, X: 0, Y: 0, R: 0,
     }
     parent.spaces.push(s)
     place(s)
@@ -80,21 +84,21 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
     if (o['parent'] === MAP) put(o, MAP, root)
     if (o.type !== 'place') continue
     const at = [num(o['x'], 0), num(o['y'], 0), size(o['r'], 150)] as const
-    if (store.has(id) && !store.loaded(id)) { add({ id, type: 'space', look: o['look'] ?? '', ...heads.get(id) }, id, root, ...at, Math.max(1, store.people(id).length), [], false); continue }
+    if (store.has(id) && !store.loaded(id)) { add({ id, type: 'space', look: o['look'] ?? '', ...heads.get(id) }, id, root, ...at, Math.max(1, store.people(id).length), NOBODY, false); continue }
     const d = store.doc(id), { base, children } = d ? parse(d, store.rev(id)) : NOTHING
     if (!d || !base) continue
     const inside = store.people(id), people = Math.max(1, inside.length), me = read(map, 'me')
-    const faces = people < 2 ? [] : inside.map((p, i): Face => {
-      const who = p.me ? me : read(d, `person_${p.id}`)
-      return { letter: ([...(str(who?.['name']) || p.name)][0] ?? '?').toUpperCase(), color: hex(who?.['color']) ?? colors[(i * 3 + 5) % colors.length]! }
-    })
+    const who = people < 2 ? NOBODY : new Map(inside.map((p, i): [string, Person] => {
+      const o = p.me ? me : read(d, `person_${p.id}`)
+      return [p.id, { name: str(o?.['name']) || p.name, color: hex(o?.['color']) ?? colors[(i * 3 + 5) % colors.length]! }]
+    }))
     const fill = (s: Space, path: ReadonlySet<string>) => {
       for (const c of children.get(s.id) ?? []) {
         if (c.type !== 'space') put(c, id, s)
-        else if (!path.has(c.id)) fill(add(c, id, s, num(c['x'], 0), num(c['y'], 0), size(c['r'], 0.22), people, faces), new Set(path).add(c.id))
+        else if (!path.has(c.id)) fill(add(c, id, s, num(c['x'], 0), num(c['y'], 0), size(c['r'], 0.22), people, who), new Set(path).add(c.id))
       }
     }
-    fill(add(base, id, root, ...at, people, faces), new Set([id]))
+    fill(add(base, id, root, ...at, people, who), new Set([id]))
   }
   root.things.sort((a, b) => num(a.o['z'], 0) - num(b.o['z'], 0))
   return root

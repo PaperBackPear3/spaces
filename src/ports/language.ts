@@ -126,6 +126,12 @@ export interface Words {
   readonly exampleOnly: string
   savedAlsoOn(storage: string): string
   readonly savedHere: string
+  readonly syncing: string
+  /** `when` is already in words: "now", "2 minutes ago". */
+  synced(when: string): string
+  readonly syncOffline: string
+  syncFailed(why: string): string
+  syncStopped(storage: string): string
   connectTo(storage: string): string
   readonly downloadCopy: string
   readonly restoreCopy: string

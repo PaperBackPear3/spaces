@@ -31,15 +31,26 @@ export const note: Content = {
 }
 
 const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return 'link' } }
+/** The picture of a postcard: as tall as it is, within reason, because the document may come from others. */
+const pictureOf = (o: Obj): number => (str(o['ref']) ? Math.min(1.2, Math.max(0.4, num(o['aspect'], 0.56))) * 0.9 + 0.05 : 0)
 export const link: Content = {
   type: 'link',
-  ratio: (c, o, env) => 0.29 + wrap(c, env, str(o['text']), 0.1, 0.76, 3).length * 0.13,
+  ratio: (c, o, env) => pictureOf(o) + 0.29 + wrap(c, env, str(o['text']), 0.1, 0.76, 3).length * 0.13,
   draw(c, o, w, env) {
-    const p = env.theme.palette
+    const p = env.theme.palette, top = pictureOf(o), m = 0.05
     card(c, w, w * this.ratio(c, o, env), p.paper)
-    c.fillStyle = p.players[0]; c.beginPath(); c.arc(w * 0.13, w * 0.125, w * 0.045, 0, 7); c.fill()
-    lines(c, env, [site(str(o['url']))], w, 0.21, 0.155, 0.08, 0.1, p.muted, 400)
-    lines(c, env, wrap(c, env, str(o['text']), 0.1, 0.76, 3), w, 0.09, 0.32, 0.1, 0.13)
+    if (top) {
+      const im = env.image(o.id, str(o['ref']), w), W = w * (1 - 2 * m), H = w * (top - m)
+      c.beginPath(); c.roundRect(w * m, w * m, W, H, w * 0.025)
+      if (im) {
+        // it fills its place: what is too much is cut on both sides
+        const k = Math.min(im.width / W, im.height / H), a = W * k, b = H * k
+        c.save(); c.clip(); c.drawImage(im, (im.width - a) / 2, (im.height - b) / 2, a, b, w * m, w * m, W, H); c.restore()
+      } else { c.fillStyle = p.line; c.fill() }
+    }
+    c.fillStyle = p.players[0]; c.beginPath(); c.arc(w * 0.13, w * (top + 0.125), w * 0.045, 0, 7); c.fill()
+    lines(c, env, [site(str(o['url']))], w, 0.21, top + 0.155, 0.08, 0.1, p.muted, 400)
+    lines(c, env, wrap(c, env, str(o['text']), 0.1, 0.76, 3), w, 0.09, top + 0.32, 0.1, 0.13)
   },
   choices(o, env) {
     const url = str(o['url'])

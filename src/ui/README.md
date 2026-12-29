@@ -2,7 +2,7 @@
 
 The few buttons and panels that float over the map: helpers (`dom.ts`), profile and settings (`settings.ts`), styles. The page itself is `index.html`, without words: it says which ones go where, and `fillPage` puts them in.
 
-`around.ts` places the round buttons: around what is chosen, or around a point of the map for what can be put there. `pick.ts` lets something be picked up from a page that scrolls (the dump). `undo.ts` keeps every change within reach for thirty seconds: that is what makes throwing something off the screen a fair way to delete it. `icons.ts` has every drawing on the buttons.
+`around.ts` places the round buttons: around what is chosen, or around a point of the map for what can be put there. `pick.ts` lets something be picked up from a page that scrolls (the dump). `undo.ts` keeps every change within reach for thirty seconds: that is what makes throwing something off the screen a fair way to delete it. `icons.ts` has every drawing on the buttons. `hand.ts` draws somebody else's hand over the map.
 
 **The same rules for everything on screen.** Hold or right click: what can be done, four at most, the main one first and Delete last. Two taps: the main one. Drag: move. Throw: delete. Handle: bigger. A new kind of thing only says its own choices; the rest comes by itself.
 

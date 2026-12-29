@@ -26,3 +26,7 @@ test('backup: a copy brings everything back on another device', async ({ fresh, 
   await expect.poll(() => other.evaluate(() => window.spaces.state().items.map((i) => `${i.in}/${i.text}`))).toEqual(['Orto/semi.png'])
   await other.context().close()
 })
+
+test('sync: with nothing connected there is nothing to tell', async ({ fresh, page }) => {
+  await fresh.tap(fresh.button('Profilo e impostazioni')); await expect(page.locator('#dataText')).toBeVisible(); await expect(page.locator('#sync')).toBeHidden()
+})

@@ -1,4 +1,5 @@
 import type { Doc } from '../core/document.ts'
+import type { Board } from './live.ts'
 
 /** Changes every time the document changes. The app only compares it, never reads meaning into it. */
 export type Version = string
@@ -38,6 +39,8 @@ export interface StorageProvider {
   prepare?(): Promise<void>
   /** For storages that send people to another page and back: called once on load. `invite` means one more tap is needed. */
   finishRedirect?(): Promise<{ readonly id: string } | { readonly invite: string } | null>
+  /** Short labels next to a document, for whoever is in it now (ports/live.ts). Only for storages that can share. */
+  board?(id: string): Board
   /** Present only when the storage can share. */
   readonly sharing?: Sharing
 }

@@ -3,6 +3,7 @@ import type { Release } from '../releases.ts'
 import { $, button, crayonButton } from './dom.ts'
 
 export type Gesture = 'twice' | 'longPress'
+export type Sync = { readonly state: 'busy' | 'offline' | 'stopped' } | { readonly state: 'done'; readonly at: number } | { readonly state: 'failed'; readonly why: string }
 export interface SettingsHost {
   profile(): { name: string; color: string }
   setProfile(p: { name?: string; color?: string }): void
@@ -10,6 +11,8 @@ export interface SettingsHost {
   readonly demo: boolean
   /** Null when no far storage is configured. */
   far(): { name: string; connected: boolean; connect(): void } | null
+  /** How it is going with the far storage. Null when none has ever been connected. */
+  sync(): Sync | null
   readonly languages: readonly { readonly id: string; readonly name: string }[]
   setLanguage(id: string): void
   /** What a gesture on an empty spot can do, and which one it does. */
@@ -38,6 +41,7 @@ export function openSettings(host: SettingsHost): void {
 
   const far = host.far()
   $('dataText').textContent = host.demo ? words.exampleOnly : far?.connected ? words.savedAlsoOn(far.name) : words.savedHere
+  showSync(host)
   const pick = document.createElement('input')
   pick.type = 'file'; pick.accept = 'application/json,.json'
   pick.onchange = () => { const f = pick.files?.[0]; if (f) host.importAll(f) }
@@ -59,6 +63,21 @@ export function openSettings(host: SettingsHost): void {
   // read only by who opens this page, so the list of versions can grow without weighing on the map
   void import('../releases.ts').then(({ releases }) => $('news').replaceChildren(...newsIn(releases[0]!, language.id).map((n) => { const li = document.createElement('li'); li.textContent = n; return li })), () => {})
   page.hidden = false
+}
+
+/** "now", "2 minutes ago", in the language in use. */
+function ago(at: number): string {
+  const m = Math.floor((Date.now() - at) / 60_000), say = new Intl.RelativeTimeFormat(language.id, { numeric: 'auto' })
+  return m < 1 ? say.format(0, 'second') : m < 60 ? say.format(-m, 'minute') : say.format(-Math.floor(m / 60), 'hour')
+}
+/** Called again whenever something changes, and now and then because time passes. */
+export function showSync(host: SettingsHost): void {
+  const s = host.sync(), p = $('sync')
+  p.hidden = !s
+  if (!s) return
+  p.dataset['state'] = s.state
+  const text = s.state === 'done' ? words.synced(ago(s.at)) : s.state === 'failed' ? words.syncFailed(s.why) : s.state === 'offline' ? words.syncOffline : s.state === 'stopped' ? words.syncStopped(host.far()?.name ?? '') : words.syncing
+  if (p.textContent !== text) p.textContent = text
 }
 
 export function avatar(host: SettingsHost): void {

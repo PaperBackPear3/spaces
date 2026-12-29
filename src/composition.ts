@@ -6,12 +6,15 @@ import { Registry } from './core/registry.ts'
 import type { Content } from './ports/content.ts'
 import type { Game } from './ports/game.ts'
 import type { Language } from './ports/language.ts'
+import type { Live } from './ports/live.ts'
+import type { Site } from './ports/preview.ts'
 import type { StorageProvider } from './ports/storage.ts'
 import type { Theme } from './ports/theme.ts'
 import { drawing, file, link, note, photo } from './content/basic.ts'
 import { language, words } from './core/words.ts'
 import en from './languages/en.ts'
 import it from './languages/it.ts'
+import type { Preview } from './previews/index.ts'
 import { local } from './storage/local.ts'
 import { memory } from './storage/memory.ts'
 import pastel from './themes/pastel.ts'
@@ -42,6 +45,22 @@ if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google
 export const themes = new Registry<Theme>('themes').add(
   { id: 'pastel', load: async () => pastel },
 )
+
+/** Sites that tell title and picture of their own pages. The id is the domain of the links; no other site is ever asked. */
+export const sites = new Registry<Site>('sites').add(
+  { id: 'youtube.com', load: async () => (await import('./previews/youtube.ts')).default },
+  { id: 'youtu.be', load: async () => (await import('./previews/youtube.ts')).default },
+  { id: 'spotify.com', load: async () => (await import('./previews/spotify.ts')).default },
+  { id: 'wikipedia.org', load: async () => (await import('./previews/wikipedia.ts')).default },
+  { id: 'github.com', load: async () => (await import('./previews/github.ts')).default },
+  { id: 'vimeo.com', load: async () => (await import('./previews/vimeo.ts')).default },
+  { id: 'soundcloud.com', load: async () => (await import('./previews/soundcloud.ts')).default },
+)
+/** Once, by whoever pastes. It never fails: `null` when there is nothing to show. */
+export const preview = async (url: string): Promise<Preview | null> => { try { return await (await import('./previews/index.ts')).preview(url, sites) } catch { return null } }
+
+/** The others' hands, straight from their browser. In the example map, `guest` is somebody who only pretends to be there. */
+export const live = async (guest?: string): Promise<Live> => (guest ? (await import('./live/demo.ts')).pretend(guest) : (await import('./live/index.ts')).direct())
 
 /** Built in: changing language must not need the network. */
 export const languages = new Registry<Language>('languages').add(...[it, en].map((l) => ({ id: l.id, name: () => l.name, load: async () => l })))

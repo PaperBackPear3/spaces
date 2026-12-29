@@ -1,3 +1,4 @@
+import type { Board } from '../../ports/live.ts'
 import type { Entry, Person, Version } from '../../ports/storage.ts'
 import { validate, type Doc } from '../../core/document.ts'
 import { words } from '../../core/words.ts'
@@ -201,6 +202,15 @@ export function documents(http: Http, session: Session) {
         } catch (e) { if (!(e instanceof DriveError && e.status === 416)) throw e }
       }
       return null
+    },
+
+    /** The labels of the file with the data: changing them does not touch its contents, nor its version. */
+    board(id: string): Board {
+      const file = async () => { await mine(); const f = known.get(id)?.doc ?? (await lookup(id))?.doc; if (!f) throw new DriveError(words.notOnDriveYet); return f.id }
+      return {
+        read: async () => (await http.get(await file())).appProperties ?? {},
+        write: async (changes) => { await http.change(await file(), { appProperties: changes }) },
+      }
     },
 
     async listFiles(id: string): Promise<string[]> {

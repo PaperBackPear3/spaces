@@ -127,9 +127,15 @@ export class FakeDrive {
       return new Response(f.content.slice(Number(r[1]), Number(r[2]) + 1), { status: 206 })
     }
     if (method === 'PATCH') {
-      const m = JSON.parse(new TextDecoder().decode(body)) as { name?: string; trashed?: boolean }
+      const m = JSON.parse(new TextDecoder().decode(body)) as { name?: string; trashed?: boolean; appProperties?: Record<string, string | null> }
       if (m.trashed && f.owner !== user) return refusal(403, 'insufficientFilePermissions')
       if (m.name) f.name = m.name
+      for (const [k, v] of Object.entries(m.appProperties ?? {})) {
+        if (v === null) { delete f.appProperties[k]; continue }
+        assert.ok(new TextEncoder().encode(k + v).length <= 124, 'a label of 124 bytes at most')
+        f.appProperties[k] = v
+      }
+      assert.ok(Object.keys(f.appProperties).length <= 30, 'at most 30 labels')
       if (m.trashed !== undefined) f.trashed = m.trashed
       const out = q.get('removeParents')?.split(',') ?? [], into = q.get('addParents')?.split(',') ?? []
       f.parents = [...f.parents.filter((p) => !out.includes(p)), ...into]

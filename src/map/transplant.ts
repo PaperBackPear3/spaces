@@ -19,8 +19,9 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
   for (const next = [id]; next.length;) for (const o of children.get(next.pop()!) ?? []) if (!ids.has(o.id)) { ids.set(o.id, newId()); inside.push(o); next.push(o.id) }
 
   const root = ids.get(id)!, target = to?.doc ?? root, refs = new Map<string, string>()
-  for (const { ref } of inside as (Obj & { ref?: Json })[]) if (typeof ref === 'string') {
-    const b = await store.getFile(doc, ref)
+  for (const { ref, type } of inside as (Obj & { ref?: Json })[]) if (typeof ref === 'string') {
+    const b = await store.getFile(doc, ref).catch(() => null)
+    if (!b && type === 'link') continue // it is a link even without its picture
     if (!b) throw new Error(`${ref} is not here`)
     refs.set(ref, await store.putFile(target, b))
   }
@@ -29,7 +30,7 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
   store.change(target, root, to ? { ...base, parent: to.id, ...at } : base)
   for (const { id: old, ...fields } of inside) {
     const o = fields as Record<string, Json>
-    store.change(target, ids.get(old)!, { ...o, parent: ids.get(String(o['parent']))!, ...(typeof o['ref'] === 'string' && { ref: refs.get(o['ref'])! }) })
+    store.change(target, ids.get(old)!, { ...o, parent: ids.get(String(o['parent']))!, ...(typeof o['ref'] === 'string' && { ref: refs.get(o['ref']) ?? null }) })
   }
   if (!to) store.change(MAP, root, { type: 'place', look, ...at })
   // the colours only I see

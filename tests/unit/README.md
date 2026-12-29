@@ -9,6 +9,8 @@ Node's own test runner, straight on the TypeScript files: nothing to install or 
 - `images.test.ts`: pictures prepared as big as needed, within the memory budget.
 - `session.test.ts`: signing in with one tap, whenever it comes.
 - `around.test.ts`: where the actions go, on thousands of positions, and what counts as a throw.
+- `live.test.ts`: people who come, move, go and drop off, on a pretend board and with pretend time (`live-fake.ts`), and on the fake Drive.
+- `previews.test.ts`: what each site answers, and that no other host is ever asked.
 - `releases.test.ts`: the version, its news and `package.json` agree.
 - `calendar.test.ts`
 - `languages.test.ts`: what the compiler cannot see in a translation. `italian.ts` chooses the language for the tests that read words.

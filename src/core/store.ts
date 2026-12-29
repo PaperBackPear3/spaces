@@ -3,6 +3,8 @@ import { DELETED, merge, newDoc, newId, read, write, type Clock, type Doc, type 
 
 const NOTE = 'spaces.known.', STAMP = /^[0-9a-z]{9}-[0-9a-z]{4,}-/
 
+export interface SyncState { readonly busy: boolean; readonly at: number | null; readonly error: unknown }
+
 /**
  * Keeps documents in memory, saves them on the device at once and, when there is one, aligns them with a far storage.
  * The app never waits for the network: it reads and writes here, the rest happens later.
@@ -33,6 +35,24 @@ export class Store {
   trashed: ReadonlySet<string> = new Set()
   /** Where to remember, between visits, what is already aligned with the far storage. Without it everything is checked again. */
   notes: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = null
+
+  /** How it is going with the far storage: when everything was last the same on both sides, and what went wrong since. */
+  #sync: SyncState = { busy: false, at: null, error: null }
+  #jobs = 0
+  onSync: () => void = () => {}
+  /** Something of mine has still to leave. */
+  get pending(): boolean { return this.#dirty.size > 0 || this.#sending > 0 }
+  #sending = 0
+  get syncState(): SyncState { return this.#sync }
+  /** `all`: the job has looked at every document, so if it went well earlier errors are over. */
+  async #job(all: boolean, work: () => Promise<unknown>): Promise<void> {
+    this.#jobs++; this.#sync = { ...this.#sync, busy: true }; this.onSync()
+    let error: unknown = null
+    try { error = await work() ?? null } catch (e) { error = e; this.onError(e) }
+    this.#jobs--
+    const still = error ?? (all ? null : this.#sync.error)
+    this.#sync = { busy: this.#jobs > 0, at: still === null ? Date.now() : this.#sync.at, error: still }; this.onSync()
+  }
 
   constructor(near: StorageProvider, clock: Clock) { this.near = near; this.clock = clock }
 
@@ -100,7 +120,14 @@ export class Store {
     }))
     this.#queue = this.#queue.catch(() => {}).then(async () => {
       await saved
-      if (this.far?.signedIn()) for (const id of ids) try { await this.#align(this.far, id) } catch (e) { this.#know(id, null); this.onError(e) }
+      const far = this.far
+      if (ids.length && far?.signedIn()) await this.#job(false, async () => {
+        let problem: unknown
+        this.#sending++
+        for (const id of ids) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.onError(e); problem = e }
+        this.#sending--
+        return problem
+      })
     })
     return this.#queue
   }
@@ -114,7 +141,7 @@ export class Store {
     if (this.#away.delete(id) || news) { this.#know(id, null); this.onChange() }
   }
 
-  connect(far: StorageProvider | null): void { this.far = far; this.#known.clear() }
+  connect(far: StorageProvider | null): void { this.far = far; this.#known.clear(); this.#sync = { ...this.#sync, at: null, error: null } }
 
   /** The version of the far storage that holds the same things as this device. */
   #same(id: string): Version | undefined {
@@ -133,10 +160,10 @@ export class Store {
   sync(): Promise<void> {
     const far = this.far
     if (!far?.signedIn()) return Promise.resolve()
-    this.#queue = this.#queue.catch(() => {}).then(async () => {
+    this.#queue = this.#queue.catch(() => {}).then(() => this.#job(true, async () => {
       const entries = new Map((await far.list()).map((e) => [e.id, e]))
       for (const e of entries.values()) if (e.people) this.#people.set(e.id, e.people)
-      let failed = 0
+      let failed = 0, problem: unknown
       for (const id of new Set([...entries.keys(), ...this.ids()])) try {
         const e = entries.get(id)
         if (this.trashed.has(id)) { if (e && (e.people?.length ?? 1) < 2) await far.remove(id); continue }
@@ -144,12 +171,13 @@ export class Store {
         await this.#align(far, id)
         failed = 0
       } catch (e) {
-        this.#know(id, null); this.onError(e)
+        this.#know(id, null); this.onError(e); problem = e
         // one is that document's problem, three in a row are the network's
         if (++failed > 2 || !far.signedIn()) break
       }
       this.onChange()
-    }).catch((e) => this.onError(e))
+      return problem
+    }))
     return this.#queue
   }
 
