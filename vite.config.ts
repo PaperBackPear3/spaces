@@ -26,4 +26,5 @@ const realReport: Plugin = {
 }
 
 // relative paths: the same build works at the root of a domain and under /spaces/ on GitHub Pages
-export default defineConfig({ base: './', build: { target: 'es2023', assetsInlineLimit: 0 }, define: { __VERSION__: JSON.stringify(version) }, plugins: [fileList, freshVersion, realReport] })
+// a page changed in these folders would reload every open one, in the middle of what a person is doing
+export default defineConfig({ base: './', server: { watch: { ignored: ['**/.deliveries/**', '**/agents results/**', '**/.playwright-mcp/**'] } }, build: { target: 'es2023', assetsInlineLimit: 0 }, define: { __VERSION__: JSON.stringify(version) }, plugins: [fileList, freshVersion, realReport] })

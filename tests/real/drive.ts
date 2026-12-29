@@ -16,7 +16,9 @@ speak(it)
 const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId } = import.meta.env
 const $ = (id: string) => document.getElementById(id)!, one = $('one') as HTMLButtonElement, two = $('two') as HTMLButtonElement
 const later = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
-const same = (a: unknown, b: unknown, what: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)?.slice(0, 120)} invece di ${JSON.stringify(b)?.slice(0, 120)}`) }
+/** The order of the keys means nothing, and Google changes it. */
+const flat = (x: unknown) => JSON.stringify(x, (_k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)
+const same = (a: unknown, b: unknown, what: string) => { if (flat(a) !== flat(b)) throw new Error(`${what}: ${JSON.stringify(a)?.slice(0, 120)} invece di ${JSON.stringify(b)?.slice(0, 120)}`) }
 const yes = (v: unknown, what: string) => { if (!v) throw new Error(what) }
 
 /** One person, put together as `drive()` does. Google always asks which account. */
@@ -149,6 +151,9 @@ const run = (b: HTMLButtonElement, who: Someone, checks: () => Promise<void>, pe
 if (!clientId || !apiKey || !appId) { $('now').textContent = 'Mancano i valori di Google in .env.local.'; one.disabled = true } else {
   // the script has to be there before the tap, or the browser blocks the window
   one.disabled = true
-  void Promise.all([anna.s.prepare(), bea.s.prepare()]).then(() => { one.disabled = false; void report('ready') }, (e) => { $('now').textContent = String(e); void report(`not ready: ${e}`) })
-  one.onclick = run(one, anna, alone, [anna]); two.onclick = run(two, bea, together, [anna])
+  void Promise.all([anna.s.prepare(), bea.s.prepare()]).then(() => { one.disabled = two.disabled = false; void report('ready') }, (e) => { $('now').textContent = String(e); void report(`not ready: ${e}`) })
+  one.onclick = run(one, anna, alone, [anna]); 
+  const pair = run(two, bea, together, [anna])
+  // one window for each tap: a browser blocks the second one
+  two.onclick = () => anna.s.signedIn() ? void pair() : void anna.s.signIn().then(() => { two.textContent = '2. Adesso scegli il secondo account'; $('now').textContent = 'Primo account collegato. Premi ancora il pulsante 2.' }, (e) => { $('now').textContent = clean((e as Error).message) })
 }
