@@ -1,0 +1,15 @@
+/* a file, on the whole screen: above everything but the line of text that goes away by itself */
+#viewer { position: fixed; inset: 0; background: #fffefc; display: grid; grid-template-rows: auto minmax(0, 1fr); touch-action: none; animation: viewer .18s ease-out }
+@keyframes viewer { from { opacity: 0 } }
+#viewer header { display: flex; gap: 8px; align-items: center; padding: calc(14px + var(--t)) 14px 12px }
+#viewer h2 { flex: 1; margin: 0 4px; font: 600 18px/1.25 var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#viewer section { position: relative; min-height: 0; border-top: 1px solid #443f5c1a; margin-bottom: var(--b) }
+#viewer iframe { display: block; width: 100%; height: 100%; border: 0 }
+/* most files open before this is seen */
+#viewer [aria-busy=true]::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; border: 4px solid var(--hot); border-top-color: transparent; animation: turn .9s linear infinite, late .4s step-end }
+@keyframes turn { to { rotate: 1turn } }
+@keyframes late { from { opacity: 0 } }
+#viewer [aria-busy=true] iframe { visibility: hidden }
+#viewer .sorry { height: 100%; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center }
+#viewer .sorry p { margin: 0; max-width: 320px }
+@media (prefers-reduced-motion: reduce) { #viewer { animation: none } }

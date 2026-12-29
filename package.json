@@ -24,5 +24,15 @@
     "@types/node": "24.19.5",
     "typescript": "7.1.2",
     "vite": "8.4.6"
+  },
+  "dependencies": {
+    "@e965/xlsx": "0.20.3",
+    "docx-preview": "0.4.1",
+    "dompurify": "3.5.2",
+    "fflate": "0.8.4",
+    "jszip": "3.10.2",
+    "libheif-js": "1.23.7",
+    "marked": "18.4.4",
+    "pdfjs-dist": "6.5.438"
   }
 }

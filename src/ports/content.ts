@@ -30,6 +30,8 @@ export interface Env {
   recolor(id: string): void
   copy(text: string): void
   save(id: string): void
+  /** Shows a file on the whole screen. */
+  view(id: string): void
   closer(id: string): void
 }
 

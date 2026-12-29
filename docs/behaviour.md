@@ -36,7 +36,7 @@ Due conseguenze:
 | **Link** | Azioni | Apre il sito | Apri · Copia · Elimina |
 | **Foto** | Azioni | Avvicina | Avvicina · Salva · Elimina |
 | **Disegno** | Azioni | Avvicina | Avvicina · Elimina |
-| **File** | Azioni | Salva | Salva · Elimina |
+| **File** | Azioni | Lo apre a tutto schermo. Se non si sa leggere, lo scarica | Apri (se si sa leggere) · Scarica · Elimina |
 | **Gioco** | Fa la mossa. Se è piccolo, prima si avvicina | Due mosse | Rigioca · Elimina |
 | **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Elimina |
 
@@ -120,6 +120,19 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 - ✓ [dump: the same choices, around the thing] [dump: dragged onto the map]
 - **0.5** Due tocchi: la sua azione principale, come sulla mappa. Oggi non fanno niente in più di uno.
 - **0.5** Due tocchi su un punto vuoto: il menu, con le voci che possono stare nel dump. Oggi non fanno niente.
+
+**File aperto**
+
+| Gesto | Cosa fa |
+|---|---|
+| Un tocco sulla X, o Esc | Lo chiude |
+| Un tocco sulla freccia in giù | Lo scarica |
+| Un tocco su play | Fa partire un audio o un video. Da soli non partono mai, nemmeno senza suono |
+| Pizzica, due tocchi | Ingrandisce un PDF, un foglio o un disegno. Il disegno anche con la rotella; il resto si scorre, e il testo si seleziona |
+| Un tocco su una linguetta in basso | In Excel, passa a un altro foglio |
+| Un tocco su un link scritto nel file | Niente, se porta fuori: da un file di qualcun altro non si esce per sbaglio. Se porta a un altro punto del file, ci va |
+
+- ✓ [files: two taps open it, one closes it] [files: an unknown kind can still be downloaded] [files: a drawing gets bigger, the page does not] [files: nothing plays by itself] [files: a pdf opens, page by page] [files: documents and sheets open] [files: what is written in a document neither runs nor calls]
 
 **Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti. "I tuoi spazi" è un elenco da leggere: per ogni spazio dice quanto occupa, con chi è condiviso e se è sincronizzato.
 

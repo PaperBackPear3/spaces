@@ -28,3 +28,11 @@ test('licence: the app says where its code is, and carries the licences of its f
   const text = await (await page.request.get(await fonts.evaluate((a) => a.href))).text(); for (const w of ['Figtree Project Authors', 'Playpen Sans Project Authors', 'SIL OPEN FONT LICENSE', 'Affero']) expect(text).toContain(w)
   const { width } = page.viewportSize(); for (const l of [code, fonts]) { const b = await l.boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width) }
 })
+
+test('releases: what others wrote is there with its licence', async ({ fresh, page }) => {
+  const { dependencies } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')); await fresh.tap(fresh.button('Profilo e impostazioni'))
+  const link = page.locator('#licences'), a = await page.request.get(new URL(await link.getAttribute('href'), page.url()).href), text = await a.text()
+  for (const [n, v] of Object.entries(dependencies)) expect(text).toContain(`${n} ${v} - `)
+  for (const t of ['GNU LESSER GENERAL PUBLIC LICENSE', 'GNU GENERAL PUBLIC LICENSE', 'SIL OPEN FONT LICENSE', 'Apache License']) expect(text).toContain(t)
+  await link.scrollIntoViewIfNeeded(); expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)
+})

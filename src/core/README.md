@@ -7,6 +7,7 @@ The part with no screen and no network.
 - `watch.ts`: spaces of others seen through a link. The copy here follows theirs; the store refuses to change it (`sealed`) and never sends it to the far storage.
 - `registry.ts`: a list of providers loaded on demand.
 - `backup.ts`: everything in one file, and back.
+- `kinds.ts`: what kind a file is, from its name, and so whether the app can show it.
 - `words.ts`: the language in use, and what it says.
 
 **Why this way.** Two people write at the same time, offline, on a storage (Drive) that cannot refuse an outdated write. Since a merge can be repeated without harm, a lost write simply comes back at the next round, and any dumb storage is enough. Libraries for shared editing (CRDT, such as Yjs or Automerge) also solve two people typing in the same sentence; here a note belongs to whoever wrote it last, and 20 lines do the job.

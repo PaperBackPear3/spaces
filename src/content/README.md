@@ -7,4 +7,6 @@ What can be put in a space. Each type implements `ports/content.ts`: how tall it
 - `game-card.ts`: the card around any game.
 - `paper.ts`: the one card shape and text wrapping, shared by all.
 
+A file keeps two references: `ref` is the file, `cover` its picture, made by who adds it (`src/readers`). Without a cover there is a sheet with the end of its name.
+
 **Why this way.** The map does not know what it is drawing, so a new type touches nothing else. A type this version does not know is shown as such and never thrown away: somebody with a newer app may have put it there. Text is wrapped once and remembered, because measuring text is the slowest thing a canvas does.

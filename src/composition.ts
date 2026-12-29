@@ -10,7 +10,8 @@ import type { Live } from './ports/live.ts'
 import type { Site } from './ports/preview.ts'
 import type { StorageProvider } from './ports/storage.ts'
 import type { Recipe } from './ports/theme.ts'
-import { drawing, file, link, note, photo } from './content/basic.ts'
+import type { Reader } from './ports/viewer.ts'
+import { drawing, file, link, note, photo as picture } from './content/basic.ts'
 import { language, words } from './core/words.ts'
 import en from './languages/en.ts'
 import it from './languages/it.ts'
@@ -28,7 +29,7 @@ export const games = new Registry<Game>('games').add(
 
 /** The basic ones are built in: they show on the first frame. The others load when needed. */
 export const contents = new Registry<Content>('contents').add(
-  ...[note, link, photo, file, drawing].map((c) => ({ id: c.type, load: async () => c })),
+  ...[note, link, picture, file, drawing].map((c) => ({ id: c.type, load: async () => c })),
   { id: 'calendar', name: () => words.calendar, icon: '<rect x="4.500" y="6" width="15" height="13.500" rx="2.500"/><path d="M4.500 10.500h15M8.500 3.500V7M15.500 3.500V7"/>', load: async () => (await import('./content/calendar.ts')).default as Content },
 )
 
@@ -63,6 +64,25 @@ export const sites = new Registry<Site>('sites').add(
 )
 /** Once, by whoever pastes. It never fails: `null` when there is nothing to show. */
 export const preview = async (url: string): Promise<Preview | null> => { try { return await (await import('./previews/index.ts')).preview(url, sites) } catch { return null } }
+
+/** Who shows each kind of file (`src/core/kinds.ts` says which one a file is). */
+export const readers = new Registry<Reader>('readers').add(
+  { id: 'audio', load: async () => (await import('./readers/media.ts')).audio },
+  { id: 'video', load: async () => (await import('./readers/media.ts')).video },
+  { id: 'drawing', load: async () => (await import('./readers/drawing.ts')).default },
+  { id: 'text', load: async () => (await import('./readers/text.ts')).default },
+  { id: 'pdf', load: async () => (await import('./readers/pdf.ts')).default },
+  { id: 'photo', load: async () => (await import('./readers/photo.ts')).default },
+  { id: 'document', load: async () => (await import('./readers/document.ts')).default },
+  { id: 'sheet', load: async () => (await import('./readers/sheet.ts')).default },
+  { id: 'markdown', load: async () => (await import('./readers/markdown.ts')).default },
+  { id: 'archive', load: async () => (await import('./readers/archive.ts')).default },
+)
+/** The picture of a file, for its card. It never fails: `null` when there is nothing to draw. */
+export const cover = async (file: Blob, name: string): Promise<Blob | null> => { try { return await (await import('./readers/index.ts')).cover(file, name, readers) } catch { return null } }
+/** A photo of a kind this browser does not know, as one it does. */
+export const photo = async (file: Blob, name: string): Promise<Blob> => (await import('./readers/index.ts')).photo(file, name, readers, 1600)
+export const show = async (into: HTMLElement, file: Blob, name: string, onEscape: () => void): Promise<void> => (await import('./readers/index.ts')).show(into, file, name, readers, onEscape)
 
 /** Who else is in the space. In the example map, `guest` is somebody who only pretends to be there. */
 export const live = async (guest?: string): Promise<Live> => (guest ? (await import('./live/demo.ts')).pretend(guest) : (await import('./live/index.ts')).signs())

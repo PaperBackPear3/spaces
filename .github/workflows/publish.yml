@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      # a serious hole in what reaches people stops everything: what to do is in src/readers/README.md
+      - run: npm audit --omit=dev --audit-level=high
       # a version without a tag is a release to make; empty means there is nothing to publish
       - id: version
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'

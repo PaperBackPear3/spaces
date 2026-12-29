@@ -4,6 +4,7 @@ Playwright on Chromium. Every test runs on phone (touch) and computer (mouse). T
 
 - `hands.mjs`: the hands. Real touches, pinch included, and it **counts them**: `hands.within(2)` fails if an action starts to cost one tap more. It also fails on any error, browser dialog or request to other sites.
 - `first-open`, `map`, `spaces`, `things`, `around`, `same`, `color`, `games`, `settings`, `language`: what a person can do.
+- `files`: covers, files on the whole screen, and what a hostile reader tries to do in its room. `listener.mjs` is the site it tries to reach, `samples.mjs` makes the files.
 - `keyboard`: writing and pasting on a computer, with no button.
 - `postcards`: pasted links, with the sites played by the test. `company`: the other person in the example map.
 - `independent`: spaces are read only when needed, and what breaks stops nothing else.

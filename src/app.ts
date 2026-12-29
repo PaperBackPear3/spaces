@@ -2,11 +2,12 @@ import '@fontsource/playpen-sans/latin-600.css'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
-import { contents, games, languages, live, looks, preview, storages, themes, using } from './composition.ts'
+import { contents, cover, games, languages, live, looks, photo, preview, show, storages, themes, using } from './composition.ts'
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
 import { forgetWraps } from './content/paper.ts'
 import { Clock, DELETED, newId, read, type Json, type Obj } from './core/document.ts'
+import { kindOf } from './core/kinds.ts'
 import { clamp } from './core/math.ts'
 import { Store } from './core/store.ts'
 import { choose, language, speak, words } from './core/words.ts'
@@ -22,6 +23,7 @@ import type { Choice, Content, Env } from './ports/content.ts'
 import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
 import type { Recipe } from './ports/theme.ts'
+import { Away } from './ports/viewer.ts'
 import { copied } from './previews/clipboard.ts'
 import { exportAll, importAll } from './core/backup.ts'
 import { bars, hideAround, placeAround, showAround, showMenu, type Action, type Box, type Point } from './ui/around.ts'
@@ -72,6 +74,7 @@ const env: Env = {
   recolor: (id) => openLook(id),
   copy(text) { navigator.clipboard.writeText(text).then(() => say(words.copied), () => say(text, undefined, undefined, { stay: true })) },
   save(id) { const f = whole(id); if (f) void saveFile(f.o, f.doc) },
+  view(id) { const f = whole(id); if (f) void openFile(f.o, f.doc) },
   closer(id) { const f = findThing(root, id); if (f) closer(f.s, f.t) },
 }
 contents.add({ id: 'game', load: async () => gameCard(games, () => redraw(), (o) => findThing(root, o.id)?.s.people ?? 1) })
@@ -284,6 +287,7 @@ async function moveTo(h: Held, doc: string, at: Record<string, Json>, done: Done
   if (doc === h.doc) return revise(doc, h.o.id, at, undefined, done)
   const { id, ...fields } = h.o as Record<string, Json>
   if (typeof fields['ref'] === 'string') { const b = await store.getFile(h.doc, fields['ref']).catch(() => null); if (b) fields['ref'] = await store.putFile(doc, b); else if (fields['type'] === 'link') fields['ref'] = null; else return failed(words.cannotMove) } // a link is a link even without its picture
+  if (typeof fields['cover'] === 'string') { const b = await store.getFile(h.doc, fields['cover']).catch(() => null); fields['cover'] = b && (await store.putFile(doc, b)) }
   change(doc, id as string, { ...fields, ...at, [DELETED]: false })
   store.remove(h.doc, id as string)
   done(() => { store.remove(doc, id as string); store.remove(h.doc, id as string, false) })
@@ -566,10 +570,18 @@ function closer(s: Space, t: Thing): void {
 }
 /** Downloaded and never opened here: a page made by somebody else would run as if it were ours. */
 async function saveFile(o: Obj, doc: string): Promise<void> {
-  const b = await store.getFile(doc, String(o['ref'])).catch(() => null)
+  const b = await store.getFile(doc, String(o['ref']), false).catch(() => null)
   if (!b) return failed(words.cannotOpenFile)
   const a = document.createElement('a'), u = URL.createObjectURL(b)
   a.href = u; a.download = String(o['name'] ?? 'file'); a.click(); setTimeout(() => URL.revokeObjectURL(u), 10_000)
+}
+/**
+ * On the whole screen, in the closed room of src/readers: whatever is inside a file reaches nothing of ours.
+ * One added before there were covers gets it now, from whoever may change it: quietly, with nothing to undo.
+ */
+async function openFile(o: Obj, doc: string): Promise<void> {
+  const name = String(o['name'] ?? '')
+  try { await (await import('./ui/viewer.ts')).view({ name, file: store.getFile(doc, String(o['ref']), false), show: async (into, file, onEscape) => { await show(into, file, name, onEscape); if (!o['cover'] && !store.sealed(doc)) void giveCover(doc, o.id, { ref: o['ref']!, name }, file) }, save: () => void saveFile(o, doc) }) } catch { failed(words.needsNetwork) }
 }
 function bringBack(id: string, doc: string, name: string): void {
   store.remove(doc, id, false)
@@ -940,6 +952,23 @@ async function postcard(doc: string, id: string, fields: Record<string, Json>): 
   Object.assign(fields, more); store.change(doc, id, more); redraw()
   if (dumpOpen) paintDump()
 }
+/** Files whose cover has been asked for since the app was opened: once is enough, even if it did not work. */
+const covered = new Set<Json | undefined>()
+/** The card of a file is already there: its cover comes when it is ready. Made once, by who adds it. `fields` grow with it, so that undoing takes away that too. */
+async function giveCover(doc: string, id: string, fields: Record<string, Json>, file: Blob): Promise<void> {
+  if (covered.has(fields['ref'])) return
+  covered.add(fields['ref'])
+  const there = () => { const o = store.object(doc, id); return !!o && o['ref'] === fields['ref'] && !o['cover'] } // meanwhile it may have been undone, taken elsewhere, or covered by somebody else
+  const p = await cover(file, String(fields['name']))
+  if (!p) covered.delete(fields['ref']) // what reads it may not have arrived: the next time it is opened
+  if (!p || !there()) return
+  try {
+    const { blob, aspect } = await shrink(p, 640), more = { cover: await store.putFile(doc, blob), aspect }
+    if (!there()) return
+    Object.assign(fields, more); store.change(doc, id, more); redraw()
+    if (dumpOpen) paintDump()
+  } catch { /* it keeps its icon */ }
+}
 const little = (): number => (Math.random() - 0.5) * 0.08
 
 interface Added { readonly id: string; readonly doc: string; readonly forget: () => void }
@@ -958,12 +987,12 @@ async function addFile(f: Blob, name: string, p: Point | null = null): Promise<v
   refresh()
   const at = p ?? { x: cam.x, y: cam.y }, doc = dumpOpen ? MAP : painter.spaceAt(root, at.x, at.y).doc
   try {
-    if (f.type.startsWith('image/') && f.type !== 'image/svg+xml') {
-      const { blob, aspect } = await shrink(f)
+    if ((f.type.startsWith('image/') && f.type !== 'image/svg+xml') || kindOf(name) === 'photo') {
+      const { blob, aspect } = await shrink(f).catch(async () => { say(words.photoComing, undefined, undefined, { stay: true }); return shrink(await photo(f, name).finally(hush)) })
       add({ type: 'photo', ref: await store.putFile(doc, blob), aspect, name, rot: little() }, at, !p)
     } else if (f.size > 10e6) cannot(words.fileTooBig)
-    else add({ type: 'file', ref: await store.putFile(doc, f), name }, at, !p)
-  } catch { failed(words.cannotOpenFile) }
+    else { const fields: Record<string, Json> = { type: 'file', ref: await store.putFile(doc, f), name }, a = add(fields, at, !p); void giveCover(a.doc, a.id, fields, f) }
+  } catch (e) { failed(e instanceof Away ? words.needsNetwork : words.cannotOpenFile) }
 }
 async function paste(p: Point | null = null): Promise<void> {
   closeMenu()

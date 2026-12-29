@@ -1,6 +1,6 @@
 # Anteprima dei file: catalogo e scelte per la 0.6
 
-**Deciso il 29 dicembre 2026, non ancora scritto nel codice.** I criteri sono in [tasks/008](../tasks/008-file-previews.md). Oggi un file è una card grigia con il nome: si può solo scaricare. L'obiettivo è quello di Anteprima sul Mac: si vede cos'è senza aprirlo, e si apre con due tocchi senza uscire dalla mappa.
+**Deciso il 29 dicembre 2026.** I criteri sono in [tasks/008](../tasks/008-file-previews.md). Prima della 0.6 un file era una card grigia con il nome: si poteva solo scaricare. L'obiettivo è quello di Anteprima sul Mac: si vede cos'è senza aprirlo, e si apre con due tocchi senza uscire dalla mappa.
 
 **In breve:** i formati li leggono librerie famose, il modo di mostrarli lo facciamo noi. Un lettore PDF nostro non ha senso: quello di Mozilla è circa 3 MB di sorgenti, dieci volte tutta la nostra app.
 
@@ -9,9 +9,13 @@
 1. **La copertina, sulla mappa.** Chi aggiunge il file ne prepara un'immagine (la prima pagina, le prime righe), salvata nello spazio come una foto. Gli altri la vedono subito, senza scaricare nessuna libreria.
 2. **Aperto, a tutto schermo.** "Apri" diventa la prima azione di ogni file, quindi bastano due tocchi. Si sfogliano le pagine, si ingrandisce, si chiude. Se un formato non si apre, resta "Scarica", come oggi.
 
+**Niente parte da solo.** Audio e video aperti restano fermi e in silenzio finché la persona non tocca play, in ogni browser, anche riaprendo un file già visto. Nemmeno senza suono, e le copertine sono immagini ferme. Un tocco su play basta.
+
+**I file aggiunti prima della 0.6** non hanno la copertina. La prima volta che li apre qualcuno che può modificare lo spazio, si prepara: senza un passo in Annulla e senza spostare il file. In uno spazio che si può solo guardare non succede.
+
 ## Catalogo
 
-Il peso è quello scaricato (compresso), misurato il 29 dicembre 2026 sulle versioni di quel giorno. Lo scarica solo chi aggiunge o apre un file di quel tipo.
+Il peso è quello scaricato (compresso), misurato il 29 dicembre 2026 sui file che l'app consegna davvero. Lo scarica solo chi aggiunge o apre un file di quel tipo.
 
 ### Nella 0.6
 
@@ -20,19 +24,20 @@ Il peso è quello scaricato (compresso), misurato il 29 dicembre 2026 sulle vers
 | Audio: mp3, m4a, wav, flac, ogg | Browser | 0 | - | Il browser dichiara di leggerli |
 | Video: mp4 (H.264), webm | Browser | 0 | - | Il browser dichiara di leggerli |
 | SVG | Browser, come immagine: così non esegue codice | 0 | - | Sì |
-| Testo, codice, JSON, HTML come testo | Browser | 0 | - | No |
-| PDF | [pdf.js](https://github.com/mozilla/pdf.js), di Mozilla | 497 KB | Apache 2.0 | Sì |
-| Word (docx) | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) | 49 KB | Apache 2.0 | Sì |
-| Excel, CSV (xlsx, xls, ods) | [SheetJS](https://docs.sheetjs.com) | 155 KB | Apache 2.0 | Solo xlsx |
-| Markdown | [marked](https://github.com/markedjs/marked) e [DOMPurify](https://github.com/cure53/DOMPurify) | 36 KB | MIT, Apache 2.0 | No |
-| Zip: l'elenco di cosa c'è dentro | [fflate](https://github.com/101arrowz/fflate) | 4 KB | MIT | No |
-| Foto HEIC dell'iPhone | [libheif](https://github.com/strukturag/libheif), solo dove il browser non le legge | 506 KB | LGPL 3.0 | Sì |
+| Testo, codice, JSON, HTML come testo | Browser | 0 | - | Sì |
+| PDF | [pdf.js](https://github.com/mozilla/pdf.js), di Mozilla | 693 KB | Apache 2.0 | Sì |
+| Word (docx) | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) e jszip | 48 KB | Apache 2.0, MIT | Sì |
+| Excel, CSV (xlsx, xls, ods) | [SheetJS](https://docs.sheetjs.com) | 157 KB | Apache 2.0 | Sì, anche xlsb |
+| Markdown | [marked](https://github.com/markedjs/marked) e [DOMPurify](https://github.com/cure53/DOMPurify) | 34 KB | MIT, Apache 2.0 | Sì |
+| Zip: l'elenco di cosa c'è dentro | [fflate](https://github.com/101arrowz/fflate) | 13 KB | MIT | Sì |
+| Foto HEIC dell'iPhone | [libheif](https://github.com/strukturag/libheif), solo dove il browser non le legge | 511 KB | LGPL 3.0 | Sì |
 
+- **Il PDF pesa più di quanto stimato** (497 KB): c'è la versione per i telefoni meno recenti, e ci sono i pezzi per le scansioni e per i simboli.
 - **"Provato"** vuol dire un file piccolo e semplice in Chromium e in WebKit, il motore di Safari. Mancano file veri e complicati, e telefoni veri.
-- **HEIC è un buco di oggi:** [solo Safari le legge](https://caniuse.com/heif). Negli altri browser l'app risponde che il file non si può aprire. Si convertono una volta, quando si aggiungono, e diventano foto normali.
+- **HEIC:** [solo Safari le legge](https://caniuse.com/heif), e fino alla 0.6 negli altri browser l'app rispondeva che il file non si può aprire. Si convertono una volta, quando si aggiungono, e diventano foto normali.
 - **I video dell'iPhone (HEVC)** in WebKit si dichiarano leggibili, nel Chromium di prova no. In Chrome vero va controllato.
-- **SheetJS non si prende da npm.** Lì `xlsx` è fermo alla 0.18.5, con due falle note. Si installa la 0.20.3 [dal loro sito](https://docs.sheetjs.com/docs/getting-started/installation/frameworks), tenendone una copia nel repo.
-- **La LGPL di libheif** chiede di tenerla come file separato e sostituibile, e di citarla. Caricandola solo quando serve, è già un file a parte.
+- **SheetJS non si prende da npm.** Lì `xlsx` è fermo alla 0.18.5, con due falle note. La 0.20.3, che le corregge, sta solo sul loro sito. Usiamo `@e965/xlsx`: la stessa 0.20.3 ripubblicata su npm da altri, con la prova firmata di come è stata costruita. Così `npm audit` la controlla come le altre. Se un giorno non bastasse, il ripiego è `read-excel-file`, che però legge solo xlsx.
+- **La LGPL di libheif** chiede di tenerla come file separato e sostituibile, e di citarla. È un file a parte, e le licenze di tutte sono nelle impostazioni.
 
 ### Dopo, se qualcuno li chiede
 
@@ -47,6 +52,7 @@ Il peso è quello scaricato (compresso), misurato il 29 dicembre 2026 sulle vers
 
 ### No
 
+- **Collegamenti dentro i documenti:** si vedono ma non portano da nessuna parte, tranne quelli a un altro punto dello stesso file. Da un file di qualcun altro non si esce per sbaglio.
 - **Pages, Numbers, Keynote, doc, ppt, rtf:** formati chiusi o vecchi, e non ho cercato una libreria apposta. Icona e Scarica.
 - **Photoshop, TIFF, dwg:** formati da lavoro. Icona e Scarica.
 
@@ -65,7 +71,7 @@ Una libreria per formato si cambia una alla volta: ognuna sta dietro la stessa i
 | Codice da scrivere | Un lettore per formato: per il PDF, milioni di caratteri | L'interfaccia comune, più 20-60 righe per formato (stima) |
 | Da mantenere | Ogni stranezza di ogni file | Aggiornamenti di sette progetti |
 | Sicurezza | Le falle le troviamo noi, o nessuno | Le trovano in tanti, ma bisogna aggiornare |
-| Download | Meno | 1,2 MB in tutto, contro i 148 KB di oggi. Solo quando servono |
+| Download | Meno | 1,5 MB in tutto, contro i 156 KB della prima apertura. Solo quando servono |
 
 Le librerie costano meno, ma non zero. Ecco il lavoro che resta a noi.
 
@@ -77,7 +83,7 @@ Un file può contenere codice ostile. Nel 2026 pdf.js ha avuto [una falla](https
 
 ### 2. L'uso senza rete non deve scaricare tutto
 
-Oggi `sw.js` salva ogni file dell'app alla prima apertura. Con i lettori, chiunque scaricherebbe otto volte tanto senza aver mai visto un PDF. I lettori vanno esclusi dall'elenco e salvati al primo uso, e non buttati a ogni versione nuova.
+`sw.js` salva ogni file dell'app alla prima apertura. Con le librerie, chiunque scaricherebbe otto volte tanto senza aver mai visto un PDF. Per questo sono fuori dall'elenco: si salvano al primo uso, e una versione nuova dell'app non le butta. Chi apre un PDF per la prima volta senza rete legge che serve la rete.
 
 ### 3. I file grandi non devono riempire il dispositivo
 
@@ -95,15 +101,15 @@ Oggi `sw.js` salva ogni file dell'app alla prima apertura. Con i lettori, chiunq
 
 **Provato con due account veri il 29 dicembre 2026:** chi è invitato può aggiungere un file nella cartella di chi ha creato lo spazio. L'altra persona però non lo vede da questa app finché non lo sceglie nel selettore di Google, mentre dalla pagina di Drive dovrebbe aprirlo (non provato). Vedere il video dentro spaces invece che su Drive è un passo ancora successivo: ogni persona dovrebbe scegliere quel file nel selettore di Google.
 
-Anche la copertina va nel pacchetto. Oggi il salvataggio spedisce solo il file nel campo `ref`: va aggiunto un secondo campo in `core/store.ts` e in `transplant.ts`.
+Anche la copertina va nel pacchetto, accanto al file.
 
 ### 4. Tenerle aggiornate
 
-Versioni esatte, e `npm audit` nel workflow di pubblicazione, che oggi non c'è. SheetJS preso dal loro sito va controllato a mano.
+Versioni esatte, e `npm audit` a ogni push: una falla seria in ciò che arriva alle persone ferma la pubblicazione. Cosa fare in quel caso è in [src/readers](../src/readers/README.md).
 
 ## Cosa abbiamo fatto noi, e se ha senso
 
-In `src` ci sono circa 6.000 righe, più 3.000 di prove. Nessuna libreria esterna gira nell'app.
+In `src` ci sono circa 6.000 righe, più 3.000 di prove. Le uniche librerie esterne sono quelle che leggono i file.
 
 | Pezzo | Righe | Alternativa | Giudizio |
 | --- | --- | --- | --- |
@@ -135,5 +141,6 @@ Ogni passo si può pubblicare da solo. I criteri si scrivono in `tasks/` prima d
 ## Deciso
 
 - Librerie per i formati, visualizzatore nostro.
+- Audio e video non partono mai da soli.
 - PowerPoint fuori dalla 0.6: icona e Scarica.
 - I file grandi non si salvano sul dispositivo. Finché non c'è il passo 4, il limite resta 10 MB.

@@ -66,7 +66,7 @@ test('around: every kind of thing has its own', async ({ hands, page }) => {
   await hands.tap(hands.button('Esci da Vacanza')); await hands.enter('Vacanza')
   await page.locator('#file').setInputFiles([{ name: 'conti.txt', mimeType: 'text/plain', buffer: Buffer.from('1+1') }])
   await expect.poll(async () => (await hands.thing('conti.txt'))?.in).toBe('Vacanza')
-  await hands.tap(await hands.thing('conti.txt')); await expect(choices(page)).toHaveText(['Scarica', 'Elimina'])
+  await hands.tap(await hands.thing('conti.txt')); await expect(choices(page)).toHaveText(['Apri', 'Scarica', 'Elimina'])
   const [d] = await Promise.all([page.waitForEvent('download'), hands.tap(hands.button('Scarica'))]); expect(d.suggestedFilename()).toBe('conti.txt')
   await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Modifica')); await expect(page.getByLabel('Testo della nota')).toBeFocused()
 })

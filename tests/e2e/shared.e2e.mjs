@@ -1,47 +1,6 @@
-// Two people, two browsers, one fake Drive (tests/unit/fake-drive.ts). It proves our side of the story, not Google's.
+// Two people, two browsers, one fake Drive.
 import { readFileSync } from 'node:fs'
-import { test as base, expect } from '@playwright/test'
-import { FakeDrive } from '../unit/fake-drive.ts'
-import { Hands } from './hands.mjs'
-
-const SIGN_IN = `google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: async () => o.callback({ ...await __token(), scope: o.scope }) }) } }, picker: null }`
-const PICKER = `gapi = { load: (n, o) => o.callback() }
-google.picker = { ViewId: {}, DocsViewMode: {}, Feature: {}, Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
-  DocsView: class { setFileIds(ids) { this.ids = ids; return this } setMode() { return this } },
-  PickerBuilder: class { constructor() { return new Proxy(this, { get: (t, k, me) => k === 'addView' ? (v) => (t.v = v, me) : k === 'setCallback' ? (f) => (t.f = f, me) : k === 'build' ? () => ({ setVisible: async () => { if (window.__empty) return t.f({ action: 'cancel' }); await __grant(t.v.ids.split(',')); t.f({ action: 'picked' }) } }) : () => me }) } } }`
-
-const test = base.extend({
-  drive: async ({}, use) => use(new FakeDrive()),
-  person: async ({ browser, drive, baseURL, hasTouch, viewport }, use) => {
-    const contexts = [], problems = []
-    await use(async (user, hash = '') => {
-      const context = await browser.newContext({ hasTouch, viewport, baseURL, serviceWorkers: 'block' }); contexts.push(context)
-      await context.exposeFunction('__token', () => { const t = drive.token(user); return { access_token: t.value, expires_in: t.seconds } })
-      await context.exposeFunction('__grant', (ids) => ids.forEach((id) => drive.grant(id, user)))
-      await context.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript', body: SIGN_IN }))
-      await context.route('https://apis.google.com/js/api.js', (r) => r.fulfill({ contentType: 'text/javascript', body: PICKER }))
-      await context.route('https://drive.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'Drive' }))
-      await context.route('https://www.googleapis.com/**', async (r) => {
-        const q = r.request(), b = q.postDataBuffer()
-        const a = await drive.fetch(q.url(), { method: q.method(), headers: q.headers(), ...(b && { body: new Blob([b]) }) })
-        await r.fulfill({ status: a.status, headers: { ...Object.fromEntries(a.headers), 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }, body: Buffer.from(await a.arrayBuffer()) })
-      })
-      // counted, because there must be none: two devices in touch would know each other's address
-      await context.addInitScript(() => { const Real = RTCPeerConnection; window.__calls = 0; window.RTCPeerConnection = class extends Real { constructor(c) { super(c); window.__calls++ } } })
-      const page = await context.newPage()
-      page.on('pageerror', (e) => problems.push(`${user}: ${e.message}`))
-      await page.goto('/' + hash)
-      const hands = new Hands(page, await context.newCDPSession(page), !!hasTouch)
-      await hands.settle()
-      return hands
-    })
-    for (const c of contexts) await c.close()
-    expect(problems).toEqual([])
-  },
-})
-
-/** What the 15 seconds clock does, without waiting. */
-const sync = (hands) => hands.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); return window.spaces.flush() })
+import { expect, connect, named, openLink, ownSpace, sync, test } from './people.mjs'
 
 test('sharing: invite, come in, and see each other\'s changes', async ({ person, drive }) => {
   test.setTimeout(60_000) // two people, who look at who is there every ten seconds
@@ -120,7 +79,6 @@ test('sync: the settings tell how it is going', async ({ person }) => {
   refusing = false; await sync(anna); await expect(line).toHaveText('Tutto sincronizzato, ora')
 })
 
-const connect = async (who) => { await who.tap(who.button('Profilo e impostazioni')); await who.tap(who.button('Collega Google Drive')); await expect(who.page.locator('#sync')).toHaveText('Tutto sincronizzato, ora') }
 const nameOf = (who) => who.page.getByLabel('Il tuo nome')
 
 test('name: it comes from the account', async ({ person }) => {
@@ -165,7 +123,6 @@ test('account: the settings tell which one is connected', async ({ person }) => 
 })
 
 const row = (who, name) => who.page.locator('#yourSpaces li').filter({ hasText: name })
-const named = async (who, name) => { await who.hold(await who.emptySpot()); await who.tap(who.page.getByLabel('Nome dello spazio')); await who.page.keyboard.type(name); await who.page.keyboard.press('Enter'); await who.tap(who.page.getByRole('button', { name: /^Esci da/ })) }
 /** Anna shares a space of hers. Returns the end of the address Bea receives. */
 async function share(anna, drive, name) {
   await anna.tap(await anna.space(name))
@@ -213,7 +170,6 @@ test('invite: files not there yet, wait and try again', async ({ person, drive }
 })
 
 const email = (who) => who.page.getByLabel('Email di chi vuoi invitare')
-const ownSpace = async (person) => { const anna = await person('anna'); await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni')); await anna.tap(await anna.space('Orto')); return anna }
 
 test('invite by email: the folder is shared and the other comes in', async ({ person, drive }) => {
   const anna = await ownSpace(person); anna.count = 0
@@ -260,11 +216,6 @@ test('share: also from around a space of the map', { tag: '@layout' }, async ({ 
 })
 
 /** Anna copies the link of her space. Returns the end of the address. */
-async function openLink(anna) {
-  await anna.page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await anna.tap(anna.button('Condividi')); await anna.tap(anna.button('Copia il link')); await expect(anna.page.locator('#toast')).toContainText('Chi lo apre può guardare')
-  return new URL(await anna.page.evaluate(() => navigator.clipboard.readText())).hash
-}
 const wrote = async (who, text) => { await who.tap(who.button('Aggiungi')); await who.tap(who.button('Scrivi')); await who.page.keyboard.type(text); await who.page.getByLabel('Testo della nota').blur(); await sync(who) }
 
 test('open link: who opens it sees the space, with no sign-in', async ({ person, drive }) => {
@@ -292,6 +243,15 @@ test('open link: looking changes nothing', async ({ person, drive }) => {
   await sync(bea); expect(json()).toBe(rev)
   // on my map it is mine to place, to colour for me and to take off
   await bea.tap(page.getByRole('button', { name: /^Esci da/ })); await bea.hold(await bea.space('Orto')); await expect(page.locator('#around').getByRole('button', { name: 'Rinomina' })).toHaveCount(0); await bea.tap(page.locator('#around').getByRole('button', { name: 'Togli dalla mia mappa' })); await sync(bea); expect((await bea.state()).spaces).toEqual([])
+})
+
+test('files: only looking, opening one changes nothing', async ({ person, drive }) => {
+  const anna = await ownSpace(person); await anna.page.route(/\/assets\/text-.*\.js$/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export default{draws:false,skill:()=>({})}' })) // a file from before there were covers
+  await anna.page.locator('#file').setInputFiles({ name: 'lista.txt', mimeType: '', buffer: Buffer.from('Pane') }); await expect.poll(async () => (await anna.thing('lista.txt'))?.in).toBe('Orto'); await sync(anna)
+  const bea = await person('bea', await openLink(anna)), { page } = bea, revs = () => [...drive.files.values()].map((f) => f.rev).join(); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); await bea.settle()
+  const before = (await bea.thing('lista.txt')).o, there = revs(), t = await bea.thing('lista.txt'); await bea.tap(t); await bea.tap(t)
+  await expect(page.frameLocator('#viewer iframe').frameLocator('iframe').locator('pre')).toHaveText('Pane', { timeout: 8000 }); await page.waitForTimeout(1200); await page.keyboard.press('Escape'); await sync(bea)
+  expect((await bea.thing('lista.txt')).o).toEqual(before); expect(before.cover).toBeUndefined(); expect(revs()).toBe(there); await expect(page.locator('#toast'), 'it did not even try').not.toContainText('solo guardare'); await expect(page.locator('#undo')).toBeHidden()
 })
 
 test('open link: the copy never goes to the drive of who looks', async ({ person, drive }) => {

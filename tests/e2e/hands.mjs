@@ -110,7 +110,8 @@ export class Hands {
 const make = (path) => async ({ page, hasTouch }, use) => {
   const problems = []
   page.on('pageerror', (e) => problems.push(`error: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`))
+  // where a file is opened, a wall that holds says so
+  page.on('console', (m) => m.type() === 'error' && !/violates the following Content Security Policy/.test(m.text()) && problems.push(`console: ${m.text()}`))
   page.on('dialog', (d) => { problems.push(`browser dialog: ${d.message()}`); d.dismiss() })
   await page.route((u) => u.hostname !== '127.0.0.1' && u.protocol.startsWith('http'), (r) => { if (r.request().url() === 'https://accounts.google.com/gsi/client') return r.fulfill({ contentType: 'text/javascript', body: '' }) // asked for only from the settings
     problems.push(`request to the outside: ${new URL(r.request().url()).origin}`); return r.abort() })

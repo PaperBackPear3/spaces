@@ -252,12 +252,12 @@ export class Store {
 
   async putFile(doc: string, file: Blob): Promise<string> { const ref = newId(); await this.near.putFile(doc, ref, file); return ref }
 
-  /** From here first, then from far away; what comes from far away stays here too. */
-  async getFile(doc: string, ref: string): Promise<Blob | null> {
+  /** From here first, then from far away. What comes from far away stays here too, unless it is only to be looked at once: pictures are needed to draw the map, files are not. */
+  async getFile(doc: string, ref: string, keep = true): Promise<Blob | null> {
     const b = await this.near.getFile(doc, ref)
     if (b) return b
     const f = this.sealed(doc) ? await this.outside(doc, ref) : this.far?.signedIn() ? await this.far.getFile(doc, ref) : null
-    if (f) await this.near.putFile(doc, ref, f)
+    if (f && keep) await this.near.putFile(doc, ref, f)
     return f
   }
 
@@ -296,7 +296,7 @@ export class Store {
 
   /** If two people write at once and a file gets lost, whoever has it puts it back at the next round. */
   async #sendFiles(s: StorageProvider, d: Doc): Promise<void> {
-    const refs = Object.values(d.objects).filter((f) => !f[DELETED]?.[0]).map((f) => f['ref']?.[0]).filter((r) => typeof r === 'string')
+    const refs = Object.values(d.objects).filter((f) => !f[DELETED]?.[0]).flatMap((f) => [f['ref']?.[0], f['cover']?.[0]]).filter((r) => typeof r === 'string')
     if (!refs.length) return
     const there = new Set(await s.listFiles(d.id))
     for (const r of refs) if (!there.has(r)) { const b = await this.near.getFile(d.id, r); if (b) await s.putFile(d.id, r, b) }

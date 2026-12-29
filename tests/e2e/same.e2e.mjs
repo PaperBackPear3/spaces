@@ -16,7 +16,7 @@ test('same: every kind of thing, its choices in order', async ({ hands, page }) 
   await hands.enter('Vacanza')
   const c = await byType(hands, 'calendar'); await hands.hold({ x: c.x, y: c.y - c.h * 0.42 }); await expect(choices(page)).toHaveText(['Elimina'])
   await hands.tap(await hands.emptySpot()); await files(page); await expect.poll(() => byType(hands, 'file')).toBeDefined()
-  await hands.hold(await byType(hands, 'file')); await expect(choices(page)).toHaveText(['Scarica', 'Elimina'])
+  await hands.hold(await byType(hands, 'file')); await expect(choices(page)).toHaveText(['Apri', 'Scarica', 'Elimina'])
   await hands.tap(hands.button('Esci da Vacanza')); await hands.enter('Idee di Natale')
   await hands.hold(await hands.thing('Carta da pacchi con i timbri')); await expect(choices(page)).toHaveText(['Apri', 'Copia', 'Elimina'])
   await expect(choices(page).first()).toHaveAttribute('href', 'https://example.com')
@@ -25,7 +25,7 @@ test('same: every kind of thing, its choices in order', async ({ hands, page }) 
 test('same: two taps do the first choice', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await twice(hands, await hands.thing(NOTE)); await expect(page.getByLabel('Testo della nota')).toBeFocused(); hands.within(2)
   await page.getByLabel('Testo della nota').blur(); await hands.settle(); await files(page); await expect.poll(() => byType(hands, 'file')).toBeDefined()
-  const f = await byType(hands, 'file'); const [d] = await Promise.all([page.waitForEvent('download'), twice(hands, f)]); expect(d.suggestedFilename()).toBe('conti.txt')
+  await twice(hands, await byType(hands, 'file')); await expect(page.getByRole('dialog', { name: 'conti.txt' })).toBeVisible()
 })
 
 test('same: everything can be made bigger, only pictures turn', async ({ hands, page }) => {

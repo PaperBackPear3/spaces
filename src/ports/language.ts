@@ -95,6 +95,14 @@ export interface Words {
   readonly write: string
   readonly fileTooBig: string
   readonly cannotOpenFile: string
+  /** A file of a kind the app reads, but damaged, or not read by this browser. */
+  readonly photoComing: string
+  readonly openNeedsNetwork: string
+  readonly fileNotShown: string
+  readonly closeFile: string
+  /** The button on a sound or a video. */
+  readonly play: string
+  readonly pause: string
   readonly clipboardEmpty: string
   readonly clipboardRefused: string
   readonly needsNetwork: string
@@ -230,7 +238,7 @@ export interface Words {
   readonly backToMyMap: string
   readonly newIn: (version: string) => string
   readonly sourceCode: string
-  readonly fontLicences: string
+  readonly otherLicences: string
 
   /* saving and documents */
   readonly cannotSave: string

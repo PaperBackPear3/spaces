@@ -1,6 +1,7 @@
-import type { Content } from '../ports/content.ts'
+import type { Content, Env } from '../ports/content.ts'
 import type { Theme } from '../ports/theme.ts'
 import type { Obj } from '../core/document.ts'
+import { ending, kindOf } from '../core/kinds.ts'
 import { words } from '../core/words.ts'
 import { card, lines, wrap } from './paper.ts'
 
@@ -34,22 +35,23 @@ export const note: Content = {
 
 const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return 'link' } }
 /** The picture of a postcard: as tall as it is, within reason, because the document may come from others. */
-const pictureOf = (o: Obj): number => (str(o['ref']) ? Math.min(1.2, Math.max(0.4, num(o['aspect'], 0.56))) * 0.9 + 0.05 : 0)
+const pictureOf = (o: Obj, ref: unknown): number => (str(ref) ? Math.min(1.2, Math.max(0.4, num(o['aspect'], 0.56))) * 0.9 + 0.05 : 0)
+function picture(c: CanvasRenderingContext2D, o: Obj, ref: string, w: number, H: number, env: Env): void {
+  const im = env.image(o.id, ref, w), m = w * 0.05, W = w - 2 * m
+  c.beginPath(); c.roundRect(m, m, W, H, w * env.theme.card.inner)
+  if (im) {
+    // it fills its place: what is too much is cut on both sides
+    const k = Math.min(im.width / W, im.height / H), a = W * k, b = H * k
+    c.save(); c.clip(); c.drawImage(im, (im.width - a) / 2, (im.height - b) / 2, a, b, m, m, W, H); c.restore()
+  } else { c.fillStyle = env.theme.palette.line; c.fill() }
+}
 export const link: Content = {
   type: 'link',
-  ratio: (c, o, env) => pictureOf(o) + 0.29 + wrap(c, env, str(o['text']), 0.1, 0.76, 3).length * 0.13,
+  ratio: (c, o, env) => pictureOf(o, o['ref']) + 0.29 + wrap(c, env, str(o['text']), 0.1, 0.76, 3).length * 0.13,
   draw(c, o, w, env) {
-    const p = env.theme.palette, top = pictureOf(o), m = 0.05
+    const p = env.theme.palette, top = pictureOf(o, o['ref'])
     card(c, env, w, w * this.ratio(c, o, env))
-    if (top) {
-      const im = env.image(o.id, str(o['ref']), w), W = w * (1 - 2 * m), H = w * (top - m)
-      c.beginPath(); c.roundRect(w * m, w * m, W, H, w * env.theme.card.inner)
-      if (im) {
-        // it fills its place: what is too much is cut on both sides
-        const k = Math.min(im.width / W, im.height / H), a = W * k, b = H * k
-        c.save(); c.clip(); c.drawImage(im, (im.width - a) / 2, (im.height - b) / 2, a, b, w * m, w * m, W, H); c.restore()
-      } else { c.fillStyle = p.line; c.fill() }
-    }
+    if (top) picture(c, o, str(o['ref']), w, w * (top - 0.05), env)
     c.fillStyle = p.players[0]; c.beginPath(); c.arc(w * 0.13, w * (top + 0.125), w * 0.045, 0, 7); c.fill()
     lines(c, env, [site(str(o['url']))], w, 0.21, top + 0.155, 0.08, 0.1, p.muted, 400)
     lines(c, env, wrap(c, env, str(o['text']), 0.1, 0.76, 3), w, 0.09, top + 0.32, 0.1, 0.13)
@@ -78,13 +80,28 @@ export const photo: Content = {
 
 export const file: Content = {
   type: 'file',
-  ratio: () => 0.48,
+  ratio(c, o, env) { const top = pictureOf(o, o['cover']); return top ? top + 0.09 + wrap(c, env, str(o['name']), 0.09, 0.82, 2).length * 0.12 : 0.48 },
   draw(c, o, w, env) {
-    card(c, env, w, w * 0.48)
-    c.fillStyle = env.theme.palette.players[1]; c.beginPath(); c.roundRect(w * 0.08, w * 0.1, w * 0.2, w * 0.28, w * 0.03); c.fill()
-    lines(c, env, wrap(c, env, str(o['name']), 0.09, 0.56, 3), w, 0.35, 0.18, 0.09, 0.12)
+    const p = env.theme.palette, name = str(o['name']), top = pictureOf(o, o['cover'])
+    card(c, env, w, w * this.ratio(c, o, env))
+    if (top) {
+      picture(c, o, str(o['cover']), w, w * (top - 0.05), env)
+      if (kindOf(name) === 'video') {
+        const x = w / 2, y = (w * (top + 0.05)) / 2, r = w * 0.09
+        c.fillStyle = p.paper; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill()
+        c.fillStyle = p.ink; c.beginPath(); c.moveTo(x - r * 0.3, y - r * 0.45); c.lineTo(x + r * 0.5, y); c.lineTo(x - r * 0.3, y + r * 0.45); c.fill()
+      }
+      return lines(c, env, wrap(c, env, name, 0.09, 0.82, 2), w, 0.09, top + 0.105, 0.09, 0.12)
+    }
+    // a sheet with a folded corner, and what kind it is
+    const x = w * 0.07, y = w * 0.09, W = w * 0.23, H = w * 0.3, f = w * 0.07
+    c.fillStyle = p.players[1]; c.beginPath(); c.moveTo(x, y); c.lineTo(x + W - f, y); c.lineTo(x + W, y + f); c.lineTo(x + W, y + H); c.lineTo(x, y + H); c.fill()
+    c.fillStyle = p.paper; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(x + W - f, y); c.lineTo(x + W, y + f); c.lineTo(x + W - f, y + f); c.fill(); c.globalAlpha = 1
+    lines(c, env, [ending(name).slice(0, 4).toUpperCase()], w, 0.09, 0.33, 0.065, 0.1)
+    lines(c, env, wrap(c, env, name, 0.09, 0.56, 3), w, 0.35, 0.18, 0.09, 0.12)
   },
-  choices: (o, env) => [{ label: words.saveFile, icon: 'save', act: () => env.save(o.id) }],
+  // what nobody here can read is only downloaded
+  choices: (o, env) => [...(kindOf(str(o['name'])) ? [{ label: words.open, icon: 'open' as const, act: () => env.view(o.id) }] : []), { label: words.saveFile, icon: 'save', act: () => env.save(o.id) }],
   describe: (o) => str(o['name']),
 }
 

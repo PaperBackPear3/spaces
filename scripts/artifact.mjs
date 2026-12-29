@@ -10,5 +10,5 @@ await build({ root, configFile: `${root}/vite.config.ts`, logLevel: 'warn', buil
 const page = `${outDir}/index.html`, html = readFileSync(page, 'utf8')
 const about = 'Full-screen zoomable map of personal and shared spaces, coloured in light pastel crayon on white paper. Pan, pinch or scroll to enter a space, write, draw, drop photos, play small turn-based games and mark days on a calendar, all in place with no dialogs. A playful spatial canvas, like a game overworld for moodboards. This is a demo with invented content.'
 writeFileSync(page, html.replace(/<html lang="(\w+)"/, '<html lang="$1" data-demo').replace('</title>', `</title>\n<meta name="claude:search" content="${about}">`).replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>\n/g, '').replace(',viewport-fit=cover', ''))
-for (const f of readdirSync(outDir)) if (!['index.html', 'assets', 'icon.svg', 'licenses.txt'].includes(f)) rmSync(`${outDir}/${f}`, { recursive: true })
-console.log([page, ...readdirSync(`${outDir}/assets`).map((f) => `${outDir}/assets/${f}`), `${outDir}/icon.svg`, `${outDir}/licenses.txt`].join('\n'))
+for (const f of readdirSync(outDir)) if (!['index.html', 'assets', 'libraries', 'licenses.txt', 'icon.svg'].includes(f)) rmSync(`${outDir}/${f}`, { recursive: true })
+console.log([page, ...readdirSync(`${outDir}/assets`).map((f) => `${outDir}/assets/${f}`), ...readdirSync(`${outDir}/libraries`).map((f) => `${outDir}/libraries/${f}`), `${outDir}/licenses.txt`, `${outDir}/icon.svg`].join('\n'))
