@@ -222,6 +222,8 @@ export class FakeBrowser implements Browser {
   #notes = new Map<string, string>()
   readonly notes = { getItem: (k: string) => this.#notes.get(k) ?? null, setItem: (k: string, v: string) => { this.#notes.set(k, v) }, removeItem: (k: string) => { this.#notes.delete(k) } }
 
+  readonly kept = null
+
   constructor(drive: FakeDrive, user: string) { this.drive = drive; this.user = user }
 
   fetch(url: string, init: RequestInit): Promise<Response> { return this.drive.fetch(url, init) }

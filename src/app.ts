@@ -1351,7 +1351,8 @@ async function startFar(): Promise<void> {
     far = await storages.get(using.far)
     const back = await far.finishRedirect?.()
     if (back) return 'id' in back ? join(back.id) : invited(back.invite)
-    if (remembered()) ready()
+    // the sign-in of a little while ago may still be good: then there is nothing to ask
+    if (remembered()) { if (far.signedIn()) void connected().catch(farFailed); else ready() }
     showFar()
   }
   if (link) { history.replaceState(null, '', location.pathname + location.search); await looked(link) }
@@ -1366,7 +1367,7 @@ function tellSync(): void {
   if (open) showSync(settings)
   if (!store.syncState.busy) { void showAbout(settings); if (open) void showSizes(settings) }
 }
-store.onSync = tellSync
+store.onSync = () => { showFar(); tellSync() }
 for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSync(); if (navigator.onLine) void store.sync() })
 
 /* ---------- who else is here, while we are in the same space ---------- */

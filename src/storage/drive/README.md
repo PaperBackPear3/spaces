@@ -2,7 +2,7 @@
 
 Google Drive as a shared storage, with no server of ours: only the page and Google. Setup is in [docs/google-drive.md](../../../docs/google-drive.md).
 
-- `index.ts` entry · `session.ts` sign-in, token only in memory · `http.ts` requests and retries · `documents.ts` which file is which document · `pack.ts` many pictures in one file · `sharing.ts` invites · `browser.ts` everything that touches the browser or Google's scripts, replaceable in tests · `errors.ts` errors in words.
+- `index.ts` entry · `session.ts` sign-in, token kept on the device for the hour it lives · `http.ts` requests and retries · `documents.ts` which file is which document · `pack.ts` many pictures in one file · `sharing.ts` invites · `browser.ts` everything that touches the browser or Google's scripts, replaceable in tests · `errors.ts` errors in words.
 
 **Why this way.**
 

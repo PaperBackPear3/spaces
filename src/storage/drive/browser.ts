@@ -24,6 +24,8 @@ export interface Browser {
   onBack(f: () => void): void
   /** Survives a redirect, dies with the tab. */
   readonly notes: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+  /** Stays on this device. Where a browser forbids it, nothing is kept. */
+  readonly kept: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null
   readonly apple: boolean
 }
 
@@ -131,6 +133,7 @@ export function realBrowser(): Browser {
     cleanUrl: (url) => history.replaceState(history.state, '', url),
     onBack: (f) => addEventListener('pageshow', (e) => { if (e.persisted) f() }, { once: true }),
     get notes() { return sessionStorage },
+    get kept() { try { return localStorage } catch { return null } },
     // iPadOS says it is a Mac, but no Mac has a touch screen
     get apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) },
   }

@@ -25,7 +25,7 @@ const yes = (v: unknown, what: string) => { if (!v) throw new Error(what) }
 function person() {
   const real = realBrowser()
   const browser: Browser = {
-    ...real, notes: sessionStorage, apple: real.apple, openTab: () => ({ go() {}, close() {} }),
+    ...real, notes: sessionStorage, kept: null, apple: real.apple, openTab: () => ({ go() {}, close() {} }),
     async tokenClient(id, scope) {
       await real.tokenClient(id, scope) // loads Google's script
       return () => new Promise<Token>((ok, no) => (globalThis as any).google.accounts.oauth2.initTokenClient({
