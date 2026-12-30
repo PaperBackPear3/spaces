@@ -100,3 +100,11 @@ test('here: the menu leaves the map in sight', { tag: '@layout' }, async ({ hand
   for (const k of await page.locator('#look button').all()) { const q = await k.boundingBox(); expect(Math.min(q.width, q.height), await k.textContent()).toBeGreaterThanOrEqual(44) }
   const u = await hands.button('Annulla').boundingBox(); expect(u.y + u.height <= b.y || u.x + u.width <= b.x, 'undo is not under it').toBe(true)
 })
+
+test('here: on a phone held sideways the looks are in sight at once', async ({ hands, page, hasTouch }) => {
+  test.skip(!hasTouch, 'a low screen is a phone')
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForFunction(() => { const k = document.getElementById('map'); return innerWidth === 844 && k.width > k.height }); await page.waitForTimeout(300); await hands.settle()
+  await hands.enter('Vacanza'); await expect.poll(async () => (await hands.state()).here).toBe('Vacanza'); await hands.tap(hands.button('Colore')); const panel = await page.locator('#look').boundingBox()
+  for (const name of ['Ovunque', 'Solo qui', 'Pastello', 'Mattonelle']) { const b = await hands.button(name).boundingBox(); expect(b.y + b.height * 0.8, name).toBeLessThan(panel.y + panel.height) }
+  expect(await page.locator('#look p').innerText()).toMatch(/tutta la tua mappa/); const before = (await hands.state()).look; await hands.tap(hands.button('Mattonelle')); expect((await hands.state()).look).not.toBe(before)
+})

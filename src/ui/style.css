@@ -156,6 +156,14 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 #look .line { align-items: center; position: relative }
 /* room for two lines: what is under it must not move when the words change */
 #look p { margin: 0; padding: 0 18px 4px; min-height: 42px; font-size: 14px; line-height: 19px; color: var(--soft) }
+/* a phone held sideways: the words go beside their buttons, or the looks would be under the edge */
+@media (max-height: 480px) {
+  #look { grid-template-columns: auto 1fr; max-height: calc(100dvh - 84px) }
+  #look:has(.line) { width: min(760px, calc(100vw - 20px)) }
+  #look > *, #looks > * { grid-column: 1 / -1 }
+  #looks > .line:has(+ p) { grid-column: 1 }
+  #looks > p { grid-column: 2; align-self: center; min-height: 0; padding: 0 18px 0 6px }
+}
 #look .line b { flex: none; width: 1.5px; height: 28px; background: #e2dcf2; margin: 0 8px }
 #look .line canvas { width: 44px; height: 44px; display: block; margin: auto }
 #look .line .text { display: flex; align-items: center; gap: 7px }

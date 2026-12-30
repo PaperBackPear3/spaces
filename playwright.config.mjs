@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 const port = Number(process.env.PORT ?? 4173)
 /** The app as it is when it has a server: the address is a stand-in, and each test puts its own (tests/e2e/served.mjs). */
-const site = (p, env = {}) => ({ command: 'node scripts/serve.mjs', url: `http://127.0.0.1:${p}/`, env: { PORT: String(p), REF: process.env.REF ?? '', VITE_GOOGLE_CLIENT_ID: 'fake-client', VITE_GOOGLE_API_KEY: 'fake-key', VITE_GOOGLE_APP_ID: '0', ...env }, reuseExistingServer: false, timeout: 60_000 })
+const site = (p, env = {}) => ({ command: 'node scripts/serve.mjs', url: `http://127.0.0.1:${p}/`, env: { PORT: String(p), REF: process.env.REF ?? '', VITE_GOOGLE_CLIENT_ID: 'fake-client', VITE_GOOGLE_API_KEY: 'fake-key', VITE_GOOGLE_APP_ID: '0', VITE_SIGN_IN_SERVER: '', VITE_HANDS_SERVER: '', ...env }, reuseExistingServer: false, timeout: 60_000 })
 const screen = (name, width, height, hasTouch = true) => ({ name, use: { viewport: { width, height }, hasTouch } })
 /** Only the tests that depend on the size of the screen: the rest would do there what it does on the phone. */
 const layout = (...s) => ({ ...screen(...s), grep: /@layout/ })
