@@ -161,8 +161,9 @@ test('together: with the keyboard', async ({ hands, page }) => {
 test('together: writing on a tile, it stays in its pane', L, async ({ hands, page, hasTouch }) => {
   await pin(hands, V, N, R); await hands.tap(page.locator('#crayon')); await hands.tap(hands.button('Mattonelle')); await hands.tap(page.locator('#crayon')); await last(hands); await page.waitForTimeout(700); await hands.tap(title(page, R)); await hands.twice(await free(hands, R)); await hands.tap(page.locator('#menu').getByRole('button', { name: 'Scrivi' }))
   await page.keyboard.type('qui'); await page.waitForTimeout(900); await hands.settle(); const p = await pane(hands, R), n = await at(hands, R, 'qui'), f = hasTouch ? { x: n.x - n.w / 2, y: n.y - n.h / 2, w: n.w, h: n.h } : await box(page.getByLabel('Testo della nota')); expect(inside(f, p.box), 'what one writes').toBe(true); if (hasTouch) expect(p.box.y + p.box.h, 'over the sheet').toBeLessThan((await box(page.locator('#writer'))).y); else expect(f.y + f.h / 2).toBeLessThan(p.box.y + p.box.h * 0.5)
-  // and around it there is the colour of its space, to the last corner
-  const c = await page.evaluate(({ x, y, w, h }) => { const m = document.getElementById('map'), D = m.width / innerWidth, g = m.getContext('2d'); return [[x + 24, y + h - 24], [x + w / 2, y + h - 10], [x + w - 24, y + h - 24]].map(([a, b]) => [...g.getImageData(a * D, b * D, 1, 1).data]) }, p.box); for (const [r, g, b] of c) expect(g - b, `${r},${g},${b}`).toBeGreaterThan(20)
+  // and to the last corner there is its space, or a tile that is in it: never the empty page, which is nearly grey
+  const c = await page.evaluate(({ x, y, w, h }) => { const m = document.getElementById('map'), D = m.width / innerWidth, g = m.getContext('2d'); return [[x + 24, y + h - 24], [x + w / 2, y + h - 10], [x + w - 24, y + h - 24]].map(([a, b]) => ({ at: window.spaces.at(a, b), rgb: [...g.getImageData(a * D, b * D, 1, 1).data].slice(0, 3) })) }, p.box)
+  for (const { at, rgb } of c) { expect(at, String(rgb)).toMatch(/^Ricette( \/ |$)/); expect(Math.max(...rgb) - Math.min(...rgb), `${at} ${rgb}`).toBeGreaterThan(20) }
 })
 
 saved('together: a place inside another opens there, all of it', async ({ visit }) => {

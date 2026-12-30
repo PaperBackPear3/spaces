@@ -44,6 +44,9 @@ class Device {
     },
   } as unknown as Browser
 
+  /** What began by itself is over: a signature takes as long as the computer wants. */
+  async done(): Promise<void> { for (let q; q !== this.#queue;) { q = this.#queue; await q; await settle() } }
+
   open() { return session(this.browser, 'id', keeper(this.browser, `${AT}/`)) }
   /** Time goes by, and what was waiting for it happens. */
   async pass(ms: number): Promise<void> {
@@ -51,7 +54,7 @@ class Device {
     for (;;) {
       const [id, t] = [...this.timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0] ?? []
       if (!t) break
-      this.timers.delete(id!); this.now = Math.max(this.now, t.at); t.f(); await settle()
+      this.timers.delete(id!); this.now = Math.max(this.now, t.at); t.f(); await settle(); await this.done()
     }
     this.now = end
   }
