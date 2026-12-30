@@ -338,6 +338,10 @@ export interface Words {
   readonly downloadCopy: string
   readonly restoreCopy: string
   readonly copyRestored: string
+  /** Something brought by a link: what it is, for who cannot see it, and the two things one can do. */
+  readonly fromLink: string
+  readonly putHere: string
+  readonly leaveIt: string
   readonly notACopy: string
   readonly installOnPhone: string
   readonly install: string

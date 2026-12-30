@@ -5,6 +5,7 @@ What can be put in a space. Each type implements `ports/content.ts`: how tall it
 - `basic.ts`: note, link, photo, file, drawing. Built in, so the first frame is complete.
 - `calendar.ts`: what is on each day, and who is free. Loaded when needed.
 - `todo.ts`: a list of things to do. Loaded when needed.
+- `arriving.ts`: what a link brings after the `#`, as a note or a list. Text of anybody, within limits.
 - `lines.ts`: what is written on a day or in a list, with no screen in it: how a line is kept, its day, whether it is late, who is on it. Whoever shows lines reads them from here.
 - `game-card.ts`: the card around any game.
 - `paper.ts`: the one card shape and text wrapping, shared by all.

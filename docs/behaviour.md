@@ -440,6 +440,14 @@ Una riga con un giorno è una sola, scritta sulla sua scheda: si vede su tutti i
 - ✓ [days: a line of a list is on its day, and a tick is one] [days: moved to another day, and never left without one] [days: late is seen, and only until it is done] [days: who is on a line, me with one tap] [days: with the keyboard]
 - ✓ [days: two people at once lose nothing] [days: one writes while the other changes the rest] [days: who has left stays on the lines they were on] [days: from a link one reads and changes nothing]
 
+## Qualcosa che arriva con un link
+
+Un link può portare una nota o un elenco di cose da fare, scritto da Claude (`mcp/`) o da chiunque. L'app si apre con una barra in basso: il titolo, la X e "Metti qui".
+
+- La barra resta mentre si va nello spazio giusto: "Metti qui" mette la scheda dove si è, nel primo posto libero. Annulla la toglie.
+- Prima del tocco non è scritto niente. La X la lascia andare, e ricaricando la pagina non torna.
+- In uno spazio che si guarda soltanto dice che lì non si può, e la barra resta.
+
 ## Eccezioni, con il motivo
 
 - **Il cerchio di una cosa da fare, e gioco dopo Gioca:** due tocchi sono due spunte o due mosse. Aspettare per capire se arriva il secondo renderebbe lento il gioco.

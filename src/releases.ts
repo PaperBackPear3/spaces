@@ -6,6 +6,13 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.9.1', date: '2026-12-30',
+    notes: {
+      it: ['Un link può portare una nota o un elenco: vai nello spazio che vuoi e tocca «Metti qui». Li scrive anche Claude, con un piccolo programma che non legge niente'],
+      en: ['A link can bring a note or a list: go to the space you want and tap “Put it here”. Claude can write them too, with a small program that reads nothing'],
+    },
+  },
+  {
     version: '0.9.0', date: '2026-12-30',
     notes: {
       it: [

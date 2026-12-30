@@ -16,6 +16,7 @@ Node's own test runner, straight on the TypeScript files: nothing to install or 
 - `calendar.test.ts`
 - `lines.test.ts`: what is written on a day or in a list: order, days, people, two who change it at once, and what somebody else may have written.
 - `outside.test.ts`: what the agenda knows of every space: which things say something, in what order, what is mine, what is kept aside, and what somebody else may have written.
+- `arriving.test.ts`, `mcp.test.ts`: what a link brings, and the program in `mcp/` that writes one: what it answers, and that what it opens is what the app reads.
 - `names.test.ts`: the actions are called in `docs/behaviour.md` as they are in the app.
 - `languages.test.ts`: what the compiler cannot see in a translation. `italian.ts` chooses the language for the tests that read words.
 

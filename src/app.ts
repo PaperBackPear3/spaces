@@ -26,6 +26,7 @@ import type { Rect } from './map/pack.ts'
 import { summary } from './map/glimpse.ts'
 import { Opening } from './map/opening.ts'
 import { Kept, collect, forMe, insideOf, type Row } from './map/outside.ts'
+import { arriving } from './content/arriving.ts'
 import { dayOfDate } from './content/lines.ts'
 import { between, keyOf, MOST, pinsOf, readPoses, type Pin } from './map/pins.ts'
 import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, wear, type Dressed, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
@@ -1927,6 +1928,23 @@ function putAt(fields: Record<string, Json>, { doc, at }: Where): Added {
 }
 const add = (fields: Record<string, Json>, p: Point | null = null, scatter = false): Added => putAt(fields, where(fields, p, scatter))
 function addText(s: string, html: string, p: Point | null, scatter: boolean): void { const f = fromText(s, html), a = add(f, p, scatter); void postcard(a.doc, a.id, f) }
+/**
+ * Something a link has brought (`content/arriving.ts`). It waits in its bar, while one goes to where it has to be, and nothing is written before the tap: whoever writes a link does not write in the spaces of who opens it.
+ * It leaves the address at once: loading the page again does not bring it back.
+ */
+function offer(): void {
+  const o = arriving(location.hash)
+  if (!o) return
+  history.replaceState(null, '', location.pathname + location.search)
+  const bar = $('arriving'), close = (): void => { bar.hidden = true; document.body.classList.remove('arriving') }
+  bar.querySelector('span')!.textContent = String(o['title'] || o['text'] || words.todo)
+  $('arrivingNo').onclick = close
+  $('arrivingYes').onclick = () => { if (!blocked(null)) { close(); void putArrived(o) } }
+  bar.hidden = false; document.body.classList.add('arriving')
+}
+async function putArrived(o: Record<string, Json>): Promise<void> {
+  await contents.get(String(o['type'])); add(o['type'] === 'note' ? { ...o, color: anyPaper() } : o); redraw()
+}
 /** Many arrive at once, and the photos are asked for once. */
 let batch: { readonly t: number; readonly l: (() => void)[] } = { t: -Infinity, l: [] }
 /** The document one adds to. */
@@ -2721,6 +2739,7 @@ if (location.hash === '#settings') { history.replaceState(null, '', location.pat
 addEventListener('pageshow', (e) => { if (e.persisted && location.hash === '#settings') history.replaceState(null, '', location.pathname + location.search) })
 /** As it is written now, or as it was the last time it was seen. */
 const nameFor = (id: string): string | undefined => { const n = store.object(id, id)?.['name']; return typeof n === 'string' ? n : heads.get(id)?.name }
+addEventListener('hashchange', offer); offer()
 async function startFar(): Promise<void> {
   const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite') ?? keptInvite(), link = hash.get('look')
   const known = ties(store, (id) => watch.link(id), nameFor)

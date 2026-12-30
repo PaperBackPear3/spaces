@@ -4,6 +4,10 @@
 
 [In English](#whats-new) · [apri l'app](https://paperbackpear3.github.io/spaces/)
 
+## 0.9.1 · 2026-12-30
+
+- Un link può portare una nota o un elenco: vai nello spazio che vuoi e tocca «Metti qui». Li scrive anche Claude, con un piccolo programma che non legge niente
+
 ## 0.9.0 · 2026-12-30
 
 - Sul calendario ora si scrive: tocca un giorno e aggiungi una nota o una cosa da fare
@@ -116,6 +120,10 @@
 ---
 
 # What's new
+
+## 0.9.1 · 2026-12-30
+
+- A link can bring a note or a list: go to the space you want and tap “Put it here”. Claude can write them too, with a small program that reads nothing
 
 ## 0.9.0 · 2026-12-30
 

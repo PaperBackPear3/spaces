@@ -112,7 +112,7 @@ body:not(.empty) :is(#findShared, #guideOpen) { display: none }
 /* on a phone four of them and undo take the whole width: they stay beside it, also when it is not there, or they would move under the finger */
 @media (max-width: 480px) { #many { left: 84px; right: 8px; transform: none } #manyActions { align-self: stretch; justify-content: center } #manyActions button { flex: 0 1 72px; min-width: 0; width: auto; height: auto; aspect-ratio: 1 } }
 .picking #dock, .picking #around, .picking #shape { visibility: hidden }
-.picking #toast { bottom: auto; top: calc(76px + var(--t)) }
+.arriving #toast, .picking #toast { bottom: auto; top: calc(76px + var(--t)) }
 /* the titles of the panes: a pill over each */
 .pane { position: fixed; left: 0; top: 0; height: 50px; display: flex; pointer-events: none }
 .pane > div { display: flex; align-items: center; height: 44px; margin-top: 2px; max-width: 100%; border-radius: 99px; background: #fff; box-shadow: 0 2px 10px var(--shadow); pointer-events: auto; touch-action: none; cursor: pointer }
@@ -302,6 +302,12 @@ body:has(#map.pen) :is(#agenda, #agendaList) { display: none }
 #inviteDone { margin-left: auto }
 #inviteLink, #inviteClose, #inviteDrive, #inviteDone { box-shadow: none; background: #efeaf8 }
 #toast { position: fixed; left: 50%; bottom: calc(90px + var(--high, 0px) + var(--b)); transform: translateX(-50%); width: max-content; max-width: min(86vw, 420px); background: var(--ink); color: #fff; border-radius: 26px; padding: 10px 16px; font-size: 15px; display: flex; gap: 14px; align-items: center; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; pointer-events: none } /* what is under it can still be touched */
+/* what a link has brought: over the buttons at the bottom, until one says where */
+#arriving { position: fixed; left: 50%; bottom: calc(84px + var(--high, 0px) + var(--b)); transform: translateX(-50%); width: max-content; max-width: min(calc(100vw - 28px), 440px); display: flex; gap: 6px; align-items: center; padding: 8px 8px 8px 18px; border-radius: 99px; background: #fff; color: var(--ink); box-shadow: 0 4px 22px var(--shadow); font: 600 16px/1.3 var(--text) }
+#arriving[hidden] { display: none }
+#arriving > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 6px }
+#arriving button { flex: none; box-shadow: none }
+#arriving .ico { background: #efeaf8 }
 /* only with `?speed` in the address */
 #speed { position: fixed; left: 14px; top: calc(76px + var(--t)); max-width: calc(100vw - 28px); min-height: 44px; padding: 8px 14px; border-radius: 18px; font: 600 13px/1.4 var(--text); text-align: left; white-space: pre-line; background: #fffffff2; color: var(--ink) }
 /* only while developing: which copy this is */
