@@ -15,6 +15,7 @@
     "deliver": "node scripts/deliver.mjs",
     "measure": "node scripts/measure.mjs",
     "card": "node scripts/card.mjs",
+    "changelog": "node scripts/notes.mjs all > CHANGELOG.md",
     "artifact": "node scripts/artifact.mjs"
   },
   "devDependencies": {

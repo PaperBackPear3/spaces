@@ -1,6 +1,6 @@
 # spaces
 
-[![Versione online](https://img.shields.io/github/v/release/PaperBackPear3/spaces?label=online)](https://paperbackpear3.github.io/spaces/) · [novità](https://github.com/PaperBackPear3/spaces/releases/latest)
+[![Versione online](https://img.shields.io/github/v/release/PaperBackPear3/spaces?label=online)](https://paperbackpear3.github.io/spaces/) · [novità](CHANGELOG.md)
 
 Una mappa a tutto schermo dei tuoi spazi: da soli, in due o in gruppo. Dentro ci metti note, foto, link, disegni, giochini e un calendario. Si zooma per entrare, si trascina per spostarsi, e niente popup.
 

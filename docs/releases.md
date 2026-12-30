@@ -3,7 +3,7 @@
 Un rilascio è una versione nuova in `main`: il resto è automatico.
 
 1. In `package.json` cambia `version`. Il primo numero resta 0 finché l'app può ancora cambiare molto; il secondo cresce quando c'è qualcosa di nuovo da usare, il terzo per le sole correzioni.
-2. In cima a `src/releases.ts` aggiungi la versione, la data e le novità in italiano e in inglese, con le parole di chi usa l'app. Sono le stesse che si leggono nelle impostazioni.
+2. In cima a `src/releases.ts` aggiungi la versione, la data e le novità in italiano e in inglese, con le parole di chi usa l'app. Sono le stesse che si leggono nelle impostazioni. Poi `npm run changelog`, che le porta in [CHANGELOG.md](../CHANGELOG.md).
 3. `npm run deliver -- <attività>`, poi porta tutto su `main`.
 
 A quel punto GitHub rifà le prove e, se passano, pubblica il sito, mette l'etichetta `v0.2.0` e crea la pagina del rilascio con le novità. Se la versione non è cambiata fa solo le prove: il sito resta quello di prima.
