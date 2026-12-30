@@ -10,6 +10,7 @@ import { Clock, DELETED, newId, read, type Json, type Obj } from './core/documen
 import { kindOf } from './core/kinds.ts'
 import { clamp } from './core/math.ts'
 import { Store } from './core/store.ts'
+import { tabs } from './core/tabs.ts'
 import { choose, language, speak, words } from './core/words.ts'
 import { Camera } from './map/camera.ts'
 import { arrange } from './map/arrange.ts'
@@ -48,12 +49,18 @@ import { asOne, undoLast, undoable } from './ui/undo.ts'
 import { writer } from './ui/writer.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { Watch } from './core/watch.ts'
+import { NOBODY, NotYours, Whose, half, unfinished } from './core/whose.ts'
 import { $, button, cannot, crayonButton, failed, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
 /* ---------- what the app is made of ---------- */
 
 const demo = new URLSearchParams(location.search).has('demo') || 'demo' in document.documentElement.dataset // the preview is a page that can only be the demo
-const device = (() => { try { const k = localStorage.getItem('spaces.device') ?? newId().slice(0, 8); localStorage.setItem('spaces.device', k); return k } catch { return newId().slice(0, 8) } })()
+const DEVICE = 'spaces.device'
+/** The far storage in use. */
+const FAR = 'spaces.far'
+/** An invite one has said yes to, until one is in: the page may have to be opened again in between. */
+const INVITE = 'spaces.invite'
+const device = (() => { try { const k = localStorage.getItem(DEVICE) ?? newId().slice(0, 8); localStorage.setItem(DEVICE, k); return k } catch { return newId().slice(0, 8) } })()
 /** The one chosen in the settings, otherwise the browser's. It comes before everything else: what follows may already have something to say. */
 const LANGUAGE = 'spaces.language'
 const chosen = (() => { try { return localStorage.getItem(LANGUAGE) } catch { return null } })()
@@ -62,10 +69,20 @@ fillPage()
 /** Without the device storage (private windows, a full disk) the app still works, until it is closed. */
 let unsaved = false
 const nearest = async (): Promise<StorageProvider> => { try { const s = await storages.get(demo ? 'demo' : using.near); await s.signIn(); return s } catch (e) { console.error(e); unsaved = true; return storages.get('memory') } }
+/** What this app keeps outside the documents. `label` is whose they are now: of an account that is already coming in, its permission stays. */
+function wipe(label: string): void {
+  const storage = label.includes(':') ? label.slice(0, label.indexOf(':')) : '', stays = (k: string): boolean => k === DEVICE || k === INVITE || (!!storage && k.startsWith(`spaces.${storage}.`))
+  for (const kept of [() => localStorage, () => sessionStorage]) try { for (const k of Object.keys(kept())) if (k.startsWith('spaces.') && !stays(k)) kept().removeItem(k) } catch { /* nothing was kept */ }
+  if (storage) try { localStorage.setItem(FAR, storage) } catch { /* it will be asked again */ }
+}
 const [near, usual] = await Promise.all([nearest(), themes.get(using.theme), ...themes.list().map((t) => themes.get(t.id))])
 let theme = looks.of(usual), P = theme.palette
 const dress = (): void => { P = theme.palette; for (const [k, v] of Object.entries(theme.css)) document.documentElement.style.setProperty(k, v) }
 dress()
+
+/** The page was closed while everything was going away: before anything else, the rest goes too. */
+const halfway = demo ? null : unfinished(await near.label?.read().catch(() => null) ?? null)
+if (halfway !== null) wipe(halfway)
 
 const store = new Store(near, new Clock(device))
 const canvas = $<HTMLCanvasElement>('map'), ctx = canvas.getContext('2d', { alpha: false })!
@@ -121,6 +138,10 @@ view.bars = painter.bars = bars
 
 /* ---------- spaces are read when one gets near them: until then, their name and colour are enough ---------- */
 
+/** Written while drawing, only to be quicker at the next opening. Not when this device has been emptied: it says the names of what was here. */
+function drawn(key: string, what: () => string): void { if (!demo && !emptied && !store.over()) try { localStorage.setItem(key, what()) } catch { /* it is only quicker with it */ } }
+/** Everything has gone from this device, and the page is about to be opened again. */
+let emptied = false
 const HEADS = 'spaces.heads', heads = new Map<string, Head>(), unreadable = new Set<string>(), summed = new Map<string, string>()
 if (!demo) try { for (const [id, h] of Object.entries(JSON.parse(localStorage.getItem(HEADS) ?? '{}') as Record<string, Head>)) heads.set(id, h) } catch { /* only a shortcut: they come from the spaces */ }
 function need(id: string): void {
@@ -156,7 +177,7 @@ function keepHeads(): void {
   }
   for (const id of heads.keys()) if (!there.has(id)) { heads.delete(id); summed.delete(id); news = true }
   pinned = pinned.filter((p) => there.has(p.id)).slice(0, MOST)
-  if (news && !demo) try { localStorage.setItem(HEADS, JSON.stringify(Object.fromEntries(heads))) } catch { /* they will be read from the spaces */ }
+  if (news) drawn(HEADS, () => JSON.stringify(Object.fromEntries(heads))) // otherwise they will be read from the spaces
 }
 
 /** A look given to a space counts for everybody who is in it, unless one has said "my own way": then only those one has given oneself do. */
@@ -236,7 +257,7 @@ function refresh(): void {
   keepHeads()
   if (sizing) { const s = findSpace(root, sizing.id); if (s) { if (sizing.size) s.size = sizing.size; else { s.r = sizing.r; place(s) } } }
   const now = new Map([...all(root)].map((s) => [s.id, tiled(s)])), other = [...now].some(([id, on]) => (view.laidOut.get(id) ?? on) !== on); view.laidOut = now
-  if (tiling()) { if (other) tiles.settle(); tiles.lay(root, setting()); if (tiles.news && !demo && !view.pane) try { localStorage.setItem(TILES, tiles.save()) } catch { /* see above */ } } else tiles.moving = false
+  if (tiling()) { if (other) tiles.settle(); tiles.lay(root, setting()); if (tiles.news && !view.pane) drawn(TILES, () => tiles.save()) } else tiles.moving = false
   measureView()
   // moved from elsewhere, or by going back: who is in it stays in it. If it is gone, what it was in counts
   for (let p: Space | null | undefined = was; p?.parent; p = p.parent) { const s = findSpace(root, p.id); if (s) { if (s.X !== p.X || s.Y !== p.Y || s.R !== p.R) cam.follow(p, s); break } }
@@ -1138,7 +1159,7 @@ function remember(s: Space): void {
   const whole = cam.resting, path = pathOf(s), p = path.findLast((k) => pinned.some((p) => p.id === k.id)), k = whole ? 1 : (cam.k * s.R) / cam.full, x = whole ? 0 : (cam.x - s.X) / s.R, y = whole ? 0 : (cam.y - s.Y) / s.R, was = p && poses.get(p.id)
   if (p && !(was?.in === s.id && was.x === x && was.y === y && was.k === k)) poses.set(p.id, { in: s.id, x, y, k })
 }
-function savePoses(): void { if (!demo) try { localStorage.setItem(POSES, JSON.stringify(Object.fromEntries([...poses].filter(([id]) => pinned.some((p) => p.id === id))))) } catch { /* one goes in from the door */ } }
+function savePoses(): void { drawn(POSES, () => JSON.stringify(Object.fromEntries([...poses].filter(([id]) => pinned.some((p) => p.id === id))))) } // otherwise one goes in from the door
 /** The view is at once where it was going. */
 function arrive(): boolean { if (!opening.on) return false; cam.jump({ ...cam.aim }); opening.stop(); redraw(); return true }
 /** Where I was stays still underneath; where I go opens over it, out of its circle, as deep as I left it. */
@@ -1673,6 +1694,8 @@ async function addFile(f: Blob, name: string, p: Point | null = null): Promise<v
     else { const fields: Record<string, Json> = { type: 'file', ref: await store.putFile(doc, f), name }, a = add(fields, at, !p); void giveCover(a.doc, a.id, fields, f) }
   } catch (e) { failed(e instanceof Away ? words.needsNetwork : words.cannotOpenFile) }
 }
+/** The big files on their way, by name. */
+const leaving = new Set<string>()
 /** Too big for a device: it goes to the far storage by itself, and its card comes when it has arrived, so there is never one that leads to nothing. */
 async function addBig(f: Blob, name: string, p: Point, scatter: boolean): Promise<void> {
   const large = far?.large, there = storages.list().find((s) => s.id === far?.id)?.name?.() ?? ''
@@ -1681,13 +1704,14 @@ async function addBig(f: Blob, name: string, p: Point, scatter: boolean): Promis
   let to = where({ type: 'file' }, p, scatter)
   // of a video a moment is enough; anything else would be read whole
   const seen = kindOf(name) === 'video' || f.size < 50e6 ? cover(f, name) : null
+  leaving.add(name)
   try {
     const { send } = await import('./ui/sending.ts'), way = await send(large, to.doc, f, name)
     if (!way) return
     if (to.at['parent'] !== DUMP && !findSpace(root, String(to.at['parent']))) to = { doc: MAP, at: { parent: DUMP, z: Date.now() } } // the space is gone meanwhile
     const pic = await seen?.then((c) => c && shrink(c, 640)).catch(() => null)
     putAt({ type: 'file', name, big: way, ...(pic && { cover: await store.putFile(to.doc, pic.blob), aspect: pic.aspect }) }, to); keepWith(store, way, to.doc)
-  } catch (e) { farFailed(e) }
+  } catch (e) { farFailed(e) } finally { leaving.delete(name) }
 }
 async function paste(p: Point | null = null): Promise<void> {
   closeMenu()
@@ -1971,9 +1995,9 @@ const settings: SettingsHost = {
   crayons: P.crayons, demo,
   profile() { const m = store.object(MAP, 'me'); return { name: String(m?.['name'] ?? ''), color: String(m?.['color'] ?? '#ffffff') } },
   setProfile(p) { change(MAP, 'me', p); void introduce() },
-  far: () => (far ? { name: storages.list().find((s) => s.id === far!.id)?.name?.() ?? far.id, connected: !!store.far?.signedIn(), connect, ...(far.signOut && { disconnect }) } : null),
+  far: () => (far ? { name: storages.list().find((s) => s.id === far!.id)?.name?.() ?? far.id, connected: !!store.far?.signedIn(), connect, ...(stranger ? { stranger: { ...(stranger.known && { back: connect }), drop: () => leave(true, true) } } : remembered() && { signOut: demo ? stopPractice : leave }) } : null),
   sync() {
-    if (!far || !remembered()) return null
+    if (!far || stranger || !remembered()) return null
     if (!store.far?.signedIn()) return { state: comingBack ? 'busy' : 'stopped' }
     const { busy, at, error } = store.syncState
     // the state of before stays while a round that finds nothing new goes by, or it would blink every 15 seconds
@@ -1994,7 +2018,7 @@ const settings: SettingsHost = {
     const on = !!store.far?.signedIn(), state = (id: string) => on ? { state: store.aligned(id) ? 'done' as const : 'waiting' as const } : demo || remembered() ? {} : { state: 'here' as const }
     // who is in is told by the far storage: when it was connected and is not now, nobody knows
     const others = (s: Space) => on || demo || !remembered() ? { others: store.people(s.id).filter((p) => !p.me).map((p) => s.who.get(p.id)?.name ?? p.name) } : {}
-    return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP) }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: theme.tint(colorOf(s)), ...(watch.link(s.id) ? { about: watch.closed.has(s.id) ? words.lookedClosed : words.lookedAt } : { ...others(s), ...state(s.id), open: store.isOpen(s.id) }) }))]
+    return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP), map: true }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: theme.tint(colorOf(s)), ...(watch.link(s.id) ? { about: watch.closed.has(s.id) ? words.lookedClosed : words.lookedAt, closed: watch.closed.has(s.id) } : { ...others(s), ...state(s.id), open: store.isOpen(s.id) }) }))]
   },
   get find() { return far?.sharing?.find && findShared },
   async sizes() { return await (store.far?.signedIn() ? store.far : store.near).sizes?.() ?? new Map() },
@@ -2037,10 +2061,13 @@ let far: StorageProvider | null = null
 const watch = new Watch(store, MAP, () => far?.sharing)
 store.onSealed = () => cannot(words.onlyLook)
 store.belongs = (doc, way) => belongs(store, doc, way)
-const FAR = 'spaces.far'
+/** It is written here that we are connected: if it goes away, somebody has signed out. */
+let noted = false
+/** The other tabs of this app, in this browser. */
+let others: ReturnType<typeof tabs> | null = null
 const remembered = (): boolean => { if (demo) return !!store.far; try { return localStorage.getItem(FAR) === far?.id } catch { return false } }
 const ready = (): void => { far?.prepare?.().catch(() => {}) }
-const farFailed = (e: unknown): void => { failed(e instanceof Error ? e.message : String(e)); showFar() }
+const farFailed = (e: unknown): void => { if (!(e instanceof NotYours)) failed(e instanceof Error ? e.message : String(e)); showFar() }
 /** Sharing shows on a space of the map: what is inside follows it. */
 function showFar(): void {
   const top = !!here?.parent && !here.parent.parent
@@ -2054,10 +2081,13 @@ function showFar(): void {
 /** The first round with the storage is over: an empty map is really empty. */
 let firstRound = false
 async function connected(): Promise<void> {
-  if (!demo) try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
+  // for another account nothing goes on. When nobody can tell who it is, it is asked again at every try, and until then nothing leaves
+  try { await far!.door?.open() } catch (e) { if (e instanceof NotYours) throw e }
+  if (!demo) try { localStorage.setItem(FAR, far!.id); noted = true } catch { /* it will be asked again next time */ }
   if (store.far !== far) store.connect(far)
   showFar(); if (!$('settings').hidden) openSettings(settings)
-  await store.sync(); firstRound = true; showFar(); await takeName(); void introduce(); images.retry(); redraw()
+  await store.sync(); firstRound = true; showFar(); void watch.follow() // those only looked at come from their links: my map, just arrived, may have brought some
+  await takeName(); void introduce(); images.retry(); redraw()
 }
 /** After the first round: my map, from another device, may already have the name I chose. */
 async function takeName(): Promise<void> {
@@ -2076,12 +2106,88 @@ async function comeBack(): Promise<void> {
   comingBack = true
   try { if (await far.resume()) void connected().catch(farFailed) } catch (e) { farFailed(e) } finally { comingBack = false; if (!far.signedIn()) ready(); showFar(); tellSync() }
 }
-function disconnect(): void {
-  const name = settings.far()!.name, gone = far!.signOut!()
-  try { localStorage.removeItem(FAR) } catch { /* it was not there */ }
-  goAway(); store.connect(null); showFar(); openSettings(settings)
-  void gone.then((everywhere) => { ready(); say(everywhere ? words.disconnected(name) : words.disconnectedHere(name)) })
+/* whose the things here are, and going away */
+
+const whose = new Whose(store, MAP)
+/** Another account has found here what is not of theirs and is not certainly anywhere else. Until somebody chooses it stays out. `known`: the one of before can come back in. */
+let stranger: { readonly known: boolean } | null = null
+const keptInvite = (): string | null => { try { return sessionStorage.getItem(INVITE) } catch { return null } }
+const keepInvite = (invite: string | null): void => { try { if (invite) sessionStorage.setItem(INVITE, invite); else sessionStorage.removeItem(INVITE) } catch { /* the link opens it again */ } }
+
+/** Every account that comes in stops here, whatever the way, before the storage is asked anything. */
+async function atTheDoor(account: string): Promise<void> {
+  const who = `${far!.id}:${account}`, writing = typing()
+  if (store.over()) { void startAgain(); throw new NotYours() }
+  if (await whose.lets(who)) { if (stranger) { stranger = null; keepInvite(null) } return }
+  // what was of the other is on their storage: here it starts again, from the map of who comes in
+  if (!await missing(null) && await clear(who)) throw new NotYours()
+  stranger = { known: await whose.known() }
+  store.connect(null); goAway()
+  // the permission of who stays out does not stay on the device
+  void Promise.resolve(far!.signOut?.()).catch((e) => console.error(e)).then(ready)
+  showFar()
+  const why = stranger.known ? words.notTheirs : words.notKnownWhose
+  if (writing) cannot(why, true, words.profile, () => openSettings(settings)); else { hush(); openSettings(settings); $('leaving').scrollIntoView({ block: 'center' }) }
+  throw new NotYours()
 }
+
+/** How long to ask before believing only what was known: one can always leave, also when the network does not answer. */
+const LONG = 20_000
+const inTime = <T>(p: Promise<T>): Promise<T> => Promise.race([p, new Promise<never>((_, no) => { setTimeout(() => no(new Error('')), LONG) })])
+/**
+ * What would be lost emptying this device now, in words. Empty when everything is over there. With `there`, the storage is asked;
+ * without it, or when it does not answer, the notes say what had certainly arrived.
+ */
+async function missing(there: StorageProvider | null): Promise<string> {
+  const name = settings.far()!.name, told = (e: unknown): string => (e instanceof Error ? e.message : '')
+  const list = (why: readonly string[]): string => [words.lostIfOut, ...why.slice(0, 5), ...(why.length > 5 ? [words.andOthers(why.length - 5)] : [])].join('\n')
+  putDown()
+  const elsewhere = others ? await others.settle() : []
+  if (!elsewhere) return words.otherTabBusy
+  const going = [...leaving, ...elsewhere]
+  if (going.length) return list(going.map(words.stillLeaving))
+  const names = new Map(settings.spaces().map((s) => [s.id, s.name])), called = (id: string) => names.get(id) ?? words.unnamed
+  const noted = async (e: unknown): Promise<ReadonlyMap<string, unknown>> => new Map((await store.unsent(await whose.where())).map((id) => [id, e]))
+  const mine = there?.signedIn() && navigator.onLine ? await inTime(store.onlyHere()).catch(noted) : await noted(null)
+  const seen = await inTime(watch.onlyHere()).catch((e: unknown): ReadonlyMap<string, unknown> => new Map([...store.ids()].filter((id) => watch.link(id)).map((id) => [id, e])))
+  return mine.size || seen.size ? list([...[...mine].map(([id, e]) => words.onlyHereYet(called(id), name, told(e))), ...[...seen].map(([id, e]) => (e === null ? words.lastCopy(called(id)) : `${called(id)}: ${told(e)}`))]) : ''
+}
+/** Everything off this device, which from now on is of `label`; then the page is opened again. False, and nothing happens, when something has changed meanwhile. The storage loses nothing: nobody asks it to. */
+async function clear(label: string, anyway = false): Promise<boolean> {
+  const name = newId().slice(0, 8), was = (() => { try { return localStorage.getItem(DEVICE) } catch { return null } })()
+  // not when another tab is doing the same: then the name is already the one it has given
+  const stay = (): void => { try { if (was && localStorage.getItem(DEVICE) === name) localStorage.setItem(DEVICE, was) } catch { /* see below */ } store.reopen() }
+  goAway(); store.close()
+  // first the name of this device: from now on what the other tabs have in memory is of another one, and does not come back here
+  try { localStorage.setItem(DEVICE, name) } catch { /* then nothing else was kept here either */ }
+  try {
+    if (!anyway && (leaving.size || (await store.unsent(await whose.where())).length)) { stay(); return false }
+    await store.empty(half(label))
+  } catch (e) { stay(); throw e }
+  emptied = true
+  wipe(label)
+  // another tab may be holding what has to go, and waiting for the network: the next opening ends it
+  await Promise.race([cleaned(label).catch((e) => console.error(e)), new Promise((ok) => { setTimeout(ok, 5_000) })])
+  others?.left()
+  location.replace(location.pathname)
+  return true
+}
+/** The last part: also at the next opening, when the page was closed before. */
+async function cleaned(label: string): Promise<void> {
+  if (label === NOBODY) await far?.signOut?.().catch((e) => console.error(e))
+  await near.label!.write(label, half(label))
+}
+/** Out of the account, and everything off this device. It comes back only when it has not done it, with what would be lost: `anyway` loses it. */
+async function leave(anyway: boolean, invite = false): Promise<string> {
+  try {
+    const why = anyway ? '' : await missing(store.far)
+    if (why) return why
+    if (!invite) keepInvite(null)
+    if (await clear(NOBODY, anyway)) return await new Promise<never>(() => {})
+  } catch (e) { return e instanceof Error ? e.message : String(e) }
+  return words.cannotCheck(settings.far()!.name)
+}
+async function stopPractice(): Promise<string> { goAway(); store.connect(null); showFar(); openSettings(settings); return '' }
 $('cloud').onclick = connect
 $('share').onclick = () => share(current())
 /** A space of the map: what is inside follows it. */
@@ -2137,7 +2243,7 @@ $('invite').onsubmit = (e) => {
 async function join(id: string): Promise<void> {
   // until now only looked at: from here on it is a space like the others, and it goes to the far storage too
   if (watch.link(id)) change(MAP, id, Watch.fields(null))
-  await connected(); refresh()
+  await connected(); refresh(); keepInvite(null)
   const place = store.doc(MAP)?.objects[id]
   if (!place || place[DELETED]?.[0]) {
     store.trashed = new Set([...store.trashed].filter((k) => k !== id))
@@ -2163,11 +2269,12 @@ async function looked(link: string): Promise<void> {
   stale = true; refresh(); const s = findSpace(root, id)
   if (s) { enter(s); say(watch.link(id) ? words.nowLooking : words.alreadyYours) }
 }
-function invited(invite: string): void {
+/** `keep`: not for one that the storage has just given back, which is good only in this page. */
+function invited(invite: string, keep = true): void {
   if (!far?.sharing) return cannot(words.cannotOpenInvite)
-  ready(); say(words.invited, words.enter, () => comeIn(invite), { stay: true })
+  ready(); say(words.invited, words.enter, () => comeIn(invite, keep), { stay: true })
 }
-const comeIn = (invite: string): void => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e: Error & { final?: boolean }) => { if (e.final) { cannot(e.message, true); showFar() } else { farFailed(e); setTimeout(() => invited(invite), 4000) } }) }
+const comeIn = (invite: string, keep = true): void => { if (keep) keepInvite(invite); far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e: Error & { final?: boolean }) => { if (e instanceof NotYours) return; keepInvite(null); if (e.final) { cannot(e.message, true); showFar() } else { farFailed(e); setTimeout(() => invited(invite, keep), 4000) } }) }
 /** Invited, and with no link at hand. `find` first, with nothing before it: its window opens only straight from the tap. */
 function findShared(): void {
   far!.sharing!.find!().then((invite) => { if (invite) { closeSettings(); hush(); comeIn(invite) } return !!invite }, (e) => { farFailed(e); return false })
@@ -2176,13 +2283,14 @@ function findShared(): void {
 }
 $('findShared').onclick = findShared
 async function startFar(): Promise<void> {
-  const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite'), link = hash.get('look')
+  const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite') ?? keptInvite(), link = hash.get('look')
   const known = ties(store, (id) => watch.link(id))
   if (demo) { far = await storages.get('pretend'); far.ties?.use(known) }
   if (!demo && storages.has(using.far)) {
-    far = await storages.get(using.far); far.ties?.use(known)
-    const back = await far.finishRedirect?.()
-    if (back) return 'id' in back ? join(back.id) : invited(back.invite)
+    far = await storages.get(using.far); far.ties?.use(known); far.door?.guard(atTheDoor)
+    if (halfway !== null) await cleaned(halfway)
+    const back = await far.finishRedirect?.().catch((e) => { if (!(e instanceof NotYours)) keepInvite(null); throw e })
+    if (back) return 'id' in back ? join(back.id) : invited(back.invite, back.invite === invite)
     // the sign-in of a little while ago may still be good: then there is nothing to ask
     if (remembered()) { if (far.signedIn()) void connected().catch(farFailed); else if (far.resume) void comeBack(); else ready() }
     showFar()
@@ -2290,20 +2398,35 @@ addEventListener('keydown', (e) => {
 /* ---------- start ---------- */
 
 let lastError = ''
-store.onError = (e) => { const m = e instanceof Error ? e.message : String(e); if (m !== lastError) { lastError = m; failed(m) } }
+store.onError = (e) => { if (e instanceof NotYours) return; const m = e instanceof Error ? e.message : String(e); if (m !== lastError) { lastError = m; failed(m) } }
 if (!demo) store.notes = (() => { try { return localStorage } catch { return null } })()
 // only the map: what is inside the spaces can wait, and must not be able to stop it
 await store.open(MAP).catch(store.onError)
 if (unsaved) failed(words.cannotSave, true)
+// what was drawn here is of what was here
+if (!demo && !store.ids().size) try { for (const k of [HEADS, TILES, POSES]) localStorage.removeItem(k) } catch { /* there was nothing */ }
+if (!demo) await whose.start((() => { try { return Object.keys(localStorage).some((k) => k === FAR || k.startsWith(`spaces.${using.far}.`)) } catch { return false } })()).catch(store.onError)
 // spaces deleted last time: the moment for undoing is over
 { const m = store.doc(MAP), gone = m ? Object.keys(m.objects).filter((id) => m.objects[id]!['type']?.[0] === 'place' && m.objects[id]![DELETED]?.[0]) : []; store.trashed = new Set(gone); for (const id of gone) if (store.has(id)) store.forget(id).catch(store.onError) }
-if (!demo && 'BroadcastChannel' in globalThis) {
-  const tabs = new BroadcastChannel('spaces')
-  store.onSaved = (id) => tabs.postMessage(id)
-  tabs.onmessage = (e) => { if (typeof e.data === 'string') store.reload(e.data).catch(store.onError) }
+/** Somebody has signed out in another tab, or has emptied this device. Read from the device: a tab that was asleep may have missed the word. */
+const outdated = (): boolean => { try { const now = localStorage.getItem(DEVICE); return !demo && ((!!now && now !== device) || (noted && !remembered())) } catch { return false } }
+/** Opened again, it knows only what is true now. What was being written stays, unless there is nothing left here to stay with. */
+async function startAgain(): Promise<void> {
+  if (emptied) return
+  if (store.over()) try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('spaces.')) sessionStorage.removeItem(k) } catch { /* nothing was kept */ }
+  store.connect(null); putDown(); await store.save().catch(() => {}); location.reload()
 }
-document.addEventListener('visibilitychange', () => { meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) { void watch.follow(); void comeBack() } })
-addEventListener('pagehide', () => { savePoses(); goAway(); void store.flush() })
+const putDown = (): void => { if (typing()) (document.activeElement as HTMLElement).blur() }
+if (!demo) store.over = () => { try { const now = localStorage.getItem(DEVICE); return !!now && now !== device } catch { return false } }
+if (!demo && 'BroadcastChannel' in globalThis) {
+  others = tabs({
+    onSaved: (id) => { store.reload(id).catch(store.onError) }, onLeft: () => void startAgain(),
+    settle: async () => { putDown(); await store.save(); if (store.unsaved) throw new Error('not saved'); return [...leaving] },
+  })
+  store.onSaved = others.saved
+}
+document.addEventListener('visibilitychange', () => { if (outdated()) return void startAgain(); meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) { void watch.follow(); void comeBack() } })
+addEventListener('pagehide', () => { if (emptied) return; savePoses(); goAway(); void store.flush() })
 addEventListener('resize', resize)
 resize()
 // the last one is for the pages of words: arriving when they open, it would move every line

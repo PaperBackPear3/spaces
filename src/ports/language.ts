@@ -251,6 +251,12 @@ export interface Words {
   inviteMail(space: string, link: string): string
   readonly practiceOnly: string
   readonly yourSpaces: string
+  /** On the line that opens the ones that are folded: all of them, not only those. */
+  showAll(n: number): string
+  readonly showFewer: string
+  /** Among the folded ones. */
+  someWaiting(n: number): string
+  someClosed(n: number): string
   /** The personal map, with what is in the dump. */
   readonly yourMap: string
   readonly onlyYours: string
@@ -272,11 +278,27 @@ export interface Words {
   syncFailed(why: string): string
   syncStopped(storage: string): string
   connectTo(storage: string): string
-  /** On every device: the storage forgets the whole app. */
-  disconnectFrom(storage: string): string
-  disconnected(storage: string): string
-  /** The storage could not be told. */
-  disconnectedHere(storage: string): string
+  /* leaving a storage, and a shared computer */
+  readonly signOut: string
+  /** On the same button, once it has said what would be lost. */
+  readonly signOutAnyway: string
+  /** Then one line for each thing follows. */
+  readonly lostIfOut: string
+  /** Somebody else has tried to come in. It does not say whose they are. */
+  readonly notTheirs: string
+  readonly notKnownWhose: string
+  readonly goBackIn: string
+  readonly dropThem: string
+  /** On the same button after the first tap: the second one does it. */
+  readonly dropThemAgain: string
+  takingAway(storage: string): string
+  cannotCheck(storage: string): string
+  /** One line for each thing that is only here. `why` is a sentence, or empty. */
+  onlyHereYet(name: string, storage: string, why: string): string
+  lastCopy(name: string): string
+  stillLeaving(file: string): string
+  readonly otherTabBusy: string
+  andOthers(n: number): string
   readonly downloadCopy: string
   readonly restoreCopy: string
   readonly copyRestored: string

@@ -49,3 +49,10 @@ test('sign-in: what is kept may be broken, or not be allowed', async () => {
   const no = () => { throw new Error('forbidden') }, s = session({ now: () => 0, kept: { getItem: no, setItem: no, removeItem: no }, tokenClient: async () => async () => ({ value: 'fake', seconds: 3600 }) } as unknown as Browser, 'id')
   await s.signIn(); assert.equal(s.signedIn(), true)
 })
+
+test('sign-in: signing out without a server forgets the token here, and Google asks which account', async () => {
+  const m = new Map<string, string>(), windows: boolean[] = [], kept = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
+  const open = () => session({ now: () => 0, kept, tokenClient: async (_c: string, _s: string, choose: () => boolean) => async () => { windows.push(choose()); return { value: 'fake', seconds: 3600 } } } as unknown as Browser, 'id')
+  const s = open(); await s.signIn(); await s.signOut(); assert.equal(s.signedIn(), false); assert.throws(() => s.token()); assert.equal([...m.values()].join().includes('fake'), false)
+  await open().signIn(); assert.deepEqual(windows, [false, true]); await open().signOut(); assert.equal(open().signedIn(), false)
+})

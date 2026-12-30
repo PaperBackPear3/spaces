@@ -17,4 +17,12 @@ Chi non collega niente e non incolla link non manda niente a nessuno: spazi, not
 | Si vedono le mani (con il nostro server) | Il permesso breve, quale spazio è aperto, il numero con cui Google identifica la persona, la posizione della mano | Il nostro server; agli altri nello spazio arrivano il numero e la posizione | Non lo conserva |
 | Si usa il nostro server | L'indirizzo internet, per limitare gli abusi. Gli altri non lo vedono | Cloudflare, che lo ospita | Secondo le regole di Cloudflare |
 
+**Che cosa resta sul dispositivo, e fino a quando.** Spazi, note, foto, file, nome e colore, bozze e posizioni stanno nel browser, senza password. Con Drive collegato ci sono anche il permesso di Google, che dura un'ora, e con il nostro server la chiave che lo rinnova. Accanto ai documenti è scritto di quale account sono, con il numero con cui Google lo identifica: mai con l'indirizzo o il nome. Quando il permesso finisce da solo resta tutto lì, perché quasi sempre torna la stessa persona. Se ne va in tre casi: si esce, si collega un altro account, o si cancellano i dati del browser.
+
+**Quando si esce.** "Esci dall'account" manda prima quello che manca, poi cancella tutto quello che c'è scritto sopra. Restano solo l'app stessa, per aprirla senza rete, un codice casuale nuovo per il dispositivo e il fatto che la prossima volta bisogna scegliere l'account. Su Drive resta tutto. Non avvisa nessuno: per Google l'app resta autorizzata, anche per gli altri dispositivi, e si toglie da <https://myaccount.google.com/connections>. L'accesso al proprio account Google nel browser è un'altra cosa: si chiude da Google.
+
+**Se si collega un altro account.** A Google si chiede prima di tutto chi è, e fino alla risposta non parte e non arriva nient'altro. Le cose di prima non vanno mai sul suo Drive, e le sue non vanno su quello di prima.
+
+**Il limite.** Chi usa il dispositivo prima che si esca vede tutto, anche se il permesso è finito, e può scaricarne una copia. Su un computer di altri bisogna uscire. Una copia già scaricata, e quello che è stato copiato negli appunti, restano dove sono. "Tutto era già su Drive" vuol dire che c'era quando è stato mandato: se poi qualcuno l'ha cancellato da lì, il dispositivo non può saperlo senza il permesso di quell'account.
+
 Non ci sono statistiche, pubblicità o strumenti che seguono le persone. I dispositivi non si collegano mai tra loro.

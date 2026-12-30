@@ -110,8 +110,10 @@ Restare collegati:
 - [ ] Collega Google Drive dall'app. Si apre una finestra sola. **È la prova più importante**: dice che il vero Google accetta la firma del dispositivo.
 - [ ] Lascia l'app aperta più di un'ora: nelle impostazioni resta "Tutto sincronizzato".
 - [ ] Chiudi, e riapri il giorno dopo: è collegata senza toccare niente.
-- [ ] Impostazioni > **Scollega Google Drive**. Su <https://myaccount.google.com/connections> l'app non c'è più.
-- [ ] Collegati con un altro account.
+- [ ] Con due dispositivi collegati, su uno premi Impostazioni > **Esci dall'account**. Qui si svuota; l'altro resta collegato, anche dopo un'ora.
+- [ ] Dove sei uscito premi **Collega Google Drive**: Google chiede con quale account. Prova anche con un altro: trova solo la sua mappa.
+- [ ] Con due account sullo stesso browser, senza uscire: collega il primo, aspetta che il permesso finisca (o cancella `spaces.drive.session` dai dati del sito) e collega il secondo. Su nessuno dei due Drive arriva qualcosa dell'altro.
+- [ ] La stessa prova sul sito senza server: anche lì Google chiede con quale account.
 - [ ] Da iPhone, in Safari e dalla schermata Home: collega, e accetta un invito.
 
 Le mani, con due account su due reti diverse (per esempio Wi-Fi e telefono):
@@ -141,7 +143,7 @@ Dal modo più rapido al più pulito. In tutti l'app continua a funzionare.
 - **Una parte sola.** In `server/wrangler.jsonc` metti `"SIGN_IN": "off"` oppure `"HANDS": "off"`, poi `npm run deploy`.
 - **Per sempre.** Togli le due variabili da GitHub e fai un rilascio. Poi elimina il server da Cloudflare.
 
-Spegnere non toglie i permessi già dati a Google: ognuno può farlo da <https://myaccount.google.com/connections>.
+Spegnere non toglie i permessi già dati a Google, e nemmeno **Esci dall'account**, che vale per un dispositivo solo: ognuno può farlo da <https://myaccount.google.com/connections>.
 
 ## Cambiare le chiavi
 

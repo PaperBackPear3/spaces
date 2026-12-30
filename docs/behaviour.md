@@ -159,11 +159,41 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 - ✓ [files: two taps open it, one closes it] [files: an unknown kind can still be downloaded] [files: a drawing gets bigger, the page does not] [files: nothing plays by itself] [files: a pdf opens, page by page] [files: documents and sheets open] [files: what is written in a document neither runs nor calls]
 
-**Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti. "I tuoi spazi" è un elenco da leggere: per ogni spazio dice quanto occupa, con chi è condiviso e se è sincronizzato.
+**Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti. "I tuoi spazi" è un elenco da leggere: per ogni spazio dice quanto occupa, con chi è condiviso e se è sincronizzato. Il titolo dice quanto occupano tutti insieme.
 
-**Scollega Google Drive** c'è quando si è collegati attraverso il server. Un tocco: il permesso sparisce da tutti i dispositivi, e quello che è qui resta qui. Dopo, Google chiede con quale account entrare.
+Da sette spazi in su si vedono la mappa e i primi cinque: quelli non ancora sincronizzati, poi quelli da un link chiuso, poi i più grandi. "Mostra tutti (23)" apre gli altri lì sotto, e lo stesso tasto li richiude. Se uno di quelli nascosti ha un problema lo dice il tasto. L'ordine si decide quando si apre la pagina: mentre si legge non si sposta niente.
 
-- ✓ [server: disconnecting takes it away here and there, and another account can come in] [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger] [your spaces: size, people and sync of each one]
+- ✓ [your spaces: a few stay as they are] [your spaces: many are folded, and one line opens and closes them] [your spaces: first the ones with a problem, then the largest] [your spaces: a problem among the folded ones shows from outside] [your spaces: folded ones with the keyboard and a screen reader]
+
+**Uscire.** Sotto l'account collegato c'è "Esci dall'account", con e senza il nostro server, anche ad accesso scaduto e senza rete. Prima manda quello che manca; poi toglie tutto da questo dispositivo, e l'app torna come alla prima apertura. Un tocco solo, perché rientrando torna tutto: dall'archivio non si cancella niente, e gli altri dispositivi restano collegati. Dopo, Google chiede con quale account entrare.
+
+Se qualcosa non è sicuramente sull'archivio non esce. Dice che cosa, e lo stesso tasto diventa "Esci e perdi queste cose", in rosso: il secondo tocco esce lo stesso. Le altre schede aperte salvano prima quello che si stava scrivendo, e poi si svuotano anche loro. Nella mappa di esempio esce e basta.
+
+- ✓ [leaving: the way out is under the account, whole, also when its permission has ended] [leaving: one tap, and it is like the first time; signing in brings everything back] [server: signing out is for this device only, and another account can come in]
+- ✓ [leaving: not a word stays anywhere on the device] [leaving: nor in what is kept to open without a network] [leaving: closed halfway, it ends at the next opening]
+- ✓ [leaving: what has not left yet stops it, and it says what and why] [leaving: the second tap leaves all the same, on purpose] [leaving: also without a network] [leaving: in the middle of sending]
+- ✓ [leaving: the last copy of a space whose link is closed is said] [leaving: a big file on its way stops it] [leaving: the other tabs notice] [leaving: what another tab was writing is not lost] [leaving: a tab that was asleep leaves nothing behind when it is closed] [leaving: a storage that cannot sign out is left all the same]
+
+**Un dispositivo, un account.** Quello che c'è su un dispositivo è dell'account che si è collegato lì. Quando ne arriva un altro, in qualunque modo, si guarda prima di leggere o mandare qualsiasi cosa:
+
+| Quello che c'è qui | Cosa succede |
+|---|---|
+| Non è mai stato collegato | Diventa di chi si collega |
+| È dello stesso account | Si va avanti, senza accorgersene |
+| È di un altro, ed è tutto sul suo archivio | Qui si svuota, e si apre la mappa di chi arriva |
+| È di un altro, e qualcosa non è sul suo archivio | Chi arriva resta fuori. L'app dice che ci sono cose non salvate, senza dire di chi, e dà due uscite: rientrare con l'account di prima, o eliminarle con due tocchi |
+| Non si riesce a sapere chi arriva | Non parte niente, e si riprova |
+
+Un permesso che finisce da solo non toglie niente. Un invito aperto prima si ritrova dopo.
+
+- ✓ [one owner: the same account comes back and nothing changes] [one owner: what was never connected becomes of whoever connects] [one owner: a permission that ends by itself empties nothing]
+- ✓ [one owner: another account finds its own map, and not a byte of the other] [one owner: a space that both really have stays as it is] [one owner: closed halfway, it ends at the next opening]
+- ✓ [one owner: what has not been sent keeps another account out] [one owner: deleting them wants two taps, and then the other account can come in] [one owner: while nobody can tell who it is nothing is sent]
+- ✓ [one owner: the same with an invite, which is still there afterwards] [one owner: looking for a shared space, only once it is known who looks] [one owner: also through the page of the storage and back] [one owner: also coming back by itself]
+- ✓ [one owner: two tabs, one with each account] [one owner: what is being written when another account arrives is not lost] [one owner: a tab that was left behind neither writes nor reads here]
+- ✓ [one owner: a device left by 0.7.0 knows its own person, and no other] [one owner: where two accounts were already mixed nobody is let in without a choice]
+
+- ✓ [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger] [your spaces: size, people and sync of each one]
 
 **Colori.** Un tocco applica subito, e la barra resta aperta per provarne un altro. Un tocco sulla mappa la chiude. **Disegno.** Il dito disegna, due dita muovono la mappa, Fatto conclude.
 

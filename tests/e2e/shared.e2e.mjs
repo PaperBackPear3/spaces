@@ -238,7 +238,7 @@ test('open link: who opens it sees the space, with no sign-in', async ({ person,
 
   const bea = await person('bea', hash), signed = []; bea.page.on('request', (r) => { if (r.url().includes('accounts.google')) signed.push(r.url()) })
   await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); bea.within(0); expect((await bea.thing('pomodori')).in).toBe('Orto'); await expect(bea.page.locator('#toast')).toContainText('Puoi guardare questo spazio')
-  await expect.poll(() => bea.page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').count(); q.onsuccess = () => { r.result.close(); ok(q.result) } } })), { timeout: 8000 }).toBe(1) // the picture has arrived
+  await expect.poll(() => bea.page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result.filter((k) => k !== '/label').length) } } })), { timeout: 8000 }).toBe(1) // the picture has arrived
 
   await wrote(anna, 'zucchine'); await expect(async () => { await sync(bea); expect((await bea.thing('zucchine'))?.in).toBe('Orto') }).toPass({ timeout: 8000 })
   await bea.page.evaluate(() => window.spaces.flush()); await bea.page.reload(); await bea.settle(); expect(await bea.space('Orto'), 'it stays on my map').toBeDefined()

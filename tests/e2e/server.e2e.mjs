@@ -42,22 +42,24 @@ test('server: when the storage ends it, it says why and one tap is enough', asyn
   expect(google.live('anna')).toBe(1)
 })
 
-test('server: disconnecting takes it away here and there, and another account can come in', async ({ person, google }) => {
-  const anna = await person('anna'); await connect(anna)
-  await anna.hold(await anna.emptySpot()); await sync(anna); const mine = (await anna.state()).spaces.length
-  await openSettings(anna); anna.count = 0
-  await anna.tap(anna.button('Scollega Google Drive')); anna.within(1)
-  await expect(anna.page.getByText('Google Drive scollegato, da tutti i tuoi dispositivi')).toBeVisible(); expect(google.live('anna')).toBe(0)
-  await expect(line(anna)).toBeHidden(); await expect(anna.button('Scollega Google Drive')).toHaveCount(0)
+test('server: signing out is for this device only, and another account can come in', async ({ person, google, server }) => {
+  const anna = await person('anna'), phone = await person('anna'); await connect(anna); await connect(phone)
+  await anna.hold(await anna.emptySpot()); await sync(anna); await sync(anna)
+  await openSettings(anna); anna.count = 0; const asked = server.asked.length
+  await Promise.all([anna.page.waitForEvent('load'), anna.tap(anna.button('Esci dall’account'))]); await anna.settle(); anna.within(1)
+  // the key and the box are gone from here, and nobody was told to end anything
+  expect(await anna.page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('spaces-drive'); r.onsuccess = () => { const q = r.result.transaction('kept').objectStore('kept').count(); q.onsuccess = () => { r.result.close(); ok(q.result) } } }))).toBe(0)
+  expect(server.asked.slice(asked).filter((a) => JSON.stringify(a).includes('/sign-in/'))).toEqual([]); expect(google.live('anna')).toBe(2)
   await anna.page.reload(); await anna.settle()
-  await expect(cloud(anna)).toBeHidden(); expect((await anna.state()).spaces.length, 'what is here stays here').toBe(mine)
-  anna.who.user = 'bea'; await connect(anna)
+  await expect(cloud(anna)).toBeHidden(); expect((await anna.state()).spaces, 'nothing of hers stays here').toEqual([])
+  // her phone goes on by itself
+  await hourLater(phone); await phone.page.reload(); await phone.settle(); await openSettings(phone); await expect(line(phone)).toHaveText('Tutto sincronizzato, ora'); expect(phone.who.windows).toEqual(['code'])
+  anna.who.user = 'bea'; await connect(anna); expect(anna.who.windows).toEqual(['code', 'code, which account'])
   await openSettings(anna); await expect(anna.page.locator('#account')).toContainText('bea@example.com')
 })
 
 test('server: without one, nothing of it is there', async ({ person, server, google, baseURL }) => {
   const anna = await person('anna', '', { baseURL }); await connect(anna); expect(anna.who.windows).toEqual(['token'])
-  await openSettings(anna); await expect(anna.button('Scollega Google Drive')).toHaveCount(0)
   await hourLater(anna); await anna.page.reload(); await anna.settle(); await expect(cloud(anna)).toBeVisible()
   expect([google.log, server.asked]).toEqual([[], []])
 })

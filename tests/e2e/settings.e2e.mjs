@@ -55,6 +55,12 @@ test('example: a practice drive shows how it works', async ({ hands, page }) => 
   expect(out).toEqual([]); expect(await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k === 'spaces.far' || k.startsWith('spaces.known')))).toEqual([['spaces.far', 'drive']])
 })
 
+test('leaving: a storage that cannot sign out is left all the same', async ({ hands, page }) => {
+  await hands.tap(hands.button('Profilo e impostazioni')); await hands.tap(hands.button('Collega Drive di prova')); await expect(page.locator('#account')).toHaveText('Collegato come nome@example.com')
+  const n = (await hands.state()).spaces.length
+  await hands.tap(hands.button('Esci dall’account')); await expect(page.locator('#account')).toBeHidden(); await expect(page.locator('#sync')).toBeHidden(); expect((await hands.state()).spaces.length).toBe(n); await hands.tap(hands.button('Collega Drive di prova')); await expect(page.locator('#sync')).toHaveText('Tutto sincronizzato, ora', { timeout: 10_000 })
+})
+
 test('invite by email: in the example nothing leaves', async ({ hands, page }) => {
   const out = []; page.on('request', (r) => { if (/google/.test(r.url())) out.push(r.url()) })
   await hands.tap(hands.button('Profilo e impostazioni')); await hands.tap(hands.button('Collega Drive di prova')); await expect(page.locator('#sync')).toHaveText('Tutto sincronizzato, ora', { timeout: 10_000 }); await hands.tap(hands.button('Chiudi le impostazioni'))

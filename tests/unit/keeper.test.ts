@@ -29,7 +29,7 @@ class Device {
     box: { get: async () => this.box, set: async (k: Kept | null) => { this.box = k } },
     later: (ms: number, f: () => void) => { const id = ++this.#n; this.timers.set(id, { at: this.now + ms, f }); return () => { this.timers.delete(id) } },
     alone: <T>(f: () => Promise<T>) => { const p = this.#queue.then(f, f); this.#queue = p.catch(() => {}); return p },
-    tokenClient: async () => async () => { this.windows.push('token'); return { value: `by-hand-${this.account}-${++this.#n}`, seconds: 3600 } },
+    tokenClient: async (_c: string, _s: string, choose: () => boolean) => async () => { this.windows.push(choose() ? 'token, which account' : 'token'); return { value: `by-hand-${this.account}-${++this.#n}`, seconds: 3600 } },
     codeClient: async (_c: string, _s: string, choose: () => boolean) => async () => { this.windows.push(choose() ? 'code, which account' : 'code'); return `code-${this.account}` },
     fetch: async (url: string, init: RequestInit) => {
       const path = url.slice(AT.length); this.asked.push(path)
@@ -38,7 +38,6 @@ class Device {
       if (path === '/') return Response.json({ signIn: true, hands: true })
       const b = JSON.parse(String(init.body)) as Record<string, unknown>; this.bodies.push(b)
       const planned = this.next.shift(); if (planned) return planned[0] === 204 ? new Response(null, { status: 204 }) : Response.json(planned[1], { status: planned[0] })
-      if (path === '/sign-in/end') return new Response(null, { status: 204 })
       const who = path === '/sign-in/start' ? this.account : String(b['kept']).slice(4)
       return Response.json({ token: `short-${who}-${++this.#n}`, seconds: 3600, nonce: 'n1', ...(path === '/sign-in/start' && { kept: `box-${who}` }) })
     },
@@ -82,12 +81,12 @@ test('kept: the key stays on the device and cannot be copied out of it', async (
   assert.ok(![...d.m.values()].some((v) => v.includes('box')), 'the box is not left where every script looks')
 })
 
-test('kept: it is renewed before the hour ends, for as long as the app is open, by the same person', async () => {
-  const d = new Device(), s = d.open(); await s.signIn(); const first = s.token(), who = s.count()
+test('kept: it is renewed before the hour ends, for as long as the app is open', async () => {
+  const d = new Device(), s = d.open(); await s.signIn(); const first = s.token()
   await d.pass(49 * 60_000); assert.equal(s.token(), first)
   await d.pass(2 * 60_000); assert.notEqual(s.token(), first)
   for (let i = 0; i < 30; i++) { await d.pass(20 * 60_000); assert.equal(s.signedIn(), true) }
-  assert.equal(s.count(), who, 'nothing known about the files is thrown away'); assert.equal(d.windows.length, 1)
+  assert.equal(d.windows.length, 1)
   assert.ok(d.asked.filter((a) => a === '/sign-in/renew').length <= 14)
 })
 
@@ -138,23 +137,33 @@ test('kept: coming in without the server forgets the box, which could be of anot
   d.up = true; await d.pass(3 * HOUR); assert.equal(await s.resume(), false, 'it never goes back to be Anna by itself')
 })
 
-test('kept: disconnecting takes away everything here, tells the server, and then asks which account', async () => {
-  const d = new Device(), s = d.open(); await s.signIn()
-  assert.equal(await s.signOut(), true); assert.equal(d.box, null); assert.equal(d.m.size, 0); assert.equal(s.signedIn(), false); assert.equal(d.asked.at(-1), '/sign-in/end')
-  assert.equal(claims(d.bodies.at(-1)!['proof'])['htu'], 'https://oauth2.googleapis.com/revoke')
+/** All that is left after signing out: that the next time one has to say who one is. */
+const onlyThat = [['spaces.drive.choose', '1']]
+
+test('kept: signing out takes away everything here, asks nothing of anybody, and then asks which account', async () => {
+  const d = new Device(), s = d.open(); await s.signIn(); d.asked = []
+  await s.signOut(); assert.equal(d.box, null); assert.deepEqual([...d.m], onlyThat); assert.equal(s.signedIn(), false); assert.deepEqual(d.asked, [], 'the other devices of this person stay in')
   await d.pass(5 * HOUR); assert.equal(await s.resume(), false)
-  d.account = 'bea'; const before = s.count(); await s.signIn(); assert.equal(d.windows.at(-1), 'code, which account'); assert.match(s.token(), /bea/); assert.ok(s.count() > before)
+  d.account = 'bea'; await s.signIn(); assert.equal(d.windows.at(-1), 'code, which account'); assert.match(s.token(), /bea/)
+  // once somebody has said who they are, they are not asked again
+  assert.deepEqual([...d.m.keys()], ['spaces.drive.session']); s.expire(s.token()); await s.signIn(); assert.equal(d.windows.at(-1), 'code')
 })
 
-test('kept: disconnecting without a network still forgets here, and says it is only here', async () => {
+test('kept: the page opened again after signing out still asks which account, with the server and without', async () => {
+  const d = new Device(); await d.open().signIn(); await d.open().signOut()
+  await d.open().signIn(); assert.equal(d.windows.at(-1), 'code, which account')
+  await d.open().signOut(); d.up = false; await d.open().signIn(); assert.equal(d.windows.at(-1), 'token, which account')
+})
+
+test('kept: signing out needs no network', async () => {
   const d = new Device(), s = d.open(); await s.signIn(); d.up = false
-  assert.equal(await s.signOut(), false); assert.equal(d.box, null); assert.equal(d.m.size, 0)
+  await s.signOut(); assert.equal(d.box, null); assert.deepEqual([...d.m], onlyThat)
 })
 
-test('kept: disconnecting in the middle of a renewal wins', async () => {
+test('kept: signing out in the middle of a renewal wins', async () => {
   const d = new Device(), s = d.open(); await s.signIn(); d.now += HOUR
   const back = s.resume(), out = s.signOut(); await Promise.all([back, out])
-  assert.equal(s.signedIn(), false); assert.equal(d.box, null); assert.equal(d.m.size, 0)
+  assert.equal(s.signedIn(), false); assert.equal(d.box, null); assert.deepEqual([...d.m], onlyThat)
 })
 
 test('kept: two tabs ask once', async () => {

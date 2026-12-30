@@ -28,14 +28,14 @@ function person() {
   const browser: Browser = {
     ...real, notes: sessionStorage, kept: null, apple: real.apple, openTab: () => ({ go() {}, close() {} }),
     async tokenClient(id, scope) {
-      await real.tokenClient(id, scope) // loads Google's script
+      await real.tokenClient(id, scope, () => true) // loads Google's script
       return () => new Promise<Token>((ok, no) => (globalThis as any).google.accounts.oauth2.initTokenClient({
         client_id: id, scope, prompt: 'select_account', include_granted_scopes: false,
         callback: (a: object) => { const t = readToken(a, scope); if (t instanceof Error) no(t); else ok(t) }, error_callback: (e: { type?: string }) => no(new Error(`accesso: ${e.type}`)),
       }).requestAccessToken())
     },
   }
-  const s = session(browser, clientId!), h = http(browser, s), d = documents(h, s), big = large(h, d), mine = new Set<string>()
+  const s = session(browser, clientId!), h = http(browser, s), d = documents(h), big = large(h, d), mine = new Set<string>()
   const share = sharing({ browser, session: s, http: h, documents: d, large: big, config: { clientId: clientId!, apiKey: apiKey!, appId: appId! } }).sharing
   /** Only the documents made here: a store connected to this cannot even see the others. */
   const only: StorageProvider = { ...d, id: 'drive', signIn: s.signIn, signedIn: s.signedIn, list: async () => (await d.list()).filter((e) => mine.has(e.id)) } as StorageProvider

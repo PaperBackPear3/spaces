@@ -16,7 +16,7 @@ export class NotNow extends Error {
   constructor(why: string) { super(why); this.why = why }
 }
 
-const TOKEN = 'https://oauth2.googleapis.com/token', REVOKE = 'https://oauth2.googleapis.com/revoke'
+const TOKEN = 'https://oauth2.googleapis.com/token'
 const ES256 = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' }
 
 const base64 = (b: ArrayBuffer | Uint8Array): string => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
@@ -80,14 +80,7 @@ export function keeper(browser: Browser, server: string) {
         return t
       } catch (e) { if (e instanceof NotNow && e.why === 'ended') await browser.box.set(null); throw e }
     },
-    /** From here it goes away anyway. True when Google has forgotten it as well, on every device. */
-    async end(): Promise<boolean> {
-      const kept = await browser.box.get()
-      await browser.box.set(null)
-      if (!kept) return false
-      try { await ask('end', kept, REVOKE, { kept: kept.box }); return true } catch (e) { return e instanceof NotNow && e.why === 'ended' }
-    },
-    /** The person has signed in without the server: the box could be of another account. */
+    /** The person has signed out, or has signed in without the server: the box could be of another account. */
     forget: (): Promise<void> => browser.box.set(null),
   }
 }

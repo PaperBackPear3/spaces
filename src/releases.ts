@@ -6,6 +6,27 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.7.1', date: '2026-12-30',
+    notes: {
+      it: [
+        'Se su un dispositivo si collega un altro account, gli spazi di prima non finiscono più nel suo Drive',
+        '"Esci dall\'account" svuota il dispositivo: gli spazi restano su Google Drive',
+        'Ti hanno invitato ma non trovi il link? Tocca "Entra in uno spazio condiviso", sulla mappa vuota o nelle impostazioni, e scegli i suoi file',
+        'La mappa si muove più fluida, soprattutto sul telefono quando ingrandisci o entri in uno spazio',
+        'Una nota con una parola lunghissima non blocca più l\'app',
+        'Nel profilo, se gli spazi sono tanti, vedi prima quelli che contano',
+      ],
+      en: [
+        'When another account connects on the same device, the spaces that were there no longer end up on its Drive',
+        '"Sign out" empties the device: your spaces stay on Google Drive',
+        'Invited, but can\'t find the link? Tap "Join a shared space", on the empty map or in the settings, and choose its files',
+        'The map moves more smoothly, above all on a phone when you zoom or enter a space',
+        'A note with one very long word no longer freezes the app',
+        'In the profile, when the spaces are many, you see first the ones that matter',
+      ],
+    },
+  },
+  {
     version: '0.7.0', date: '2026-12-30',
     notes: {
       it: [

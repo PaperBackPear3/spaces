@@ -56,8 +56,8 @@ export interface StorageProvider {
   signedIn(): boolean
   /** Back in by itself, with no window: for storages that can stay signed in. False when it cannot now, and one may ask again; it throws when only the person can, and says why. */
   resume?(): Promise<boolean>
-  /** Forgets the account on this device. True when it was also taken away over there, for every device. */
-  signOut?(): Promise<boolean>
+  /** Forgets the account on this device, and only on this one: the person's other devices stay in. The next `signIn` asks which account. Without it the app just stops using this storage. */
+  signOut?(): Promise<void>
   list(): Promise<Entry[]>
   /** Without it, a calm one is used (core/store.ts). */
   readonly pace?: Pace
@@ -71,6 +71,12 @@ export interface StorageProvider {
   write(doc: Doc): Promise<Version>
   /** Removing something that is not there is not an error. */
   remove(id: string): Promise<void>
+  /** Everything goes, all at once or not at all, and `label` takes the place of the one there was. Only for storages on the device: a far one does not have it, so nothing can ever empty it. */
+  empty?(label?: string): Promise<void>
+  /** Whose the things on this device are, in the app's own words. Only for storages on the device, which keep it together with the documents: it cannot stay without them, nor go without them. */
+  readonly label?: Label
+  /** For storages with accounts, which must have it. Without it there is only one account, always the same. */
+  readonly door?: Door
   /**
    * Files of a document. The reference is chosen by the caller and is the same in every storage;
    * the content behind a reference never changes, so sending it again is harmless.
@@ -99,6 +105,23 @@ export interface StorageProvider {
   readonly sharing?: Sharing
   /** `use` is called before anything is asked, `keep` when my map and this storage say the same: what is still to be written down is. */
   readonly ties?: { use(ties: Ties): void; keep(): void }
+}
+
+export interface Label {
+  read(): Promise<string | null>
+  /** Only if it is still `was`: two tabs may try at the same time. Tells what is written now. */
+  write(label: string, was: string | null): Promise<string | null>
+}
+
+/**
+ * Where it is seen who comes in. Nothing is asked for an account, nor sent, before `check` has said yes for it: not even the list of what there is.
+ * It holds whatever the way in: a tap, an invite, a permission renewed by itself or taken from another tab. Every new one stops here again, because it may be somebody else's.
+ */
+export interface Door {
+  /** `account` is always the same for the same account, on every device, and says nothing else: never an address or a name. When `check` fails, what was asked fails with that same error. */
+  guard(check: (account: string) => Promise<void>): void
+  /** Asks now, instead of at the first thing that is needed. It fails also when nobody can tell who it is. */
+  open(): Promise<void>
 }
 
 /**

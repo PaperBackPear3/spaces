@@ -21,7 +21,7 @@ Le prove del server girano su Cloudflare in locale con un Google inventato: `npm
 - [ ] Collegato una volta, il giorno dopo Drive è collegato da solo, senza un tocco → `server: connected once, it is connected the next day without a tap`
 - [ ] Il permesso si rinnova da solo mentre si usa l'app → `server: the permission is renewed by itself while the app is open`
 - [ ] Se Google chiude il permesso, l'app dice perché e basta un tocco → `server: when the storage ends it, it says why and one tap is enough`
-- [ ] Scollegando, il permesso sparisce da qui e da Google, e si può entrare con un altro account → `server: disconnecting takes it away here and there, and another account can come in`
+- [ ] Uscendo, il permesso sparisce da qui e solo da qui, e si può entrare con un altro account (com'è adesso lo dice [025](025-sign-out.md)) → `server: signing out is for this device only, and another account can come in`
 - [ ] Con il server spento o irraggiungibile ci si collega come prima, con un tocco → `server: switched off or out of reach, one still connects as before`
 - [ ] Senza un server configurato non cambia niente di quello che si vede → `server: without one, nothing of it is there`
 - [ ] La pagina non può leggere il permesso lungo, e copiato su un altro dispositivo non apre niente → by hand: `npm --prefix server test`, "a stolen copy"
@@ -52,11 +52,10 @@ Le prove del server girano su Cloudflare in locale con un Google inventato: `npm
 ## Fuori
 
 - **Le mani per chi guarda da un link.** Non ha un account, quindi il server non può sapere chi è.
-- **Scollegare un solo dispositivo a distanza.** Il server non conserva niente, quindi non ha un elenco dei dispositivi. "Scollega" vale per tutti.
+- **Scollegare un solo dispositivo a distanza.** Il server non conserva niente, quindi non ha un elenco dei dispositivi. Chi vuole togliere l'app da tutti lo fa dalla pagina del suo account Google.
 - **Un secondo archivio.** Il posto è pronto (`server/src/hands/storages.ts`), non è scritto.
 
 ## Per il rilascio
 
 - it: "Colleghi Google Drive una volta sola: l'app resta collegata anche nei giorni dopo" · en: "Connect Google Drive once: the app stays connected on the following days too"
 - it: "In uno spazio condiviso vedi le mani degli altri muoversi, con il nome" · en: "In a shared space you see the others' hands move, with their name"
-- it: "Nelle impostazioni puoi scollegare Google Drive" · en: "You can disconnect Google Drive from the settings"

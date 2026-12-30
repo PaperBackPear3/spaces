@@ -7,7 +7,7 @@ import { Hands } from './hands.mjs'
 import { PICKER, sync } from './people.mjs'
 
 const SIGN_IN = `google = { accounts: { oauth2: {
-  initTokenClient: (o) => ({ requestAccessToken: async () => { __window('token'); o.callback({ ...await __token(), scope: o.scope }) } }),
+  initTokenClient: (o) => ({ requestAccessToken: async (more) => { __window(more?.prompt === 'select_account' ? 'token, which account' : 'token'); o.callback({ ...await __token(), scope: o.scope }) } }),
   initCodeClient: (o) => ({ requestCode: async () => { __window(o.select_account ? 'code, which account' : 'code'); o.callback({ code: await __code(), scope: o.scope }) } }) } }, picker: null }`
 
 export const test = base.extend({

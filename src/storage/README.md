@@ -19,6 +19,12 @@ Where data lives. Each provider implements `ports/storage.ts`.
 | `large` | it keeps files too big for a device, and has a page to see them | those are refused, and the app says the limit |
 | `ties` | a document is found by what is written on a file, which others may change | the storage itself knows which file is which |
 | `sharing`, `board` | that people can be let in, and see who is there | the buttons are not shown |
+| `signOut` | it can forget whose it is on this device | the app only stops using it, and empties the device all the same |
+| `door` | it has accounts: it tells an opaque id of who comes in, and asks nothing for them until the app says yes | there is only one account, always the same. **A storage with accounts must have it**, or what is of one ends up with another |
 | `account`, `sizes`, `used` | whose it is, how much room is taken | the settings do not say it |
+
+**Emptying is only for the device.** `empty` takes everything away at once, and only `local.ts` and `memory.ts` have it: a far storage must not, so that no mistake in the app can ever empty one. How the app makes sure that everything is over there first is in `core/store.ts` (`onlyHere`).
+
+**Whose it is, on the device** (`label`). One text, in the same database as the documents, so it goes away with them. It lies among the files, under a name no file can have: a place of its own would need a new version of the database, and an app of before, still open or put back, could not open it any more. Every read and write also looks, in the same transaction, at how many times everything went away: a tab that knew the things of before gets an error instead of those of somebody else.
 
 **Adding one** (S3, our own server, OneDrive…): implement the interface, make it pass `tests/unit/storage-contract.ts`, add one line in `composition.ts`. The contract tests are what "drop-in" means here: if they pass, the app does not notice the difference.

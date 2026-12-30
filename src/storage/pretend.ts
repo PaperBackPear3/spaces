@@ -5,7 +5,7 @@ import { memory } from './memory.ts'
 /** A far storage that is not there, for the example map: it is slow like a real one, talks to nobody and forgets everything. */
 /** `near` tells who is already in the example's spaces. */
 export function pretend(near: StorageProvider): StorageProvider {
-  const m = memory(), added = new Map<string, Person[]>()
+  const { empty: _, label: __, ...m } = memory(), added = new Map<string, Person[]>()
   let inside = false
   return {
     ...m,

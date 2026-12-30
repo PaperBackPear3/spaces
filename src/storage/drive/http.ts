@@ -1,4 +1,5 @@
 import { words } from '../../core/words.ts'
+import type { Door } from '../../ports/storage.ts'
 import type { Browser } from './browser.ts'
 import { DriveError, fromResponse, isBusy, offline } from './errors.ts'
 import type { Session } from './session.ts'
@@ -33,12 +34,40 @@ const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,ownedBy
 interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean; /** Half of something is an answer too. */ part?: boolean }
 
 export type Http = ReturnType<typeof http>
+interface Me { readonly permissionId: string; readonly displayName?: string; readonly emailAddress?: string }
 
 /** The few Drive calls this provider needs. Every refusal comes out as a `DriveError`. */
 /** With a key instead of a session it can only read what is open to everybody. */
 export function http(browser: Browser, session: Session | { readonly key: string }) {
-  async function once(path: string, o: Ask = {}): Promise<Response> {
-    const key = 'key' in session ? session.key : undefined, token = 'key' in session ? '' : session.token()
+  const key = 'key' in session ? session.key : undefined
+  let check: (account: string) => Promise<void> = async () => {}
+  let inside: { readonly token: string; readonly me: Promise<Me> } | undefined
+  /**
+   * The door. A token is of one person: who it is of is asked once, and until the app has said yes nothing else is asked with it.
+   * It is here because everything goes by here: whoever adds a call, or another way to get a token, has nothing to remember.
+   */
+  async function enter(): Promise<{ readonly token: string; readonly me: Me }> {
+    const s = session as Session
+    for (;;) {
+      const token = s.token()
+      if (inside?.token !== token) {
+        const now = inside = { token, me: whose(token) }
+        now.me.catch(() => { if (inside === now) inside = undefined })
+      }
+      const me = await inside.me
+      // while it was being asked another one may have arrived
+      if (s.token() === token) return { token, me }
+    }
+  }
+  async function whose(token: string): Promise<Me> {
+    const r = await patiently(() => once('/drive/v3/about', { query: { fields: 'user(permissionId,displayName,emailAddress)' } }, token)), me = (await r.json() as { user?: Me }).user
+    if (!me?.permissionId) throw new DriveError(words.driveRefused, { cause: new Error('no account') })
+    await check(me.permissionId)
+    return me
+  }
+
+  async function once(path: string, o: Ask = {}, only?: string): Promise<Response> {
+    const token = key ? '' : only ?? (await enter()).token
     const url = path.startsWith(`${HOST}/`) ? path : `${HOST}${path}?${new URLSearchParams({ ...o.query, ...(key && { key }) })}`
     if (!url.startsWith(`${HOST}/`)) throw new DriveError(words.driveRefused)
     let r: Response
@@ -46,8 +75,8 @@ export function http(browser: Browser, session: Session | { readonly key: string
       r = await browser.fetch(url, {
         method: o.method ?? 'GET',
         headers: { ...o.headers, ...(!key && { Authorization: `Bearer ${token}` }) },
-        // what is open to everybody may be kept along the way, and would arrive old
-        ...(key && { cache: 'no-store' as const, credentials: 'omit' as const }),
+        // what is open to everybody may be kept along the way, and would arrive old; what is not, the browser would keep on the device after signing out
+        cache: 'no-store' as const, ...(key && { credentials: 'omit' as const }),
         ...(o.body !== undefined && { body: o.body }),
         // without a limit one lost answer would stop every later save
         signal: AbortSignal.timeout(o.slow ? 300_000 : 30_000),
@@ -174,7 +203,9 @@ export function http(browser: Browser, session: Session | { readonly key: string
       return part && r.status === 200 ? b.slice(from, to + 1) : b
     },
     /** The id under which this person appears in `permissions`, and the name and address of their account. */
-    me: async () => (await (await call('/drive/v3/about', { query: { fields: 'user(permissionId,displayName,emailAddress)' } })).json() as { user: { permissionId: string; displayName?: string; emailAddress?: string } }).user,
+    me: async () => (await enter()).me,
+    enter,
+    door: { guard: (f) => { check = f }, open: async () => { await enter() } } satisfies Door,
   }
 }
 

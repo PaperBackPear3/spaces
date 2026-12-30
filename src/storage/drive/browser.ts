@@ -16,8 +16,9 @@ export interface Browser {
   wait(ms: number): Promise<void>
   random(): number
   /** Resolves with a function that opens Google's window: it has to run inside a tap. */
-  tokenClient(clientId: string, scope: string): Promise<() => Promise<Token>>
-  /** The same window, but it gives a code that only a server can use. `choose` asks which account, also when there is only one. */
+  /** `choose` asks which account, also when there is only one. */
+  tokenClient(clientId: string, scope: string, choose: () => boolean): Promise<() => Promise<Token>>
+  /** The same window, but it gives a code that only a server can use. */
   codeClient(clientId: string, scope: string, choose: () => boolean): Promise<() => Promise<string>>
   /** `null` when the person closes the window without choosing. */
   pick(o: PickOptions): Promise<readonly Picked[] | null>
@@ -51,7 +52,7 @@ interface PickerBuilder {
 }
 interface GoogleGlobals {
   google?: {
-    accounts?: { oauth2: { initTokenClient(o: object): { requestAccessToken(): void }; initCodeClient(o: object): { requestCode(): void } } }
+    accounts?: { oauth2: { initTokenClient(o: object): { requestAccessToken(o?: { prompt: string }): void }; initCodeClient(o: object): { requestCode(): void } } }
     picker?: {
       DocsView: new (v: string) => PickerView; PickerBuilder: new () => PickerBuilder
       ViewId: { DOCS: string }; DocsViewMode: { LIST: string }; Feature: { MULTISELECT_ENABLED: string }; Action: { PICKED: string; CANCEL: string; ERROR: string }
@@ -106,7 +107,7 @@ async function codeClient(clientId: string, scope: string, choose: () => boolean
   }
 }
 
-async function tokenClient(clientId: string, scope: string): Promise<() => Promise<Token>> {
+async function tokenClient(clientId: string, scope: string, choose: () => boolean): Promise<() => Promise<Token>> {
   await script('https://accounts.google.com/gsi/client')
   let ok: (t: Token) => void = () => {}, no: (e: Error) => void = () => {}
   const client = g().google!.accounts!.oauth2.initTokenClient({
@@ -121,7 +122,7 @@ async function tokenClient(clientId: string, scope: string): Promise<() => Promi
     // a window left open by an earlier tap must not decide the result of this one
     no(new DriveError(words.signInCancelled))
     const answer = new Promise<Token>((a, b) => { ok = a; no = b })
-    client.requestAccessToken()
+    client.requestAccessToken(choose() ? { prompt: 'select_account' } : undefined)
     return answer
   }
 }

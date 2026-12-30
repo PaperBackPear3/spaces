@@ -27,16 +27,16 @@ const PACE: Pace = { rest: 5_000, longest: 15_000, look: 15_000, all: 180_000 }
 export function drive(config: Config, browser: Browser = realBrowser()): DriveProvider {
   const s = session(browser, config.clientId, config.server ? keeper(browser, config.server) : undefined)
   const h = http(browser, s)
-  const d = documents(h, s), big = large(h, d)
+  const d = documents(h), big = large(h, d)
   const { list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes } = d
   return {
     id: 'drive', pace: PACE,
-    prepare: s.prepare, signIn: s.signIn, signedIn: s.signedIn,
-    // without a server there is nothing to come back with, and everything stays as it was
-    ...(config.server && { resume: s.resume, signOut: s.signOut }),
+    prepare: s.prepare, signIn: s.signIn, signedIn: s.signedIn, signOut: s.signOut,
+    // without a server there is nothing to come back with
+    ...(config.server && { resume: s.resume }),
     list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes, used: () => d.used(),
-    pass: async (id) => { const file = await d.fileOf(id); return { storage: 'drive', pass: { file, token: s.token() } } },
-    large: big, ties: d.ties,
+    pass: async (id) => { const file = await d.fileOf(id); return { storage: 'drive', pass: { file, token: (await h.enter()).token } } },
+    large: big, ties: d.ties, door: h.door,
     ...sharing({ browser, session: s, http: h, documents: d, large: big, config }),
   }
 }

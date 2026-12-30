@@ -4,7 +4,6 @@ import { validate, type Doc } from '../../core/document.ts'
 import { words } from '../../core/words.ts'
 import { DriveError, isGone } from './errors.ts'
 import type { DriveFile, Http } from './http.ts'
-import type { Session } from './session.ts'
 import * as pack from './pack.ts'
 
 /** The map of a person: never shared, and never taken from somebody else's file. */
@@ -28,15 +27,13 @@ export interface Found { doc?: DriveFile; pack?: DriveFile; folder?: DriveFile; 
 export type Documents = ReturnType<typeof documents>
 
 /** Which Drive files make up each document, and how to read and write them. */
-export function documents(http: Http, session: Session) {
+export function documents(http: Http) {
   const known = new Map<string, Found>()
   const labels = new Map<string, Label | null>()
   const indexes = new Map<string, { rev: string; index: pack.Index }>()
   const queues = new Map<string, Promise<unknown>>()
   /** The last pack written, so that adding ten images does not download it ten times. */
   let last: { id: string; rev: string; content: Blob } | undefined
-  let me: ReturnType<Http['me']> | undefined
-  let account = 0
   /** This person, as `permissions` and `owners` call them. */
   let who = ''
   /** Until the app gives its own, what is learnt lasts as long as the page. */
@@ -49,11 +46,12 @@ export function documents(http: Http, session: Session) {
     return p
   }
 
-  function whoami(): ReturnType<Http['me']> {
-    if (account !== session.count()) { account = session.count(); known.clear(); me = undefined }
-    return me ??= http.me().catch((e) => { me = undefined; throw e })
+  async function whoami(): ReturnType<Http['me']> {
+    const me = await http.me()
+    if (me.permissionId !== who) { who = me.permissionId; known.clear() }
+    return me
   }
-  const mine = async (): Promise<string> => (who = (await whoami()).permissionId)
+  const mine = async (): Promise<string> => (await whoami()).permissionId
 
   /** Who owns a file is for Google to say, and nobody can write it. */
   const owner = (f: DriveFile): string => (f.ownedByMe ? who : f.owners?.[0]?.permissionId ?? '?')

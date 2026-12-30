@@ -35,6 +35,17 @@ export class Watch {
   /** What to write on the map. An empty link means it is not only looked at any more. */
   static fields(link: string | null): Record<string, string | null> { return { [FIELD]: link } }
 
+  /** Those that would not come back: their link is closed, or nobody can tell. Then the copy here may be the last one. */
+  async onlyHere(): Promise<ReadonlyMap<string, unknown>> {
+    const left = new Map<string, unknown>(), sharing = this.sharing()
+    for (const id of Object.keys(this.store.doc(this.map)?.objects ?? {})) {
+      const link = this.link(id)
+      if (!link || !this.store.object(this.map, id)) continue
+      try { if (await sharing?.watch(link, this.#seen.get(id))) this.closed.delete(id); else { this.closed.add(id); left.set(id, null) } } catch (e) { left.set(id, e) }
+    }
+    return left
+  }
+
   /** Brings the news of all of them. With `only`, of that one, and of the others now and then. */
   follow(only?: string): Promise<void> {
     return this.#running ??= (async () => {

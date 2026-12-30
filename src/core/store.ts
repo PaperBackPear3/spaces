@@ -59,6 +59,13 @@ export class Store {
   sealed: (id: string) => boolean = () => false
   outside: (id: string, ref: string) => Promise<Blob | null> = async () => null
   onSealed: () => void = () => {}
+  /** This device has been emptied, from here or from another tab: what is in memory must not go back on it. */
+  over: () => boolean = () => false
+  #closed = false
+  get #shut(): boolean { return this.#closed || this.over() }
+  /** What went wrong the last time with each document. */
+  #why = new Map<string, unknown>()
+
   /** Mine, and open to whoever has the link. */
   #open = new Set<string>()
   isOpen(id: string): boolean { return this.#open.has(id) }
@@ -70,6 +77,8 @@ export class Store {
   onSync: () => void = () => {}
   /** Something of mine has still to leave. */
   get pending(): boolean { return this.#dirty.size > 0 || this.#unsent.size > 0 }
+  /** Something is only in memory: the device has not taken it. */
+  get unsaved(): boolean { return this.#dirty.size > 0 }
   /** This document is the same here and there, as far as we know. */
   aligned(id: string): boolean { return !!this.far && !this.#dirty.has(id) && this.#same(id) !== undefined }
   get syncState(): SyncState { return this.#sync }
@@ -126,6 +135,7 @@ export class Store {
   object(doc: string, id: string): Obj | undefined { const d = this.#docs.get(doc); return d && read(d, id) }
 
   change(doc: string, id: string, fields: Record<string, Json>): void {
+    if (this.#closed) return
     if (this.sealed(doc)) return this.onSealed()
     let d = this.#docs.get(doc)
     if (!d) this.#docs.set(doc, (d = newDoc(doc)))
@@ -134,7 +144,7 @@ export class Store {
     this.#dirty.add(doc)
     this.#fetch(doc)
     clearTimeout(this.#timer)
-    this.#timer = setTimeout(() => void this.#save(), 200)
+    this.#timer = setTimeout(() => void this.save(), 200)
     this.onChange()
   }
 
@@ -144,8 +154,9 @@ export class Store {
   remove(doc: string, id: string, yes = true): void { this.change(doc, id, { [DELETED]: yes }) }
 
   /** On the device, now. The far storage gets it a little later, all together. */
-  #save(): Promise<void> {
+  save(): Promise<void> {
     clearTimeout(this.#timer)
+    if (this.#shut) return this.#saving
     const ids = [...this.#dirty]
     this.#dirty.clear()
     // forgotten before saving: if the page closes halfway, next time these are checked again
@@ -170,7 +181,7 @@ export class Store {
       const far = this.far, ids = [...this.#unsent]
       if (ids.length && far?.signedIn()) await this.#job(false, async () => {
         let problem: unknown
-        for (const id of ids) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.onError(e); problem = e }
+        for (const id of ids) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.#why.set(id, e); this.onError(e); problem = e }
         return problem
       })
     })
@@ -178,10 +189,11 @@ export class Store {
   }
 
   /** Writes everything pending right away, here and far: also called when the app goes to the background. */
-  flush(): Promise<void> { void this.#save(); return this.#send() }
+  flush(): Promise<void> { void this.save(); return this.#send() }
 
   /** Another tab saved this document. */
   async reload(id: string): Promise<void> {
+    if (this.#shut) return
     const r = await this.near.read(id)
     if (!r) return
     // the other tab may not be connected: whoever is has to send this
@@ -201,6 +213,8 @@ export class Store {
   }
   #know(id: string, v: Version | null): void {
     if (v === null) this.#known.delete(id); else this.#known.set(id, v)
+    // what was still on its way when this device was emptied says nothing of what is here now
+    if (this.#shut) return
     try { if (v === null) this.notes?.removeItem(NOTE + id); else this.notes?.setItem(NOTE + id, `${this.far!.id}:${v}`) } catch { /* it will be checked again */ }
   }
 
@@ -250,7 +264,7 @@ export class Store {
         await this.#align(far, id)
         failed = 0
       } catch (e) {
-        this.#know(id, null); this.onError(e); problem = e; lost ||= id === first
+        this.#know(id, null); this.#why.set(id, e); this.onError(e); problem = e; lost ||= id === first
         // one is that document's problem, three in a row are the network's
         if (++failed > 2 || !far.signedIn()) break
       }
@@ -261,25 +275,76 @@ export class Store {
     return this.#queue
   }
 
-  async putFile(doc: string, file: Blob): Promise<string> { const ref = newId(); await this.near.putFile(doc, ref, file); return ref }
+  async putFile(doc: string, file: Blob): Promise<string> { const ref = newId(); if (!this.#shut) await this.near.putFile(doc, ref, file); return ref }
 
   /** From here first, then from far away. What comes from far away stays here too, unless it is only to be looked at once: pictures are needed to draw the map, files are not. */
   async getFile(doc: string, ref: string, keep = true): Promise<Blob | null> {
     const b = await this.near.getFile(doc, ref)
     if (b) return b
     const f = this.sealed(doc) ? await this.outside(doc, ref) : this.far?.signedIn() ? await this.far.getFile(doc, ref) : null
-    if (f && keep) await this.near.putFile(doc, ref, f)
+    if (f && keep && !this.#shut) await this.near.putFile(doc, ref, f)
     return f
   }
 
   /** The newest copy of something only looked at. */
-  async receive(d: Doc): Promise<void> { await this.load(d.id); if (this.#absorb(d)) { await this.near.write(this.#docs.get(d.id)!); this.onSaved(d.id); this.onChange() } }
+  async receive(d: Doc): Promise<void> { await this.load(d.id); if (!this.#shut && this.#absorb(d)) { await this.near.write(this.#docs.get(d.id)!); this.onSaved(d.id); this.onChange() } }
   /** Takes in a document that comes from outside, for example from a backup. */
   absorb(d: Doc): void { this.#absorb(d); this.#dirty.add(d.id); this.#fetch(d.id); this.onChange() }
   #fetch(id: string): void { if (this.#away.has(id)) this.load(id).catch((e) => this.onError(e)) }
 
   /** Gone for good from this device. */
   async forget(id: string): Promise<void> { this.#docs.delete(id); this.#away.delete(id); this.#dirty.delete(id); this.#unsent.delete(id); this.#base.delete(id); this.#know(id, null); await this.near.remove(id) }
+
+  /**
+   * The documents that are not certainly over there, with their files, and why where it is known. It asks now: what was known from before is not enough
+   * to throw away the copy that is here. Those only looked at are not among them: they were never ours to send. It fails when nobody can tell.
+   */
+  async onlyHere(): Promise<ReadonlyMap<string, unknown>> {
+    const far = this.far, left = new Map<string, unknown>()
+    if (!far?.signedIn()) throw new Error('', { cause: 'nobody to ask' })
+    // a round may leave something to write, for example which file is which: then it takes another one
+    for (let i = 0; i < 3 && (i === 0 || this.pending); i++) { await this.flush(); await this.sync() }
+    for (const id of this.ids()) {
+      if (this.sealed(id) || this.trashed.has(id)) continue
+      if (!this.aligned(id)) { left.set(id, this.#why.get(id) ?? this.#sync.error); continue }
+      // that the document is there says nothing about its pictures: somebody may have lost one while writing at the same time
+      try { if ((await this.near.listFiles(id)).length) { const d = await this.load(id); if (d) await this.#sendFiles(far, d) } } catch (e) { left.set(id, e) }
+    }
+    if (!far.signedIn() || far !== this.far) throw this.#sync.error ?? new Error('', { cause: 'nobody to ask' })
+    // the round did not end well: then what seems the same is only what was the same before
+    if (!left.size && this.#sync.error !== null) throw this.#sync.error
+    return left
+  }
+  /**
+   * The same without asking anybody, for when there is nobody to ask: those with no note of having been equal on both sides. A note is written only when a document
+   * and its files have arrived, and goes before any change is saved, also from another tab. `where` is the storage they have to be on.
+   */
+  async unsent(where?: string): Promise<readonly string[]> {
+    if (!this.#shut) await this.save()
+    const here = new Set(this.near.ids ? await this.near.ids() : (await this.near.list()).map((e) => e.id))
+    // not on the device yet, or never
+    for (const id of [...this.#dirty, ...this.#docs.keys()]) here.add(id)
+    return [...here].filter((id) => {
+      if (this.sealed(id) || this.trashed.has(id)) return false
+      if (this.#dirty.has(id)) return true
+      try { return !this.notes?.getItem(NOTE + id)?.startsWith(where === undefined ? '' : `${where}:`) } catch { return true }
+    })
+  }
+  /** Some document has been on a far storage. */
+  sent(): boolean { try { return [...this.ids()].some((id) => this.notes?.getItem(NOTE + id)) } catch { return false } }
+  /** From here on nothing changes and nothing is written on this device. */
+  close(): void { this.#closed = true }
+  reopen(): void { this.#closed = false }
+  /**
+   * Everything goes from this device, all at once or not at all, and `label` is written in its place. Only once closed. The far storage is not even told.
+   * What is on its way there is not waited for: it writes nothing here any more, and the network may take as long as it wants.
+   */
+  async empty(label: string): Promise<void> {
+    if (!this.#closed || !this.near.empty) throw new Error('not closed')
+    await this.#saving.catch(() => {})
+    await this.near.empty(label)
+    this.connect(null)
+  }
 
   /** Reads, merges, writes back only when something is missing over there. Tells whether there was news. */
   async #align(s: StorageProvider, id: string): Promise<boolean> {
@@ -292,7 +357,7 @@ export class Store {
     const mine = this.#docs.get(id)
     if (!mine) return news
     // here first: if sending fails, what has just arrived is already safe
-    if (far && news) await this.near.write(mine)
+    if (far && news && !this.#shut) await this.near.write(mine)
     const rev = this.rev(id)
     let version = still?.version ?? r?.version
     if (still ? still.rev !== rev : !r || merge(r.doc, mine)) version = await s.write(mine)
@@ -301,7 +366,7 @@ export class Store {
       const big = Object.values(mine.objects).filter((f) => !f[DELETED]?.[0]).map((f) => f['big']?.[0]).filter((w) => typeof w === 'string' && this.belongs(id, w)) as string[]
       if (big.length) await s.large?.hold(id, big)
       // changed meanwhile, or not connected any more: the next round will say
-      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#base.set(id, { version, rev }); this.#unsent.delete(id); this.onSync() }
+      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#base.set(id, { version, rev }); this.#unsent.delete(id); this.#why.delete(id); this.onSync() }
     }
     if (news) this.onChange()
     return news

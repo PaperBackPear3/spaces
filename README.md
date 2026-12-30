@@ -101,6 +101,8 @@ Sul dispositivo, subito e sempre. Google Drive è facoltativo: si collega dal pr
 
 Finché Drive non è collegato, cancellare i dati del browser cancella tutto, e Safari può farlo da solo dopo sette giorni senza visite se l'app non è nella schermata Home. Dal profilo si scarica una copia.
 
+Dal profilo si esce anche da Google Drive: prima parte quello che manca, poi il dispositivo si svuota, e su Drive resta tutto. Se sullo stesso dispositivo si collega un altro account trova solo la sua mappa.
+
 ## Comandi
 
 ```bash

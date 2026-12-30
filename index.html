@@ -77,9 +77,10 @@
   <div class="row"><h2 data-text="you"></h2><button class="ico" id="settingsClose" data-label="closeSettings"><svg viewBox="0 0 24 24" data-icon="close"></svg></button></div>
   <input id="profileName" data-label="yourName" data-hint="yourNameHint" maxlength="30" autocomplete="nickname" enterkeyhint="done">
   <div id="profileColors"></div>
-  <h2 data-text="yourData"></h2><p id="dataText"></p><p id="account" hidden></p><p id="sync" hidden></p><p id="used" hidden></p><p id="connectHint" hidden></p><div class="buttons" id="dataButtons"></div>
+  <h2 data-text="yourData"></h2><p id="dataText"></p><p id="account" hidden></p><div class="buttons" id="leaving"></div><p id="leavingText" role="status"></p><p id="sync" hidden></p><p id="used" hidden></p><p id="connectHint" hidden></p><div class="buttons" id="dataButtons"></div>
   <h2 data-text="app"></h2><div class="buttons" id="languages" role="group" data-label="language"></div><p id="appText"></p><div class="buttons"><span class="buttons" id="appButtons"></span><a class="button" id="demoLink" href="?demo"></a></div>
-  <h2 data-text="yourSpaces"></h2><div class="buttons" id="spacesButtons"></div><ul id="yourSpaces"></ul>
+  <h2><span data-text="yourSpaces"></span> <span id="spacesRoom"></span></h2><div class="buttons" id="spacesButtons"></div>
+  <div id="yourSpaces"><ul></ul><button id="allSpaces" aria-controls="otherSpaces" aria-expanded="false" hidden><span></span><small></small></button><ul id="otherSpaces" hidden></ul></div>
   <h2 data-text="emptySpot"></h2>
   <p data-text="twice"></p><div class="buttons" id="twice" role="group" data-label="twice"></div>
   <p data-text="longPress"></p><div class="buttons" id="longPress" role="group" data-label="longPress"></div>

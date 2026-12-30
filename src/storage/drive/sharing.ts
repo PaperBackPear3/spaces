@@ -34,7 +34,7 @@ const parse = (invite: string): Pair | null => {
 
 export function sharing(o: { browser: Browser; session: Session; http: Http; documents: Documents; large: Large; config: Config }): { sharing: DriveSharing; finishRedirect(): Promise<Returned | null> } {
   const { browser, session, http, documents, large, config } = o
-  const page = redirectPicker(browser, config.clientId, session.codes)
+  const page = redirectPicker(browser, config.clientId, session)
   /** The invite whose files were just chosen in Google's page, when only the sign-in is missing. With `files` it is not known yet which space they are of. */
   let chosen = '', files: readonly Picked[] | undefined
 
@@ -64,7 +64,8 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
 
   const see = async (id: string): Promise<DriveFile | null> => { try { return await http.get(id) } catch (e) { if (isGone(e)) return null; throw e } }
 
-  const pick = (o: { ids: readonly string[] } | { types: readonly string[]; folder?: string | undefined }) => browser.pick({ ...('ids' in o ? { ids: o.ids } : { types: o.types, ...(o.folder && { folder: o.folder }) }), token: session.token(), apiKey: config.apiKey, appId: config.appId })
+  /** Whose permission it is has been looked at before the window opens: what it lists is of that person. */
+  const pick = async (o: { ids: readonly string[] } | { types: readonly string[]; folder?: string | undefined }) => browser.pick({ ...('ids' in o ? { ids: o.ids } : { types: o.types, ...(o.folder && { folder: o.folder }) }), token: (await http.enter()).token, apiKey: config.apiKey, appId: config.appId })
   const closed = async (p: Pair): Promise<string[]> => { const l = [p.doc, p.pack], f = await Promise.all(l.map(see)); return l.filter((_, i) => !f[i]) }
 
   /** From what was chosen to the invite it is of; or what is still to be chosen, when a file does not say which one is its other half: it was shared before they did. */
@@ -184,7 +185,7 @@ const NOTE = 'spaces.drive.invite'
  * Google documents it together with a server, which turns the code into a permission; without one it asks for the permission itself.
  * Neither has been tried on real devices.
  */
-function redirectPicker(browser: Browser, clientId: string, codes: () => boolean) {
+function redirectPicker(browser: Browser, clientId: string, { codes, choosing }: Pick<Session, 'codes' | 'choosing'>) {
   return {
     /** `ids`: only these files. Without, all those of our types: this page cannot show only what others have shared. */
     open(invite: string, ids: readonly string[] | null): Promise<never> {
@@ -192,7 +193,7 @@ function redirectPicker(browser: Browser, clientId: string, codes: () => boolean
       browser.notes.setItem(NOTE, JSON.stringify({ state, invite }))
       browser.leave(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
         client_id: clientId, redirect_uri: here.origin + here.pathname, response_type: codes() ? 'code' : 'token', scope: SCOPE, state,
-        prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', ...(ids ? { file_ids: ids.join(',') } : { mimetypes: `${JSON_TYPE},${PACK_TYPE}` }),
+        prompt: choosing() ? 'select_account consent' : 'consent', trigger_onepick: 'true', allow_multiple: 'true', ...(ids ? { file_ids: ids.join(',') } : { mimetypes: `${JSON_TYPE},${PACK_TYPE}` }),
       })}`)
       return new Promise((_, no) => browser.onBack(() => no(new DriveError(words.filesNotChosen))))
     },

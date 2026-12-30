@@ -90,6 +90,12 @@ export function storageContract(name: string, create: () => StorageProvider | Pr
     assert.deepEqual((await s.list()).map((e) => e.id), [other.id])
   })
 
+  check('empties at once, when it can', async (s) => {
+    if (!s.empty) return
+    const d = sample(); await s.write(d); await s.putFile(d.id, 'x', new Blob(['x'])); await s.empty()
+    assert.deepEqual(await s.list(), []); assert.deepEqual(await s.listFiles(d.id), []); await s.write(d); assert.equal((await s.list()).length, 1)
+  })
+
   check('gives files back byte by byte, with their type', async (s) => {
     const d = sample(), all = Uint8Array.from({ length: 256 }, (_, i) => i)
     await s.write(d)

@@ -9,6 +9,8 @@ const MARGIN = 60_000
 /** It is renewed this long before the end, so that there is time to try again. */
 const EARLY = 600_000
 const KEPT = 'spaces.drive.session'
+/** Left when somebody signs out, until somebody signs in: the page may be opened again in between. */
+const CHOOSE = 'spaces.drive.choose'
 /** How long before looking again whether the server is there, and before asking it again when it does not answer. */
 const AGAIN = 60_000, FIRST = 15_000, LONGEST = 300_000
 
@@ -20,13 +22,15 @@ export type Session = ReturnType<typeof session>
  * With a `keeper` it is renewed by itself. Without one, or when its server does not answer, that hour is all there is.
  */
 export function session(browser: Browser, clientId: string, keeper?: Keeper) {
-  let token = '', until = 0, count = 0
+  let token = '', until = 0
   let ask: (() => Promise<Token>) | undefined
   let loading: Promise<void> | undefined
   /** Google's window gives a code for the server, instead of a token. */
   let codes = false, looked = -Infinity
-  /** After disconnecting, the next person may be somebody else. */
+  /** After signing out the next person may be somebody else: Google asks which account. */
   let choose = false
+  const choosing = (): boolean => { try { return choose || browser.kept?.getItem(CHOOSE) === '1' } catch { return choose } }
+  const mustChoose = (yes: boolean): void => { choose = yes; try { if (yes) browser.kept?.setItem(CHOOSE, '1'); else browser.kept?.removeItem(CHOOSE) } catch { /* it lasts until the page is closed */ } }
   let running: Promise<boolean> | undefined, notBefore = -Infinity, failures = 0, cancel = (): void => {}
   /** Ended while nobody was asking: said to the first who does. */
   let over: DriveError | undefined
@@ -39,7 +43,7 @@ export function session(browser: Browser, clientId: string, keeper?: Keeper) {
     } catch { /* broken or not allowed: as if it were not there */ }
     return null
   }
-  { const s = saved(); if (s) { token = s.t; until = s.u; count = 1; plan() } else keep() }
+  { const s = saved(); if (s) { token = s.t; until = s.u; plan() } else keep() }
   const signedIn = () => token !== '' && browser.now() < until - MARGIN
 
   function plan(): void {
@@ -47,16 +51,15 @@ export function session(browser: Browser, clientId: string, keeper?: Keeper) {
     if (keeper) { const left = until - browser.now(); cancel = browser.later(Math.max((left - MARGIN) / 2, left - EARLY), () => { void renewed().catch((e: DriveError) => { over = e }) }) }
   }
   const take = (t: string, u: number): void => { token = t; until = u; over = undefined; failures = 0; notBefore = -Infinity; plan() }
-  /** `same` person as before: what is known about their files still holds. */
-  const got = (t: Token, same = false): void => { take(t.value, browser.now() + t.seconds * 1000); if (!same) count++; keep() }
+  const got = (t: Token): void => { take(t.value, browser.now() + t.seconds * 1000); keep() }
 
   /** One tab at a time asks, and the others find what it got. */
   const renewed = (): Promise<boolean> => running ??= browser.alone(async () => {
     const s = saved()
-    if (s && s.t !== token && s.u > until) { take(s.t, s.u); count ||= 1; return true }
+    if (s && s.t !== token && s.u > until) { take(s.t, s.u); return true }
     try {
       const t = await keeper!.renew()
-      if (t) { got(t, count > 0); return true }
+      if (t) { got(t); return true }
     } catch (e) {
       if (e instanceof NotNow && e.why === 'ended') { cancel(); token = ''; keep(); throw new DriveError(words.accessEnded, { reason: 'ended' }) }
       const wait = Math.min(LONGEST, FIRST * 2 ** failures++)
@@ -70,8 +73,8 @@ export function session(browser: Browser, clientId: string, keeper?: Keeper) {
   const load = async (): Promise<void> => {
     looked = browser.now()
     const on = !!keeper && await keeper.on()
-    if (on) { const window = await browser.codeClient(clientId, SCOPE, () => choose); ask = async () => { const c = await window(); try { return await browser.alone(() => keeper.start(c)) } catch (e) { throw refused(e) } } } else {
-      const window = await browser.tokenClient(clientId, SCOPE)
+    if (on) { const window = await browser.codeClient(clientId, SCOPE, choosing); ask = async () => { const c = await window(); try { return await browser.alone(() => keeper.start(c)) } catch (e) { throw refused(e) } } } else {
+      const window = await browser.tokenClient(clientId, SCOPE, choosing)
       ask = keeper ? async () => { const t = await window(); await browser.alone(keeper.forget); return t } : window
     }
     codes = on
@@ -81,7 +84,7 @@ export function session(browser: Browser, clientId: string, keeper?: Keeper) {
     const why = e instanceof NotNow ? e.why : ''
     if (why === 'scope') return new DriveError(words.needsPermission, { reason: 'scope' })
     ask = undefined; codes = false
-    loading = browser.tokenClient(clientId, SCOPE).then((f) => { ask = async () => { const t = await f(); await browser.alone(keeper!.forget); return t } }, () => { loading = undefined })
+    loading = browser.tokenClient(clientId, SCOPE, choosing).then((f) => { ask = async () => { const t = await f(); await browser.alone(keeper!.forget); return t } }, () => { loading = undefined })
     looked = browser.now()
     return new DriveError(words.signInUnfinished, { reason: why })
   }
@@ -94,18 +97,17 @@ export function session(browser: Browser, clientId: string, keeper?: Keeper) {
   return {
     signedIn, prepare,
     /** Signed in without the server, by an address that came back. */
-    async accept(t: Token): Promise<void> { if (keeper) await browser.alone(keeper.forget); got(t) },
+    async accept(t: Token): Promise<void> { if (keeper) await browser.alone(keeper.forget); got(t); mustChoose(false) },
     /** The same with a code: only the server can use it. False when it could not. */
-    async acceptCode(code: string): Promise<boolean> { if (!keeper) return false; try { got(await browser.alone(() => keeper.start(code, true))); return true } catch { return false } },
+    async acceptCode(code: string): Promise<boolean> { if (!keeper) return false; try { got(await browser.alone(() => keeper.start(code, true))); mustChoose(false); return true } catch { return false } },
     /** Known since `prepare`. */
     codes: () => codes,
-    /** Grows at every sign-in: the person may have picked another account. */
-    count: () => count,
+    choosing,
     /** Not `async` on purpose: Safari opens Google's window only if nothing waits between the tap and the request. */
     signIn(): Promise<void> {
       if (signedIn()) return Promise.resolve()
       // tapped before Google's script arrived: one tap must do. At worst a strict browser blocks the window, says so, and the next tap finds it ready
-      return (ask ? ask() : prepare().then(() => ask!())).then((t) => { got(t); choose = false })
+      return (ask ? ask() : prepare().then(() => ask!())).then((t) => { got(t); mustChoose(false) })
     },
     /** Back in by itself, with no window. False when it cannot now; it throws once when it never will, and says why. */
     async resume(): Promise<boolean> {
@@ -114,13 +116,15 @@ export function session(browser: Browser, clientId: string, keeper?: Keeper) {
       if (!keeper || (!running && browser.now() < notBefore)) return false
       return renewed()
     },
-    /** True when Google has forgotten it too. */
-    async signOut(): Promise<boolean> {
-      const forget = (): void => { cancel(); token = ''; until = 0; over = undefined; keep() }
-      forget(); choose = true
-      if (!keeper) return false
+    /**
+     * Only here. Google can take the permission away too, but then it goes from every device of this person at once: who leaves somebody else's
+     * computer would find the phone signed out. What is left without its token, or without the key of its box, opens nothing.
+     */
+    async signOut(): Promise<void> {
+      const forget = (): void => { cancel(); token = ''; until = 0; over = undefined; keep(); mustChoose(true) }
+      forget()
       // one that was being renewed meanwhile goes too
-      return browser.alone(async () => { forget(); return keeper.end() })
+      if (keeper) await browser.alone(async () => { await keeper.forget(); forget() })
     },
     token(): string {
       if (!signedIn()) throw signInAgain()
