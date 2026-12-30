@@ -6,6 +6,25 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.7.0', date: '2026-12-30',
+    notes: {
+      it: [
+        'Google Drive resta collegato anche dopo un\'ora e quando riapri l\'app. Finché l\'app è in prova, Google chiede di nuovo l\'accesso ogni 7 giorni',
+        'Negli spazi condivisi vedi la mano di chi è lì con te, con il suo nome, mentre si muove',
+        'Per queste due cose c\'è un piccolo server nostro: non riceve spazi, note o foto, e non conserva niente',
+        'Dal telefono scrivi in un riquadro appena sopra la tastiera, sempre nello stesso posto, e la nota cambia sulla mappa',
+        'Quando scegli un aspetto, l\'app dice che cosa cambia e chi lo vede',
+      ],
+      en: [
+        'Google Drive stays connected after an hour too, and when you open the app again. While the app is being tried out, Google asks you to sign in again every 7 days',
+        'In shared spaces you see the hand of whoever is there with you, with their name, as it moves',
+        'For these two there is a small server of ours: it gets no spaces, notes or photos, and keeps nothing',
+        'On a phone you write in a box just above the keyboard, always in the same place, and the note changes on the map',
+        'When you choose a look, the app says what it changes and who sees it',
+      ],
+    },
+  },
+  {
     version: '0.6.0', date: '2026-12-29',
     notes: {
       it: [
