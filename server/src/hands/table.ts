@@ -18,8 +18,9 @@ const LONGEST = 1024
 
 /**
  * Who is in a room and what they hear of each other. Pure: connections, time and tickets come from outside.
- * People say: `[x,y]` my hand is there, or `[x,y,place]` there inside one of the spaces it contains, `["stay",ticket]` I may still be here.
- * They hear: `["here",[[id,person],…]]` who was already in, `["in",id,person]`, `["at",id,x,y]` with the place if there is one, `["out",id]`.
+ * People say: `[x,y]` my hand is there, or `[x,y,place]` there inside one of the spaces it contains, `["stay",ticket]` I may still be here,
+ * `["news"]` I have just saved something in the space: what it is, only the storage knows.
+ * They hear: `["here",[[id,person],…]]` who was already in, `["in",id,person]`, `["at",id,x,y]` with the place if there is one, `["news",id]`, `["out",id]`.
  */
 export class Table {
   readonly #lines: () => Line[]
@@ -57,6 +58,7 @@ export class Table {
     if (typeof said !== 'string' || said.length > LONGEST) return this.leave(line, NONSENSE, now)
     let m: unknown
     try { m = JSON.parse(said) } catch { return this.leave(line, NONSENSE, now) }
+    if (Array.isArray(m) && m.length === 1 && m[0] === 'news') { const news = JSON.stringify(['news', id]); for (const o of this.#others(id, now)) o.send(news); return }
     if (!Array.isArray(m) || m.length < 2 || m.length > 3) return this.leave(line, NONSENSE, now)
     const [a, b, place] = m as unknown[]
     if (a === 'stay' && m.length === 2 && typeof b === 'string') {

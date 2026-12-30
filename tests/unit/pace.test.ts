@@ -195,3 +195,39 @@ test('thirty days: a clock wrong by more than that, either way, does not take aw
     for (const d of [right.doc('s'), off.doc('s')]) assert.deepEqual(texts(d), ['altra', 'torna'], `${wrong} days, the other way round`)
   }
 })
+
+test('together: what I save leaves almost at once, the others are told when it is all there, and they fetch it then', async (t) => {
+  const pass = time(t), f = far({ pace: { ...PACE, together: { rest: 400, longest: 4_000 } } }), a = await device(f.s, 'a'), b = await device(f.s, 'b'); f.take()
+  const told: string[] = []; a.onSent = (id) => { told.push(id); void b.heard(id) }
+  a.together = 's'; a.change('s', 'n', { type: 'note', text: 'ciao' }); await pass(300); assert.deepEqual(told, []); await pass(700)
+  assert.deepEqual(told, ['s']); assert.deepEqual(texts(b.doc('s')), ['ciao'])
+  // what b has read is not news of b: nobody answers, or it would never end
+  let back = 0; b.onSent = () => { back++ }; await pass(20_000); assert.equal(back, 0); assert.equal(told.length, 1)
+  // elsewhere, and with nobody there, the pace is the usual one
+  f.take(); a.change('other', 'n', { type: 'note', text: 'x' }); await pass(4_000); assert.deepEqual(f.take(), []); await pass(2_000); assert.ok(f.take().includes('write'))
+  a.together = null; a.change('s', 'n', { type: 'note', text: 'due' }); await pass(4_000); assert.deepEqual(f.take(), [])
+})
+
+test('together: who never stops writing is seen every few seconds, and many words in a row are few looks', async (t) => {
+  const pass = time(t), f = far({ pace: { ...PACE, together: { rest: 400, longest: 4_000 } } }), a = await device(f.s, 'a'), b = await device(f.s, 'b'); a.together = 's'; f.take()
+  for (let i = 0; i < 100; i++) { a.change('s', 'n', { type: 'note', text: `p${i}` }); await pass(200) }
+  const sent = f.take().filter((l) => l === 'write').length; assert.ok(sent >= 4 && sent <= 6, `${sent} times in twenty seconds`)
+  await pass(2_000); f.take(); for (let i = 0; i < 50; i++) void b.heard('s'); await settle(); assert.ok(f.take().filter((l) => l === 'version s').length <= 2)
+  // a storage that refuses is not asked again because of the others
+  f.state.down = true; void b.heard('s'); await settle(); f.take(); for (let i = 0; i < 20; i++) void b.heard('s'); await settle(); assert.deepEqual(f.take(), [])
+})
+
+test('together: a storage that asks to slow down is left in peace, also by who has just made a move', async (t) => {
+  const pass = time(t), f = far({ pace: { ...PACE, together: { rest: 400, longest: 4_000 } } }), a = await device(f.s, 'a'); a.together = 's'
+  a.change('s', 'n', { type: 'note', text: 'uno' }); a.hurry('s'); await settle(); assert.ok(f.take().includes('write'), 'a move leaves at once')
+  f.state.down = true; a.change('s', 'n', { type: 'note', text: 'due' }); a.hurry('s'); await settle(); f.take(); f.state.down = false
+  a.change('s', 'n', { type: 'note', text: 'tre' }); a.hurry('s'); await pass(4_000); assert.deepEqual(f.take(), []); await pass(1_500); assert.ok(f.take().includes('write'))
+  // one round that goes well, and it is quick again
+  await a.sync(); f.take(); a.change('s', 'n', { type: 'note', text: 'quattro' }); await pass(1_000); assert.ok(f.take().includes('write'))
+})
+
+test('drive: asked to slow down once, for three minutes nobody is in a hurry', async () => {
+  const d = new FakeDrive(), b = new FakeBrowser(d, 'anna'), s = drive(CONFIG, b); await s.signIn(); await s.list(); assert.ok(s.pace!.together)
+  d.refuse(/^GET \/drive\/v3\/files\?/, 429); await s.list(); assert.equal(s.pace!.together, undefined, 'even if at the second try it said yes'); assert.equal(s.pace!.rest, 5_000)
+  d.now += 181_000; assert.ok(s.pace!.together)
+})

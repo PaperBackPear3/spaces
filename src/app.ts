@@ -95,11 +95,18 @@ function use(v: View): void { view = v; ({ cam, tiles, root } = v); painter.cam 
 function within<T>(v: View, f: () => T): T { const was = view; if (v === was) return f(); use(v); try { return f() } finally { use(was) } }
 
 const images = new Images((doc, ref, far) => (far ? store : store.near).getFile(doc, ref), () => { redraw(); if (lacking.size) showPins(); if (dumpOpen) paintDump() })
+/** How the storage calls the person whose things are here, the same on all their devices and in every space. It is on the label of this device, so it is known without a network too. */
+let account: string | undefined
+const self = (doc: string): string | undefined => account ?? store.people(doc).find((p) => p.me)?.id
+/** Who is in each space is known only after the first round with the storage; who has none is alone. */
+const known = (): boolean => demo || !remembered() || (firstRound && !!store.far?.signedIn())
 const env: Env = {
   get theme() { return theme },
   /** The same on all my devices once the map is shared between them. */
   get me() { return String(store.object(MAP, 'me')?.['who'] ?? device) },
-  change(id, fields) { const f = whole(id); if (f) (choosing ? revise : store.change.bind(store))(f.doc, id, fields) },
+  mine(id) { const f = findThing(root, id), p = f && self(f.t.doc); return p && p !== env.me ? [p, env.me] : [env.me] },
+  // a move is over with the tap: nobody goes on writing it, and who waits for it is there
+  change(id, fields) { const f = whole(id); if (!f) return; (choosing ? revise : store.change.bind(store))(f.doc, id, fields); store.hurry(f.doc) },
   image(id, ref, w) {
     // what is in the hand does not grow with the map
     if (held && inHand(id)) return images.get(whole(id)?.doc ?? held.doc, ref, w * D)
@@ -117,9 +124,11 @@ const env: Env = {
   save(id) { const f = whole(id); if (f) void saveFile(f.o, f.doc) },
   view(id) { const f = whole(id); if (f) void openFile(f.o, f.doc) },
   closer(id) { const f = findThing(root, id); if (f) closer(f.s, f.t) },
+  play(id) { play(id); const f = findThing(root, id); if (f) nearEnough(f.s, f.t) },
+  playing: (id) => playing === id,
   page: (way) => far?.large?.page(way) ?? null,
 }
-contents.add({ id: 'game', load: async () => gameCard(games, () => redraw(), (o) => findThing(root, o.id)?.s.people ?? 1) })
+contents.add({ id: 'game', load: async () => gameCard(games, () => redraw(), (o) => { const f = findThing(root, o.id); return !f || f.s.people > 1 || known() ? f?.s.people ?? 1 : undefined }) })
 const hide = (...ids: readonly string[]): void => { painter.hidden = new Set(ids) }
 const contentOf = (o: Obj): Content => {
   const c = contents.ready(o.type)
@@ -359,7 +368,7 @@ function onlyLook(doc: string): boolean { if (!store.sealed(doc)) return false; 
 function blocked(p: Point | null): boolean { if (dumpOpen) return false; refresh(); return onlyLook(painter.spaceAt(view.base, (p ?? cam).x, (p ?? cam).y).doc) }
 /** The space I am in. While another one opens I am already there. */
 const current = (): Space => { refresh(); const v = opening.on ? cam.aim : cam; return painter.spaceAt(view.base, v.x, v.y, v.k) }
-const enter = (s: Space): void => { arrive(); const k = many && !carrying ? paneFor(s) : s; if (k) goIn(k) }
+const enter = (s: Space): void => { arrive(); play(null); const k = many && !carrying ? paneFor(s) : s; if (k) goIn(k) }
 /** In the view in use. */
 function goIn(s: Space): void { if (!s.ready) { unreadable.delete(s.id); need(s.id) } if (cam.whole && s.id === view.base.id) cam.go(cam.whole); else cam.enter(s); redraw() }
 
@@ -829,6 +838,16 @@ function resizeSpace(s: Space): Twist {
   }
   b.onpointermove = (e) => { if (twist) { const p = polar(e); twist.move(p.d / from.d, p.a - from.a); b.style.translate = `${e.clientX - 23}px ${e.clientY - 23}px` } }
   b.onpointerup = b.onpointercancel = () => { twist?.end(); twist = null }
+}
+/** The game one is playing: taps are moves. Any other touch ends it. */
+let playing: string | null = null
+function play(id: string | null): void { if (id !== playing) { playing = id; painter.age++; redraw() } }
+/** Too small to touch its parts: it gets closer first. */
+function nearEnough(s: Space, t: Thing): boolean {
+  const { X, Y, R } = s.table, w = t.w * R * cam.k, least = painter.contentOf(t.o).comfort
+  if (!least || w >= least * 0.75) return true
+  cam.go({ x: X + t.x * R, y: Y + t.y * R, k: (cam.k * Math.min(360, cam.W * 0.84)) / w }); redraw()
+  return false
 }
 /** Until it fills the screen. */
 function closer(s: Space, t: Thing): void {
@@ -1503,16 +1522,19 @@ gestures(canvas, {
     if (picked || (more && on)) { lastTap = { x, y, t: -1e9, on: null }; if (on) togglePick(on); else if (!more) stopPicking(); return }
     const now = performance.now(), twice = on === lastTap.on && now - lastTap.t < 380 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24
     lastTap = { x, y, t: twice || (!h && busy) ? -1e9 : now, on }
+    if (on !== playing) play(null)
     if (!h) { closeLook(); if (twice) onEmpty('twice', { x, y }); return }
     if (!h.t) return enter(h.s)
-    const { t, s } = h, c = painter.contentOf(t.o), { X, Y, R } = s.table, w = t.w * R * cam.k
-    if (c.tap) {
-      // too small to touch its parts: get closer first
-      if (c.comfort && w < c.comfort * 0.75) { cam.go({ x: X + t.x * R, y: Y + t.y * R, k: (cam.k * Math.min(360, cam.W * 0.84)) / w }); return redraw() }
-      try { if (c.tap(t.o, h.u!, h.v!, env)) return redraw() } catch (e) { painter.onBroken(t.o, e) }
+    const { t, s } = h, c = painter.contentOf(t.o), used = c.tap && (!c.waits || playing === on)
+    if (used) {
+      if (!nearEnough(s, t)) return
+      const use = (o: Obj): boolean => { try { return c.tap!(o, h.u!, h.v!, env) } catch (e) { painter.onBroken(o, e); return false } }
+      // the page has just been opened: a mark is of somebody, and in a moment it is known who. What was touched stays the same, even if the map has moved
+      if (!sure) return void begun.then(() => { const now = findThing(root, t.o.id); if (now && use(now.t.o)) redraw() })
+      if (use(t.o)) return redraw()
     }
     const [first] = choices(t.o, t.doc)
-    if (twice && first && !c.tap) return main(first)
+    if (twice && first && !used) return main(first)
     press(t.o.id)
   },
 })
@@ -1757,7 +1779,7 @@ interface Entry { readonly id: string; readonly label: string; readonly full?: s
 async function addContent(id: string, p: Point | null): Promise<void> { try { const c = await contents.get(id); add({ type: id, ...c.create?.(env) }, p) } catch { cannot(words.needsNetwork) } }
 /** In rows of three. The last ones are the nearest to the thumb. */
 const entries = (): Entry[] => [
-  ...games.list().map((g) => ({ id: g.id, label: g.name?.() ?? g.id, icon: g.icon ?? icons.again, add: (p: Point | null) => { void games.get(g.id).then(redraw, () => {}); add({ type: 'game', game: g.id }, p) } })),
+  ...games.list().map((g) => ({ id: g.id, label: g.name?.() ?? g.id, icon: g.icon ?? icons.again, add: (p: Point | null) => { void games.get(g.id).then(redraw, () => {}); play(add({ type: 'game', game: g.id }, p).id) } })),
   ...contents.list().filter((c) => using.menu.includes(c.id)).map((c) => ({ id: c.id, label: c.name?.() ?? c.id, icon: c.icon ?? icons.add, add: (p: Point | null) => void addContent(c.id, p) })),
   { id: 'paste', label: words.paste, icon: icons.paste, add: (p) => void paste(p) },
   { id: 'photo', label: words.photoOrFile, icon: icons.photo, add: choosePhotos },
@@ -2110,18 +2132,18 @@ async function comeBack(): Promise<void> {
 
 const whose = new Whose(store, MAP)
 /** Until then it is not known whose they are. */
-let begun: Promise<void> = Promise.resolve()
+let begun: Promise<void> = Promise.resolve(), sure = demo
 /** Another account has found here what is not of theirs and is not certainly anywhere else. Until somebody chooses it stays out. `known`: the one of before can come back in. */
 let stranger: { readonly known: boolean } | null = null
 const keptInvite = (): string | null => { try { return sessionStorage.getItem(INVITE) } catch { return null } }
 const keepInvite = (invite: string | null): void => { try { if (invite) sessionStorage.setItem(INVITE, invite); else sessionStorage.removeItem(INVITE) } catch { /* the link opens it again */ } }
 
 /** Every account that comes in stops here, whatever the way, before the storage is asked anything. */
-async function atTheDoor(account: string): Promise<void> {
-  const who = `${far!.id}:${account}`, writing = typing()
+async function atTheDoor(id: string): Promise<void> {
+  const who = `${far!.id}:${id}`, writing = typing()
   await begun
   if (store.over()) { void startAgain(); throw new NotYours() }
-  if (await whose.lets(who)) { if (stranger) { stranger = null; keepInvite(null) } return }
+  if (await whose.lets(who)) { account = id; if (stranger) { stranger = null; keepInvite(null) } return }
   // what was of the other is on their storage: here it starts again, from the map of who comes in
   if (!await missing(null) && await clear(who)) throw new NotYours()
   stranger = { known: await whose.known() }
@@ -2314,6 +2336,7 @@ function tellSync(): void {
   if (!store.syncState.busy) { void showAbout(settings); if (open) void showSizes(settings) }
 }
 store.onSync = () => { showFar(); tellSync() }
+store.onSent = (id) => { if (company?.id === id) company.room?.news() }
 for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSync(); if (navigator.onLine) void store.sync() })
 
 /* ---------- who else is here, while we are in the same space ---------- */
@@ -2322,9 +2345,21 @@ for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSyn
 interface Company { readonly id: string; readonly me: string; leave(): void; /** Where our hands are, if there is a server for them. */ room: Room | null; asked: boolean }
 let company: Company | null = null
 function goAway(): void { company?.leave(); company?.room?.leave(); company = null; showCompany([]); guests.clear() }
+/** Who has written their name in a space and is not yet among its people has just come in: the storage is asked once who is there, without waiting for the round of everything. */
+const newcomers = new Set<string>()
+let greeted = ''
+function greet(id: string, people: readonly { readonly id: string }[]): void {
+  const now = `${id} ${store.rev(id)}`
+  if (now === greeted || demo || !firstRound || !store.far?.signedIn()) return
+  greeted = now
+  const fresh = Object.keys(store.doc(id)?.objects ?? {}).filter((k) => k.startsWith('person_') && !newcomers.has(`${id} ${k}`) && k !== `person_${account}` && !people.some((p) => k === `person_${p.id}`))
+  for (const k of fresh) newcomers.add(`${id} ${k}`)
+  if (fresh.length) void store.sync()
+}
 /** Called in every frame: it does something only when I come in or go out. */
 function meet(): void {
   const s = here && pathOf(here)[0], people = s ? store.people(s.id) : [], me = people.find((p) => p.me), id = s?.ready && me && people.length > 1 && !document.hidden ? s.id : null
+  if (s?.ready) greet(s.id, people)
   if (id === (company?.id ?? null)) return reach()
   goAway()
   if (!id || !me || !(demo || store.far?.signedIn())) return
@@ -2344,7 +2379,7 @@ function reach(): void {
   if (c.asked || !hands || !far?.pass) return
   c.asked = true
   hands().then((h) => {
-    if (company === c && c.asked && !c.room) c.room = h.join({ pass: () => far.pass!(c.id), me: c.me, onHand(x) { if (company === c) guests.put(x) }, onGone: guests.drop })
+    if (company === c && c.asked && !c.room) c.room = h.join({ pass: () => far.pass!(c.id), me: c.me, onHand(x) { if (company === c) guests.put(x) }, onGone: guests.drop, onNews() { if (company === c) void store.heard(c.id) }, onListeners(some) { if (some ? company === c : store.together === c.id) store.together = some ? c.id : null } })
   }).catch(() => { /* an extra too */ })
 }
 /** A hand is told against the innermost space it is in, where its things lie: each screen may have it elsewhere. Only what is in the shared space counts, whatever the others say. */
@@ -2377,6 +2412,7 @@ addEventListener('keydown', (e) => {
     if (dumpOpen) return closeDump()
     if (held) return letGo()
     if (picked) return stopPicking()
+    if (playing) return play(null)
     if (strokes) return endDrawing()
     if (shaping) return stopShaping()
     if (!$('menu').hidden) return closeMenu()
@@ -2409,7 +2445,7 @@ if (unsaved) failed(words.cannotSave, true)
 // what was drawn here is of what was here
 if (!demo && !store.ids().size) try { for (const k of [HEADS, TILES, POSES]) localStorage.removeItem(k) } catch { /* there was nothing */ }
 // not waited for here: the map would be drawn before it is ready. Whoever comes in waits for it, at the door
-if (!demo) begun = whose.start((() => { try { return Object.keys(localStorage).some((k) => k === FAR || k.startsWith(`spaces.${using.far}.`)) } catch { return false } })()).catch(store.onError)
+if (!demo) begun = whose.start((() => { try { return Object.keys(localStorage).some((k) => k === FAR || k.startsWith(`spaces.${using.far}.`)) } catch { return false } })()).then(async () => { account = await whose.account() }).catch(store.onError).finally(() => { sure = true })
 // spaces deleted last time: the moment for undoing is over
 { const m = store.doc(MAP), gone = m ? Object.keys(m.objects).filter((id) => m.objects[id]!['type']?.[0] === 'place' && m.objects[id]![DELETED]?.[0]) : []; store.trashed = new Set(gone); for (const id of gone) if (store.has(id)) store.forget(id).catch(store.onError) }
 /** Somebody has signed out in another tab, or has emptied this device. Read from the device: a tab that was asleep may have missed the word. */

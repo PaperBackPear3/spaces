@@ -37,3 +37,15 @@ test('ten positions a second always pass, for as long as one likes', async () =>
   for (let i = 0; i < 2000; i++) await r.table.hear(anna, '[0,0]', i / 10)
   assert.equal(at(), 2000); assert.equal(anna.closed, 0)
 })
+
+test('news: the others hear that there are some, not what they are, and who says it hears nothing', async () => {
+  const r = room(), anna = r.come('anna')!, bea = r.come('bea')!, late = r.come('carlo', 0, 5)!; const n = anna.heard.length
+  await r.table.hear(anna, '["news"]', 10); assert.deepEqual(bea.heard.at(-1), ['news', 'd0']); assert.ok(!late.heard.some((h) => (h as string[])[0] === 'news'), 'whose time is up hears nothing')
+  assert.ok(!anna.heard.slice(n).some((h) => (h as string[])[0] === 'news')); assert.equal(anna.closed, 0)
+  await r.table.hear(anna, '["news","a secret"]', 11); assert.notEqual(anna.closed, 0, 'there is no room for anything else in it'); assert.ok(!JSON.stringify(bea.heard).includes('secret'))
+})
+
+test('news: they count like everything else one says', async () => {
+  const r = room(), anna = r.come('anna')!, bea = r.come('bea')!; for (let i = 0; i < 500 && !anna.closed; i++) await r.table.hear(anna, '["news"]', 1)
+  assert.ok(bea.heard.filter((h) => (h as string[])[0] === 'news').length <= 24); assert.notEqual(anna.closed, 0)
+})

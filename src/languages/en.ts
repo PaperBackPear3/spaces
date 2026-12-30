@@ -36,7 +36,7 @@ export default {
     dropToPin: 'Drop it here to pin it',
     pinsFull: 'You can pin five: unpin one first',
     onlySpacesPinned: 'Only spaces can be pinned: the rest is back where it was',
-    newMatch: 'Again',
+    playGame: 'Play', newMatch: 'Again',
     today: 'Today',
     pickUp: 'Move',
     quote: (name) => `“${name}”`,

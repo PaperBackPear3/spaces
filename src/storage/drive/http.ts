@@ -9,6 +9,8 @@ const HOST = 'https://www.googleapis.com'
 const SMALL = 5 * 1024 * 1024
 const TRIES = 5
 const LONGEST_WAIT = 60_000
+/** For how long, after it has asked to slow down, nobody is in a hurry. */
+const REST = 180_000
 /** Drive wants multiples of 256 KB. Small enough for a slow line to get one through in time, and to lose little when it drops. */
 const PIECE = 8 * 1024 * 1024
 
@@ -88,10 +90,12 @@ export function http(browser: Browser, session: Session | { readonly key: string
     throw isBusy(error) ? new Busy(error, retryAfter(r, browser.now())) : error
   }
 
+  let busy = -Infinity
   async function patiently<T>(attempt: () => Promise<T>): Promise<T> {
     for (let n = 1; ; n++) {
       try { return await attempt() } catch (e) {
         if (!(e instanceof Busy)) throw e
+        busy = browser.now()
         const wait = Math.max(e.after, 500 * 2 ** n * (0.5 + browser.random() / 2))
         if (n === TRIES || wait > LONGEST_WAIT) throw e.error
         await browser.wait(wait)
@@ -205,6 +209,8 @@ export function http(browser: Browser, session: Session | { readonly key: string
     /** The id under which this person appears in `permissions`, and the name and address of their account. */
     me: async () => (await enter()).me,
     enter,
+    /** Not long ago it asked to slow down, even if at the next try it said yes. */
+    tired: () => browser.now() - busy < REST,
     door: { guard: (f) => { check = f }, open: async () => { await enter() } } satisfies Door,
   }
 }

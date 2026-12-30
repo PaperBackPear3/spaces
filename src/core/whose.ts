@@ -46,6 +46,8 @@ export class Whose {
 
   /** Where the things here have to be, when it is known. */
   async where(): Promise<string | undefined> { const now = await this.store.near.label!.read(); return now?.includes(':') ? now.slice(0, now.indexOf(':')) : undefined }
+  /** How that storage calls the person whose they are. */
+  async account(): Promise<string | undefined> { const now = await this.store.near.label!.read(); return now?.includes(':') && unfinished(now) === null ? now.slice(now.indexOf(':') + 1) : undefined }
   /** It is written somewhere whose they are, so whoever it is can come back in. */
   async known(): Promise<boolean> { return await this.where() !== undefined || this.#owners().size === 1 }
 

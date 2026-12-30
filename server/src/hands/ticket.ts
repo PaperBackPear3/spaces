@@ -11,12 +11,15 @@ const FRESH = 60
 
 export interface Ticket { readonly room: string; readonly person: string; /** Seconds. */ readonly until: number }
 
-/** Asks the storage, and writes on a ticket who it is and where they may be. The permission of the person stops here: it does not reach the room. */
-export async function admit(env: Env, { storage, pass }: Record<string, unknown>): Promise<{ ticket: string; seconds: number }> {
+/**
+ * Asks the storage, and writes on a ticket who it is and where they may be. The permission of the person stops here: it does not reach the room.
+ * `news` tells the page that this server carries that word too: one of before would take it for nonsense, and close.
+ */
+export async function admit(env: Env, { storage, pass }: Record<string, unknown>): Promise<{ ticket: string; seconds: number; news: true }> {
   if (typeof storage !== 'string' || !Object.hasOwn(storages, storage) || typeof pass !== 'object' || !pass) throw new Refusal('bad')
   const { space, person } = await storages[storage]!(pass as Record<string, unknown>)
   const t: Ticket = { room: await sha256(`${storage} ${space}`), person, until: Math.floor(Date.now() / 1000) + STAY }
-  return { ticket: await seal(env, 'hands', JSON.stringify(t), ''), seconds: STAY }
+  return { ticket: await seal(env, 'hands', JSON.stringify(t), ''), seconds: STAY, news: true }
 }
 
 /** `null` when it is not one of ours, or it is too old to come in with. */

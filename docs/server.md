@@ -1,6 +1,6 @@
 # Il server
 
-Serve a due cose: restare collegati a Google Drive per molto tempo, e vedere le mani degli altri. È facoltativo: senza, l'app funziona come prima. Com'è fatto è scritto in [server/README.md](../server/README.md).
+Serve a due cose: restare collegati a Google Drive per molto tempo, e vedere le mani degli altri. Con le mani passa anche un segnale: "in questo spazio è cambiato qualcosa". Non dice che cosa: ognuno lo legge da Drive, subito invece che al giro dopo. È facoltativo: senza, l'app funziona come prima. Com'è fatto è scritto in [server/README.md](../server/README.md).
 
 > Passi e nomi dei tasti presi dalla documentazione di Cloudflare, Google e GitHub il 29 dicembre 2026. Tutto è stato provato solo in locale, con un Google inventato: la prima prova vera è la sezione [Controllare](#controllare).
 

@@ -8,7 +8,7 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 
 | Gesto | Cosa fa, sempre |
 |---|---|
-| **Un tocco** | La usa: uno spazio si apre, a un gioco si gioca. Se non c'è niente da usare, mostra le azioni attorno |
+| **Un tocco** | La usa: uno spazio si apre, un calendario si segna. Se non c'è niente da usare, mostra le azioni attorno |
 | **Due tocchi** | La prima delle sue azioni |
 | **Tieni premuto**, o tasto destro | Le azioni attorno: quattro, cinque per uno spazio che si può condividere. La prima è la principale, l'ultima la toglie |
 | **Trascina** (con il dito dopo aver tenuto premuto, con il mouse subito) | La sposta |
@@ -38,7 +38,7 @@ Due conseguenze:
 | **Disegno** | Azioni | Avvicina | Avvicina · Elimina |
 | **File** | Azioni | Lo apre a tutto schermo. Se non si sa leggere, lo scarica | Apri (se si sa leggere) · Scarica · Elimina |
 | **File grande**, sopra i 10 MB | Azioni | Apre la pagina di Drive dove sta | Apri · Elimina |
-| **Gioco** | Fa la mossa. Se è piccolo, prima si avvicina | Due mosse | Rigioca · Elimina |
+| **Gioco** | Azioni. Dopo **Gioca**, fa la mossa | Gioca | Gioca · Rigioca · Elimina |
 | **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Elimina |
 
 **Condividi** c'è solo sugli spazi della mappa, con Drive collegabile: quelli dentro seguono lo spazio che li contiene [share: also from around a space of the map].
@@ -127,6 +127,12 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 **Chi c'è adesso.** In uno spazio condiviso, sotto il titolo si legge il nome di chi altro è lì. È solo da leggere: non risponde ai gesti.
 
 - ✓ [here: in a shared space it says who else is there, elsewhere nobody]
+
+**Quello che fanno gli altri.** Se siamo nello stesso spazio nello stesso momento, con il [server](server.md), una nota o una mossa dell'altra persona compare da sola in un paio di secondi. Senza il server, o con più riquadri aperti, in una ventina [live: a note, and what is changed in it] [live: with a server of before everything goes on as before].
+
+**Giocare.** Un gioco si prende e si sposta come tutto il resto, senza fare mosse per sbaglio. Con **Gioca** i tocchi diventano mosse, e un bordo lo mostra; finisce toccando altrove, con Esc o uscendo. Appena aggiunto, o dopo Rigioca, si gioca subito [games: a tap picks it up, and only Play makes taps into moves].
+
+**Una partita in due.** Ognuno gioca il suo segno, e tocca a uno alla volta. Il segno è di chi fa la prima mossa con quello. Senza rete non si gioca al posto dell'altra persona [live: a match between two people, one move after the other].
 
 **Le mani degli altri.** Con il [server](server.md) si vede anche la mano di chi è lì, con il suo colore e il suo nome, dove sta indicando nello spazio. Non prende mai un tocco: si tocca quello che c'è sotto. Ferma per dieci secondi sfuma. Con più riquadri aperti le mani non ci sono, come il nome di chi c'è. Chi guarda da un link non ha una mano e non vede quelle degli altri. Senza server resta solo il nome.
 
@@ -331,7 +337,7 @@ Con "Ovunque" non si toglie mai l'aspetto che ha dato un altro: per quello c'è 
 
 ## Eccezioni, con il motivo
 
-- **Giochi e calendario:** due tocchi sono due mosse. Aspettare per capire se arriva il secondo renderebbe lento il gioco.
+- **Calendario, e gioco dopo Gioca:** due tocchi sono due segni o due mosse. Aspettare per capire se arriva il secondo renderebbe lento il gioco.
 - **Tasto destro su un punto vuoto:** apre sempre il menu, anche se tenere premuto fa altro. Con il mouse è quello che ci si aspetta.
 - **Uno spazio non va nel dump:** il dump tiene cose singole. *Oggi, lasciato su quel bottone, finisce sulla mappa lì sotto.*
 - **Uno spazio condiviso non entra in un altro:** cambierebbe chi lo vede [move space: a shared one stays where the others see it].

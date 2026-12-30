@@ -36,7 +36,7 @@ export default {
     dropToPin: 'Lascia qui per fissarlo',
     pinsFull: 'Ne puoi fissare cinque: prima sganciane uno',
     onlySpacesPinned: 'Si fissano solo gli spazi: il resto è tornato dov\'era',
-    newMatch: 'Rigioca',
+    playGame: 'Gioca', newMatch: 'Rigioca',
     today: 'Oggi',
     pickUp: 'Sposta',
     quote: (name) => `«${name}»`,

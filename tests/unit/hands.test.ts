@@ -11,7 +11,7 @@ class World {
   now = 0; asked = 0; passes = 0
   lines: { sent: string[]; readyState: number; protocols: string[]; url: string; onmessage?: (e: { data: string }) => void; onclose?: () => void; send(m: string): void; close(): void }[] = []
   timers = new Map<number, { at: number; f: () => void }>()
-  hands: Hand[] = []; gone: string[] = []
+  hands: Hand[] = []; gone: string[] = []; news = 0; listen: boolean[] = []
   answer: () => Response = () => Response.json({ ticket: `t${this.asked}`, seconds: 300 })
   #n = 0
   readonly tools = {
@@ -20,7 +20,7 @@ class World {
     fetch: async (_u: string, init: RequestInit) => { assert.equal(init.credentials, 'omit'); this.asked++; return this.answer() },
     socket: (url: string, protocols: string[]) => { const l = { sent: [] as string[], readyState: 1, protocols, url, send(m: string) { l.sent.push(m) }, close() { l.readyState = 3 } }; this.lines.push(l); return l },
   } as unknown as Tools
-  join() { return throughServer('https://server.example/', this.tools).join({ me: 'anna', pass: async () => { this.passes++; return { storage: 'x', pass: { a: 'b' } } }, onHand: (h) => this.hands.push(h), onGone: (id) => this.gone.push(id) }) }
+  join() { return throughServer('https://server.example/', this.tools).join({ me: 'anna', pass: async () => { this.passes++; return { storage: 'x', pass: { a: 'b' } } }, onHand: (h) => this.hands.push(h), onGone: (id) => this.gone.push(id), onNews: () => { this.news++ }, onListeners: (some) => this.listen.push(some) }) }
   get line() { return this.lines.at(-1)! }
   say(...m: unknown[]): void { this.line.onmessage!({ data: JSON.stringify(m) }) }
   drop(): void { this.line.readyState = 3; this.line.onclose!() }
@@ -112,4 +112,18 @@ test('soft: with less motion it never glides nor fades', () => {
   for (let t = 0; t < 3000; t += 16) { if (t % 96 === 0) s.put(hand(t / 3000), t); seen.add(s.at(t)[0]!.x) }
   assert.ok(seen.size <= 4, String(seen.size)); assert.ok(s.next(3000) > 0, 'not at every frame')
   s.at(5000); assert.ok(s.at(5000)[0]!.x > 0.98); assert.equal(s.at(12_900)[0]!.alpha, 1); assert.equal(s.at(13_100).length, 0)
+})
+
+test('news: said only where they are carried, and only when somebody is there to hear', async () => {
+  const w = new World(); w.answer = () => Response.json({ ticket: `t${w.asked}`, seconds: 300, news: true }); const r = w.join(); await settle()
+  r.news(); assert.deepEqual(w.line.sent, []); assert.deepEqual(w.listen, [])
+  w.say('here', [['d1', 'anna']]); assert.deepEqual(w.listen, [true], 'my other device hears too'); r.news(); assert.deepEqual(w.line.sent, ['["news"]'])
+  w.say('in', 'd2', 'bea'); w.say('out', 'd1'); assert.deepEqual(w.listen, [true]); w.say('news', 'd2'); assert.equal(w.news, 1)
+  w.say('out', 'd2'); assert.deepEqual(w.listen, [true, false]); r.news(); assert.equal(w.line.sent.length, 1)
+  w.say('in', 'd3', 'bea'); w.drop(); assert.deepEqual(w.listen, [true, false, true, false], 'without a connection nobody hears'); r.leave()
+})
+
+test('news: a server of before would take them for nonsense, and never gets one', async () => {
+  const w = new World(), r = w.join(); await settle(); w.say('here', [['d1', 'bea']]); r.news(); assert.deepEqual([w.line.sent, w.listen], [[], []])
+  r.move(0.5, 0); await w.pass(200); assert.deepEqual(w.line.sent, ['[0.5,0]'], 'hands go on as before')
 })

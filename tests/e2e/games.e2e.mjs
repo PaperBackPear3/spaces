@@ -19,11 +19,24 @@ test('games: two taps and you play right away', async ({ hands }) => {
 
 test('games: with others I play only my turn', async ({ hands, page }) => {
   await hands.enter('Spazio con Marco'); const { id } = await hands.thing('Tris')
-  await hands.tap(await thing(hands, id)) // small on screen: the first tap gets closer
+  await hands.tap(await thing(hands, id)); await hands.tap(hands.button('Gioca')) // small on screen: it gets closer
   if (moves(await thing(hands, id)) === 0) await hands.tap(cell(await thing(hands, id), 0))
   expect(moves(await thing(hands, id))).toBe(1)
   await hands.tap(cell(await thing(hands, id), 2))
   expect(moves(await thing(hands, id)), 'the other person has to move').toBe(1); await expect(page.locator('#toast')).toContainText('altra persona')
+})
+
+test('games: a tap picks it up, and only Play makes taps into moves', async ({ hands, page }) => {
+  await hands.enter('Idee di Natale'); const id = await add(hands, 'Tris', 'game'), board = () => thing(hands, id), free = async () => hands.tap(await hands.emptySpot())
+  await free(); const was = await board(); await hands.tap(cell(was, 4)); expect(moves(await board())).toBe(0); await expect(page.locator('#around button')).toHaveText(['Gioca', 'Elimina'])
+  hands.count = 0; await hands.tap(hands.button('Gioca')); await hands.tap(cell(await board(), 4)); expect(moves(await board())).toBe(1); await hands.tap(cell(await board(), 0)); expect(moves(await board())).toBe(2); hands.within(3)
+  // any other touch ends it, and Escape too
+  await free(); await hands.tap(cell(await board(), 1)); expect(moves(await board())).toBe(2); await expect(page.locator('#around button')).toHaveText(['Gioca', 'Rigioca', 'Elimina'])
+  await hands.tap(hands.button('Gioca')); await page.keyboard.press('Escape'); expect((await hands.state()).here).toBe('Idee di Natale'); await hands.tap(cell(await board(), 1)); expect(moves(await board())).toBe(2); await free()
+  // two taps are its first choice, as for everything
+  await hands.twice(cell(await board(), 1)); expect(moves(await board())).toBe(2); await expect(page.locator('#around')).toBeHidden(); await hands.tap(cell(await board(), 1)); expect(moves(await board())).toBe(3)
+  // and it is moved from anywhere, without playing
+  await free(); const a = await board(), n = moves(a); await hands.drag(cell(a, 0), [{ x: cell(a, 0).x + 40, y: cell(a, 0).y + 50 }]); const b = await board(); expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThan(20); expect(moves(b)).toBe(n)
 })
 
 for (const name of ['Forza 4', 'Quadretti']) test(`games: ${name} can be added and played`, async ({ hands }) => {

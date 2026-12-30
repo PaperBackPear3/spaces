@@ -37,19 +37,23 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
     ...tools,
   }
 
-  async function ticket(pass: Pass): Promise<{ ticket: string; seconds: number } | 'off'> {
+  async function ticket(pass: Pass): Promise<{ ticket: string; seconds: number; news: boolean } | 'off'> {
     const r = await ask(`${at}/hands/ticket`, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XmlHttpRequest' }, body: JSON.stringify(pass), signal: AbortSignal.timeout(15_000) })
-    const a = await r.json() as { ticket?: unknown; seconds?: unknown; error?: unknown }
+    const a = await r.json() as { ticket?: unknown; seconds?: unknown; news?: unknown; error?: unknown }
     if (a.error === 'off') return 'off'
     if (!r.ok || typeof a.ticket !== 'string' || !num(a.seconds)) throw new Error('no ticket')
-    return { ticket: a.ticket, seconds: a.seconds }
+    return { ticket: a.ticket, seconds: a.seconds, news: a.news === true }
   }
 
   return {
-    join({ pass, me, onHand, onGone }) {
+    join({ pass, me, onHand, onGone, onNews, onListeners }) {
       let left = false, failures = 0, line: ReturnType<Tools['socket']> | null = null
       /** Who else is here: device and person. My other devices are not others. */
       const others = new Map<string, string>()
+      /** Every device that is here, mine too: news are for all of them. A server of before does not carry them, and then nobody listens. */
+      const listeners = new Set<string>()
+      let carries = false, some = false
+      const count = (): void => { const now = carries && listeners.size > 0; if (now !== some) { some = now; onListeners?.(now) } }
       let cancel = (): void => {}, stop = (): void => {}
       let hand: At | null = null, told: At | null = null, said = -Infinity, waiting = false
 
@@ -67,7 +71,9 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
         waiting = true; stop = after(wait, say)
       }
       const add = (device: unknown, person: unknown): void => {
-        if (!id(device) || !id(person) || person === me) return
+        if (!id(device) || !id(person)) return
+        listeners.add(device); count()
+        if (person === me) return
         others.set(device, person)
         // who has just come does not know where I am
         told = null; soon()
@@ -79,14 +85,16 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
         const [what, a, b, c, d] = m as unknown[]
         if (what === 'here' && Array.isArray(a)) for (const o of a as unknown[]) { if (Array.isArray(o)) add(o[0], o[1]) }
         if (what === 'in') add(a, b)
-        if (what === 'out' && id(a) && others.delete(a)) onGone(a)
+        if (what === 'out' && id(a)) { listeners.delete(a); count(); if (others.delete(a)) onGone(a) }
+        if (what === 'news') onNews?.()
         if (what === 'at' && id(a) && others.has(a) && num(b) && num(c)) onHand({ id: a, person: others.get(a)!, x: b, y: c, ...(id(d) && { place: d }) })
       }
-      function alone(): void { for (const o of others.keys()) onGone(o); others.clear(); told = null }
+      function alone(): void { for (const o of others.keys()) onGone(o); others.clear(); listeners.clear(); count(); told = null }
 
       async function come(): Promise<void> {
         const t = await ticket(await pass())
         if (left || t === 'off') return
+        carries = t.news
         const l = socket(`${at.replace(/^http/, 'ws')}/hands/room`, [PROTOCOL, t.ticket]), since = now()
         line = l
         l.onmessage = (e) => { if (line === l) hear(e.data) }
@@ -109,7 +117,8 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
 
       return {
         move(x, y, place) { hand = place ? [short(x), short(y), place] : [short(x), short(y)]; if (!left) soon() },
-        leave() { if (left) return; left = true; cancel(); stop(); line?.close(); line = null; others.clear() },
+        news() { if (!left && some && line?.readyState === OPEN) line.send('["news"]') },
+        leave() { if (left) return; left = true; cancel(); stop(); line?.close(); line = null; others.clear(); listeners.clear(); count() },
       }
     },
   }

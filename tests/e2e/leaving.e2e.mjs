@@ -164,3 +164,35 @@ test('leaving: closed halfway, it ends at the next opening', async ({ person, dr
   await anna.page.goto('/'); await anna.settle(); await expect.poll(() => label(anna.page)).toBe('nobody'); const now = await everything(anna.page); expect(now).not.toMatch(ANNAS); expect(now).not.toMatch(/ya29|key|known/)
   await hourLater(anna); await connect(anna); expect(anna.who.windows.at(-1)).toBe('code, which account'); expect(await names(anna)).toEqual(['Orto', 'Viaggi']); expect(both(drive).map((f) => f.bytes.length > 0)).toEqual(over.map((f) => f.bytes.length > 0))
 })
+
+test('leaving: who comes next plays and marks as themselves, also coming in without anybody leaving', async ({ person, baseURL }) => {
+  test.setTimeout(90_000)
+  const who = await alone(person, baseURL), marked = async () => Object.entries((await who.state()).items.find((i) => i.type === 'calendar')?.o ?? {}).filter(([k, v]) => k.startsWith('d_') && v === true).map(([k]) => k.slice(13))
+  const mark = async (name) => {
+    await who.hold(await who.emptySpot()); await who.tap(who.page.getByLabel('Nome dello spazio')); await who.page.keyboard.type(name); await who.page.keyboard.press('Enter')
+    await who.tap(who.button('Aggiungi')); await who.tap(who.button('Calendario'))
+    await expect(async () => { const c = (await who.state()).items.find((i) => i.type === 'calendar'); if (!(await marked()).length) await who.tap({ x: c.x, y: c.y + c.h * 0.12 }); expect(await marked()).toHaveLength(1) }).toPass({ timeout: 6_000 })
+    const [by] = await marked(); await sync(who); await sync(who); return by
+  }
+  await connect(who); expect(await mark('Uno')).toBe('p-anna')
+  await openSettings(who); await leave(who); who.who.user = 'bea'; await connect(who); expect(await mark('Due')).toBe('p-bea')
+  await ended(who); await reopens(who, () => arrives(who, 'carlo')); await sync(who); expect(await mark('Tre')).toBe('p-carlo')
+})
+
+test('leaving: who marks a day as soon as the page opens is already themselves', async ({ person, baseURL }) => {
+  const who = await alone(person, baseURL), calendar = async () => (await who.state()).items.find((i) => i.type === 'calendar'), by = async () => Object.entries((await calendar())?.o ?? {}).filter(([k, v]) => k.startsWith('d_') && v === true).map(([k]) => k.slice(13))
+  await connect(who); await who.tap(who.button('Aggiungi')); await who.tap(who.button('Calendario')); await expect.poll(calendar).toBeDefined(); await sync(who); expect(await label(who.page)).toBe('drive:p-anna')
+  // a slow device: whose it is, asked after the map is there, takes its time
+  await who.page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get; let n = 0
+    IDBObjectStore.prototype.get = function (k) {
+      const r = get.call(this, k), alone = this.transaction.mode === 'readonly' && this.transaction.objectStoreNames.length === 1
+      if (k === '/label' && alone && ++n > 2) Object.defineProperty(r, 'onsuccess', { set(f) { r.addEventListener('success', () => setTimeout(() => { window.__told = (window.__told ?? 0) + 1; f() }, 1500)) } })
+      return r
+    }
+  })
+  // with what draws the calendar already here: until then a tap only picks it up
+  await who.page.reload(); await who.page.waitForFunction(() => window.spaces?.state().items.some((i) => i.type === 'calendar' && /giorn/.test(i.text))); await who.settle(); const c = await calendar()
+  await who.page.mouse.click(c.x, c.y + c.h * 0.12); expect(await who.page.evaluate(() => window.__told ?? 0), 'it is not known yet').toBeLessThan(2); expect(await by()).toEqual([])
+  await expect.poll(by, { timeout: 10_000 }).toEqual(['p-anna'])
+})

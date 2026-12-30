@@ -8,8 +8,8 @@ import type { Env } from '../../src/ports/content.ts'
 mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 15, 12) })
 
 const PALETTE = { ink: 'ink', muted: 'muted', paper: 'paper', line: 'line', players: ['first', 'second'], highlight: 'highlight', crayons: [], sheets: [] }
-const envOf = (me: string, change: Env['change'] = () => assert.fail('nothing should change')): Env =>
-  ({ me, change, theme: { palette: PALETTE, titleFont: 'sans-serif', textFont: 'sans-serif', card: { round: .06, inner: .025, shadow: 'shadow' } }, image: () => undefined, notify() {} }) as unknown as Env
+const envOf = (me: string, change: Env['change'] = () => assert.fail('nothing should change'), before: string[] = []): Env =>
+  ({ me, mine: () => [me, ...before], change, theme: { palette: PALETTE, titleFont: 'sans-serif', textFont: 'sans-serif', card: { round: .06, inner: .025, shadow: 'shadow' } }, image: () => undefined, notify() {} }) as unknown as Env
 const calendarWith = (fields: Record<string, Json> = {}): Obj => ({ id: 'c', type: 'calendar', ...fields })
 
 /** The centre of a day of January 2027, which starts on a Friday. */
@@ -123,4 +123,10 @@ test('it draws at every size, with many people too, and is fast', () => {
   for (let n = 0; n < 500; n++) calendar.draw(c, o, 300, env)
   const average = (performance.now() - start) / 500
   assert.ok(average < 1, `${average} ms`)
+})
+
+test('a mark left when I was known by another name is still mine: one tap takes it away, and leaves no second one', () => {
+  const o = calendarWith({ 'd_2027-01-20_old': true, 'd_2027-01-20_bea': true }); let f: Record<string, Json> = {}
+  calendar.tap(o, u(20), v(20), envOf('p-anna', (_, x) => { f = x }, ['old'])); assert.deepEqual(f, { 'd_2027-01-20_old': false })
+  calendar.tap(o, u(21), v(21), envOf('p-anna', (_, x) => { f = x }, ['old'])); assert.deepEqual(f, { 'd_2027-01-21_p-anna': true })
 })

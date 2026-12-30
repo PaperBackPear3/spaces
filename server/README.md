@@ -26,6 +26,8 @@ Google gives a long permission only to who can keep a secret. The page sends the
 
 ## The hands
 
+The room carries the positions and one word, `news`: somebody has saved something in this space. Not what: that stays on the storage, and nothing else can be put in it.
+
 1. The app sends the short permission it already has, and the file of the space.
 2. The server asks Google with it: may this person change this file, and who are they. What the app says about itself is not believed.
 3. It gives a ticket, closed with its key, good for five minutes in one room and for one person. The permission stops here.

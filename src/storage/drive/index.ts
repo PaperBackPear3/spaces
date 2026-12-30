@@ -19,18 +19,21 @@ export interface DriveProvider extends StorageProvider {
 
 /**
  * Google counts the requests of everybody who uses the app together, per minute: a list costs 100, a version 10, a save 60 or, when somebody else has written, 260.
- * Who else is in the space looks every 15 seconds, so sending more often than that would be for nobody.
+ * Who else is in the space looks every 15 seconds, so sending more often than that would be for nobody: unless our server tells them at once, and then it leaves almost at once.
  */
-const PACE: Pace = { rest: 5_000, longest: 15_000, look: 15_000, all: 180_000 }
+const PACE: Pace = { rest: 5_000, longest: 15_000, together: { rest: 400, longest: 4_000 }, look: 15_000, all: 180_000 }
 
 /** The person's own Google Drive: only this page and Google. A server of ours, when there is one, is asked only to stay signed in. */
+/** While Drive asks to slow down: as if nobody else were there. */
+const { together: _, ...CALMER } = PACE
+
 export function drive(config: Config, browser: Browser = realBrowser()): DriveProvider {
   const s = session(browser, config.clientId, config.server ? keeper(browser, config.server) : undefined)
   const h = http(browser, s)
   const d = documents(h), big = large(h, d)
   const { list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes } = d
   return {
-    id: 'drive', pace: PACE,
+    id: 'drive', get pace() { return h.tired() ? CALMER : PACE },
     prepare: s.prepare, signIn: s.signIn, signedIn: s.signedIn, signOut: s.signOut,
     // without a server there is nothing to come back with
     ...(config.server && { resume: s.resume }),

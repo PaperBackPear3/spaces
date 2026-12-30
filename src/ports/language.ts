@@ -53,6 +53,7 @@ export interface Words {
   readonly dropToPin: string
   readonly pinsFull: string
   readonly onlySpacesPinned: string
+  readonly playGame: string
   readonly newMatch: string
   readonly today: string
   readonly pickUp: string

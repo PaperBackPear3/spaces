@@ -46,6 +46,10 @@ export class Store {
   onChange: () => void = () => {}
   /** Tells the other open tabs. */
   onSaved: (id: string) => void = () => {}
+  /** It has just arrived on the far storage, pictures too: whoever is in it can fetch it. */
+  onSent: (id: string) => void = () => {}
+  /** The document where somebody else is now, and hears at once of what I save. */
+  together: string | null = null
   onError: (e: unknown) => void = () => {}
   /** Thrown away: never downloaded again and, when only mine, removed from the far storage too. */
   trashed: ReadonlySet<string> = new Set()
@@ -165,7 +169,7 @@ export class Store {
       for (const id of ids) try { await this.#align(this.near, id); this.#away.delete(id); this.onSaved(id) } catch (e) { this.#dirty.add(id); this.onError(e) }
     })
     if (this.#unsent.size && this.far) {
-      const { rest, longest } = this.far.pace ?? CALM, now = this.clock.now()
+      const pace = this.far.pace ?? CALM, now = this.clock.now(), { rest, longest } = (this.together !== null && this.#unsent.has(this.together) && this.#quick) || pace
       this.#since ??= now
       clearTimeout(this.#leaving)
       this.#leaving = setTimeout(() => void this.#send(), Math.max(0, Math.min(rest, this.#since + longest - now)))
@@ -187,6 +191,11 @@ export class Store {
     })
     return this.#queue
   }
+
+  /** The pace for when somebody else is here. Not while the storage refuses: then everybody slows down. */
+  get #quick(): Pace['together'] { return this.#refusals ? undefined : this.far?.pace?.together }
+  /** What has just been done in this document is complete, like a move in a game: if somebody is there waiting for it, it leaves now. */
+  hurry(id: string): void { if (this.together === id && this.#quick) void this.flush() }
 
   /** Writes everything pending right away, here and far: also called when the app goes to the background. */
   flush(): Promise<void> { void this.save(); return this.#send() }
@@ -232,13 +241,23 @@ export class Store {
     return id === null || refused || !far.version || now - this.#round >= all ? this.sync() : this.#look(id)
   }
 
+  #hearing = false
+  /** Somebody who is in this document says that they have saved it. Many words in a row are one look; while the storage asks to slow down, it waits for the usual one. */
+  heard(id: string): Promise<void> {
+    if (!this.#quick || !this.far?.version || !this.far.signedIn() || this.#hearing) return this.#queue
+    this.#hearing = true
+    return this.#look(id, true)
+  }
+
   /** News of one document. When it is no longer over there, the next full round will know what to do. */
-  #look(id: string): Promise<void> {
+  #look(id: string, told = false): Promise<void> {
     this.#looked.set(id, this.clock.now())
     this.#queue = this.#queue.catch(() => {}).then(async () => {
+      if (told) this.#hearing = false
       const far = this.far
       if (!far?.version || !far.signedIn() || this.sealed(id) || this.trashed.has(id)) return
       try {
+        if (told) return void await this.#align(far, id, true)
         const v = await far.version(id)
         if (v !== null && v !== (this.#unsent.has(id) ? this.#base.get(id)?.version : this.#same(id))) await this.#align(far, id)
       } catch (e) { this.#refusals++; this.#sync = { ...this.#sync, error: e }; this.onError(e); this.onSync() }
@@ -346,29 +365,35 @@ export class Store {
     this.connect(null)
   }
 
-  /** Reads, merges, writes back only when something is missing over there. Tells whether there was news. */
-  async #align(s: StorageProvider, id: string): Promise<boolean> {
+  /**
+   * Reads, merges, writes back only when something is missing over there. Tells whether there was news.
+   * `changed`: it is known that somebody has written there, so there is no need to ask before reading.
+   */
+  async #align(s: StorageProvider, id: string, changed = false): Promise<boolean> {
     const far = s === this.far
     if (far) await this.load(id)
     // nobody has written there since the last time: what is there is already here, and does not have to come down again
-    const base = far ? this.#base.get(id) : undefined, still = base && s.version && await s.version(id) === base.version ? base : undefined
+    const base = far ? this.#base.get(id) : undefined, still = !changed && base && s.version && await s.version(id) === base.version ? base : undefined
     const r = still ? null : await s.read(id)
     const news = r ? this.#absorb(r.doc) : false
     const mine = this.#docs.get(id)
     if (!mine) return news
     // here first: if sending fails, what has just arrived is already safe
     if (far && news && !this.#shut) await this.near.write(mine)
+    // seen at once: what has still to leave may take a while
+    if (news) this.onChange()
     const rev = this.rev(id)
     let version = still?.version ?? r?.version
-    if (still ? still.rev !== rev : !r || merge(r.doc, mine)) version = await s.write(mine)
+    const sent = still ? still.rev !== rev : !r || merge(r.doc, mine)
+    if (sent) version = await s.write(mine)
     if (far) {
       await this.#sendFiles(s, mine)
       const big = Object.values(mine.objects).filter((f) => !f[DELETED]?.[0]).map((f) => f['big']?.[0]).filter((w) => typeof w === 'string' && this.belongs(id, w)) as string[]
       if (big.length) await s.large?.hold(id, big)
       // changed meanwhile, or not connected any more: the next round will say
       if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#base.set(id, { version, rev }); this.#unsent.delete(id); this.#why.delete(id); this.onSync() }
+      if (sent && s === this.far && !this.#shut) this.onSent(id)
     }
-    if (news) this.onChange()
     return news
   }
 

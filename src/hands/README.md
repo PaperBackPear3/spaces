@@ -10,6 +10,8 @@ The others' hands while they move in the same shared space. It implements `ports
 
 **What leaves this device.** To the server: the short permission of the storage and the file of the space, to come in and then every four minutes; the position while the hand moves, and the identifier (never the name) of the inner space it is in. Never the name. To the others: the position, and the number the space already knows me by.
 
+**Also: "something has changed".** The same room carries one more word, `news`, said after a save has arrived on the storage. It does not say what: the others fetch it from there, at once instead of at their next look. Contents never pass through our server, and who may only look has no ticket, so cannot say it. It goes to all the devices in the room, mine too. A server that carries it says so with the ticket (`news: true`): one of before would take it for nonsense and close.
+
 **The position is told against the innermost space the hand is in**, where its things lie, together with the identifier of that space. With tiles each screen puts what is inside in another place: told against the shared space, a hand would point at one thing here and at another there. The receiver believes only places that are inside the shared space.
 
 **With several panes there are none**, and one leaves the room: a pane is small, and the same space may be seen from two sides. It is the same for the names of who is here.

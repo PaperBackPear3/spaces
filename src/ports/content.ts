@@ -1,7 +1,7 @@
 import type { Json, Obj } from '../core/document.ts'
 import type { Theme } from './theme.ts'
 
-export type Icon = 'open' | 'edit' | 'color' | 'copy' | 'save' | 'closer' | 'straight' | 'again' | 'today' | 'move' | 'remove' | 'space' | 'draw' | 'photo' | 'paste'
+export type Icon = 'open' | 'edit' | 'color' | 'copy' | 'save' | 'closer' | 'straight' | 'play' | 'again' | 'today' | 'move' | 'remove' | 'space' | 'draw' | 'photo' | 'paste'
 /** Something that can be done with a thing: a round button around it. */
 export interface Choice {
   readonly label: string
@@ -18,8 +18,12 @@ export interface Choice {
 /** What a content type may ask from the app. */
 export interface Env {
   readonly theme: Theme
-  /** My own identifier, for content where everybody leaves their mark. */
   readonly me: string
+  /**
+   * My identifiers in the space where that thing is, for content where everybody leaves their mark. Write the first; the others are how I was known before.
+   * Where there are others it is the one the storage gives to each person: two people can never have the same.
+   */
+  mine(id: string): readonly [string, ...string[]]
   /** Changes some fields of the object: saving is automatic. */
   change(id: string, fields: Record<string, Json>): void
   /** The picture behind a file reference, or `undefined` until it is ready: the app redraws by itself. `w` is the width it is drawn with: only that much is prepared. */
@@ -35,6 +39,9 @@ export interface Env {
   /** The page of a file too big to be here, on the storage where it is. `null` when that storage is not this one. */
   page(way: string): string | null
   closer(id: string): void
+  /** For what `waits`: from now on taps are for its parts, until one touches something else. */
+  play(id: string): void
+  playing(id: string): boolean
 }
 
 /**
@@ -58,6 +65,8 @@ export interface Content {
   brief?(o: Obj): Obj
   /** Tap, with u from 0 to 1 and v from 0 to `ratio`. True when the tap was used here; otherwise the object is picked up. */
   tap?(o: Obj, u: number, v: number, env: Env): boolean
+  /** Taps are for its parts only after `Env.play`. Before, it is picked up like everything else: who wants to move it does not use it by mistake. */
+  readonly waits?: boolean
   /**
    * What can be done with it, at most two or three: the first is the main one, and two taps do it.
    * Moving, resizing, straightening and deleting are the same for everything, and the app adds them.

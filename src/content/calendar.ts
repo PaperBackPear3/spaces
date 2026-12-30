@@ -50,7 +50,7 @@ function monthOf(n: number): Month {
 const counts = new Uint16Array(100), mine = new Uint8Array(100)
 
 /** Counts the marks of each day and returns how many the most marked day has. */
-function count(o: Obj, prefix: string, me?: string): number {
+function count(o: Obj, prefix: string, me?: readonly string[]): number {
   let most = 0
   counts.fill(0)
   mine.fill(0)
@@ -59,7 +59,7 @@ function count(o: Obj, prefix: string, me?: string): number {
     const d = (k.charCodeAt(10) - 48) * 10 + k.charCodeAt(11) - 48
     if (!(d > 0 && d < 32)) continue
     most = Math.max(most, ++counts[d]!)
-    if (me !== undefined && k.length === me.length + 13 && k.endsWith(me)) mine[d] = 1
+    if (me?.includes(k.slice(13))) mine[d] = 1
   }
   return most
 }
@@ -76,7 +76,7 @@ export default {
   ratio: () => RATIO,
 
   draw(c, o, w, env) {
-    const p = env.theme.palette, now = new Date(), n = shown(o, now), m = monthOf(n), most = count(o, m.prefix, env.me)
+    const p = env.theme.palette, now = new Date(), n = shown(o, now), m = monthOf(n), most = count(o, m.prefix, env.mine(o.id))
     const current = now.getFullYear() * 12 + now.getMonth(), today = n === current ? now.getDate() : n < current ? 32 : 0
     const q = w * SIDE, h = w * HEIGHT, readable = w >= 60
     card(c, env, w, w * RATIO)
@@ -141,8 +141,8 @@ export default {
     }
     const m = monthOf(n), column = Math.floor((u - MARGIN) / SIDE), d = Math.floor((v - GRID) / HEIGHT) * 7 + column - m.blanks + 1
     if (v < GRID || column < 0 || column > 6 || d < 1 || d > m.days) return false
-    const field = `${m.prefix}${String(d).padStart(2, '0')}_${env.me}`
-    env.change(o.id, { [field]: o[field] !== true })
+    const mine = env.mine(o.id).map((id) => `${m.prefix}${String(d).padStart(2, '0')}_${id}`), marked = mine.filter((f) => o[f] === true)
+    env.change(o.id, marked.length ? Object.fromEntries(marked.map((f) => [f, false])) : { [mine[0]!]: true })
     return true
   },
 

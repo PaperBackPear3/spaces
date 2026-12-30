@@ -21,7 +21,7 @@ export const test = base.extend({
   },
   person: async ({ browser, drive, google, site, server, hasTouch, viewport }, use) => {
     const contexts = [], problems = []
-    await use(async (user, hash = '', { problemsAllowed = false, ...options } = {}) => {
+    await use(async (user, hash = '', { problemsAllowed = false, before = false, waiting: _, ...options } = {}) => {
       const who = { user, windows: [] }
       const context = await browser.newContext({ hasTouch, viewport, baseURL: site, serviceWorkers: 'block', locale: 'it-IT', ...options }); contexts.push(context)
       await context.exposeFunction('__window', (w) => { who.windows.push(w) })
@@ -39,6 +39,8 @@ export const test = base.extend({
       })
       // the address is written in the page when it is built: here it becomes the one of this test
       await context.route(`${site}/assets/*.js`, async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replaceAll('http://server.invalid', server.url) }) })
+      // a server that is not up to date yet: it does not say that it carries news
+      if (before) await context.route(`${server.url}/hands/ticket`, async (r) => { const a = await r.fetch(), { news: _, ...rest } = await a.json(); await r.fulfill({ response: a, json: rest }) })
       // counted, because there must be none: two devices in touch would know each other's address
       await context.addInitScript(() => { const Real = RTCPeerConnection; window.__calls = 0; window.RTCPeerConnection = class extends Real { constructor(c) { super(c); window.__calls++ } } })
       // what goes out to the server, with the size of nothing: only how many and what
@@ -79,7 +81,7 @@ export async function together({ person, drive }, options = {}) {
   const id = (end) => inside.find((f) => f.name.endsWith(end)).id, bea = await person('bea', `#invite=drive.${id('.json')}.${id('.pack')}`, options)
   await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Vacanza')
   // Anna learns that somebody came in at the next look at all her spaces
-  await expect(async () => { await anna.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); expect((await anna.space('Vacanza')).shared).toBe(true) }).toPass({ timeout: 8000 })
+  if (!options.waiting) await expect(async () => { await anna.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); expect((await anna.space('Vacanza')).shared).toBe(true) }).toPass({ timeout: 8000 })
   return { anna, bea, folder: folder.id, doc: id('.json') }
 }
 /** The others' hands, as they are on this screen. */
