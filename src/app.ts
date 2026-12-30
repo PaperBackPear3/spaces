@@ -2,7 +2,7 @@ import '@fontsource/playpen-sans/latin-600.css'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
-import { contents, cover, games, languages, live, looks, photo, preview, show, storages, themes, using } from './composition.ts'
+import { contents, cover, games, hands, languages, live, looks, photo, preview, show, storages, themes, using } from './composition.ts'
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
 import { forgetWraps } from './content/paper.ts'
@@ -29,6 +29,7 @@ import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
 import { ties } from './map/ties.ts'
 import { transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env } from './ports/content.ts'
+import type { Room } from './ports/hands.ts'
 import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
 import type { Recipe } from './ports/theme.ts'
@@ -36,6 +37,7 @@ import { Away } from './ports/viewer.ts'
 import { copied } from './previews/clipboard.ts'
 import { exportAll, importAll } from './core/backup.ts'
 import { bars, hideAround, placeAround, showAround, showMenu, type Action, type Box, type Point } from './ui/around.ts'
+import { handsOver } from './ui/hands.ts'
 import { icons } from './ui/icons.ts'
 import { lookMenu } from './ui/look.ts'
 import { frames, inner, MOST as PANES, TITLE } from './ui/frames.ts'
@@ -199,7 +201,7 @@ function frame(t: number): void {
   if (!many && views.length > 1 && !view.moving) { views = [view]; view.place = null }
   if (carrying) hover(t)
   if (goingOn()) dirty = true
-  if (dirty) { dirty = false; paint() }
+  if (dirty) { dirty = false; paint(); guests.follow() }
   // what is in a pane has changed: once the hand is still, all of it is seen again
   if (many && !engaged() && !returning) for (const v of views) if (!v.moving && !v.tiles.moving) v.cam.back()
   if (goingOn() || carrying || views.some((v) => !v.cam.still)) { scheduled = true; requestAnimationFrame(frame) }
@@ -1905,10 +1907,10 @@ const settings: SettingsHost = {
   crayons: P.crayons, demo,
   profile() { const m = store.object(MAP, 'me'); return { name: String(m?.['name'] ?? ''), color: String(m?.['color'] ?? '#ffffff') } },
   setProfile(p) { change(MAP, 'me', p); void introduce() },
-  far: () => (far ? { name: storages.list().find((s) => s.id === far!.id)?.name?.() ?? far.id, connected: !!store.far?.signedIn(), connect } : null),
+  far: () => (far ? { name: storages.list().find((s) => s.id === far!.id)?.name?.() ?? far.id, connected: !!store.far?.signedIn(), connect, ...(far.signOut && { disconnect }) } : null),
   sync() {
     if (!far || !remembered()) return null
-    if (!store.far?.signedIn()) return { state: 'stopped' }
+    if (!store.far?.signedIn()) return { state: comingBack ? 'busy' : 'stopped' }
     const { busy, at, error } = store.syncState
     // the state of before stays while a round that finds nothing new goes by, or it would blink every 15 seconds
     if (!navigator.onLine) return { state: 'offline' }
@@ -1980,7 +1982,7 @@ function showFar(): void {
   // in the example it comes with the practice storage: before, there is nobody to invite
   $('share').hidden = !here || !shareable(here)
   if (inviting && here?.parent && inviting.id !== here.id) closeInvite()
-  $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn()
+  $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn() || comingBack
 }
 async function connected(): Promise<void> {
   if (!demo) try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
@@ -1998,6 +2000,19 @@ async function takeName(): Promise<void> {
 }
 // signIn first, with nothing before it: a sign-in window opens only straight from the tap
 function connect(): void { far!.signIn().then(connected).then(() => say(words.connected), farFailed) }
+/** The storage may let me in again without a window. While it tries there is nothing to tap; if it never will, it says why. */
+let comingBack = false
+async function comeBack(): Promise<void> {
+  if (!far?.resume || comingBack || far.signedIn() || !remembered()) return
+  comingBack = true
+  try { if (await far.resume()) void connected().catch(farFailed) } catch (e) { farFailed(e) } finally { comingBack = false; if (!far.signedIn()) ready(); showFar(); tellSync() }
+}
+function disconnect(): void {
+  const name = settings.far()!.name, gone = far!.signOut!()
+  try { localStorage.removeItem(FAR) } catch { /* it was not there */ }
+  goAway(); store.connect(null); showFar(); openSettings(settings)
+  void gone.then((everywhere) => { ready(); say(everywhere ? words.disconnected(name) : words.disconnectedHere(name)) })
+}
 $('cloud').onclick = connect
 $('share').onclick = () => share(current())
 /** A space of the map: what is inside follows it. */
@@ -2092,7 +2107,7 @@ async function startFar(): Promise<void> {
     const back = await far.finishRedirect?.()
     if (back) return 'id' in back ? join(back.id) : invited(back.invite)
     // the sign-in of a little while ago may still be good: then there is nothing to ask
-    if (remembered()) { if (far.signedIn()) void connected().catch(farFailed); else ready() }
+    if (remembered()) { if (far.signedIn()) void connected().catch(farFailed); else if (far.resume) void comeBack(); else ready() }
     showFar()
   }
   if (link) { history.replaceState(null, '', location.pathname + location.search); await looked(link) }
@@ -2104,7 +2119,7 @@ const TICK = 5_000
 setInterval(() => { if (!document.hidden) void store.pulse($('settings').hidden ? (here && pathOf(here)[0]?.id) ?? MAP : null) }, TICK)
 const POLL = 15_000
 setInterval(() => { if (!document.hidden) void watch.follow((here && pathOf(here)[0]?.id) ?? MAP) }, POLL)
-setInterval(() => { if (!document.hidden && store.far) { showFar(); tellSync() } }, POLL)
+setInterval(() => { if (!document.hidden) { void comeBack(); if (store.far) { showFar(); tellSync() } } }, POLL)
 function tellSync(): void {
   const open = !$('settings').hidden
   if (open) showSync(settings)
@@ -2116,20 +2131,47 @@ for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSyn
 /* ---------- who else is here, while we are in the same space ---------- */
 
 /** The shared space I am in, seen from the map: what is inside belongs to the same people. */
-let company: { readonly id: string; leave(): void } | null = null
+interface Company { readonly id: string; readonly me: string; leave(): void; /** Where our hands are, if there is a server for them. */ room: Room | null; asked: boolean }
+let company: Company | null = null
+function goAway(): void { company?.leave(); company?.room?.leave(); company = null; showCompany([]); guests.clear() }
 /** Called in every frame: it does something only when I come in or go out. */
 function meet(): void {
   const s = here && pathOf(here)[0], people = s ? store.people(s.id) : [], me = people.find((p) => p.me), id = s?.ready && me && people.length > 1 && !document.hidden ? s.id : null
-  if (id === (company?.id ?? null)) return
-  company?.leave(); company = null; showCompany([])
+  if (id === (company?.id ?? null)) return reach()
+  goAway()
   if (!id || !me || !(demo || store.far?.signedIn())) return
   const board = demo ? { read: async () => ({}), write: async () => {} } : store.far?.board?.(id)
   if (!board) return
-  const c = (company = { id, leave() {} })
+  const c: Company = (company = { id, me: me.id, leave() {}, room: null, asked: false })
   live(demo ? people.find((p) => !p.me)!.id : undefined).then((l) => {
     if (company === c) c.leave = l.join({ board, me: me.id, onPeople(ids) { if (company === c) showCompany(ids) } })
   }).catch(() => { /* an extra: without it everything else works */ })
+  reach()
 }
+/** The others' hands, where our server can carry them. With several panes there are none, as there is no name of who is here: nothing is sent, and nobody is asked. */
+function reach(): void {
+  const c = company, far = store.far
+  if (!c) return
+  if (many) { if (c.asked) { c.room?.leave(); c.room = null; c.asked = false; guests.clear() } return }
+  if (c.asked || !hands || !far?.pass) return
+  c.asked = true
+  hands().then((h) => {
+    if (company === c && c.asked && !c.room) c.room = h.join({ pass: () => far.pass!(c.id), me: c.me, onHand(x) { if (company === c) guests.put(x) }, onGone: guests.drop })
+  }).catch(() => { /* an extra too */ })
+}
+/** A hand is told against the innermost space it is in, where its things lie: each screen may have it elsewhere. Only what is in the shared space counts, whatever the others say. */
+const guests = handsOver(canvas, (h) => {
+  const top = company && findSpace(root, company.id), who = top?.who.get(h.person), s = h.place ? findSpace(root, h.place) : top
+  if (!top || !who || !s || !pathOf(s).includes(top)) return null
+  const { X, Y, R } = s.table
+  return { x: cam.sx(X + h.x * R), y: cam.sy(Y + h.y * R), name: who.name, color: who.color }
+})
+for (const kind of ['pointermove', 'pointerdown'] as const) canvas.addEventListener(kind, (e) => {
+  const top = e.isPrimary && company?.room && findSpace(root, company.id) // with two fingers it would jump from one to the other
+  if (!top) return
+  const x = cam.wx(e.clientX), y = cam.wy(e.clientY), k = painter.hit(view.base, x, y)?.s ?? painter.spaceAt(view.base, x, y), s = pathOf(k).includes(top) ? k : top, { X, Y, R } = s.table
+  company!.room!.move((x - X) / R, (y - Y) / R, s === top ? undefined : s.id)
+})
 function showCompany(ids: readonly string[]): void {
   const known = company && findSpace(root, company.id)?.who, l = ids.flatMap((id) => known?.get(id) ?? []), box = $('here') // only the people of this space
   box.hidden = !l.length
@@ -2183,8 +2225,8 @@ if (!demo && 'BroadcastChannel' in globalThis) {
   store.onSaved = (id) => tabs.postMessage(id)
   tabs.onmessage = (e) => { if (typeof e.data === 'string') store.reload(e.data).catch(store.onError) }
 }
-document.addEventListener('visibilitychange', () => { meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) void watch.follow() })
-addEventListener('pagehide', () => { savePoses(); company?.leave(); company = null; void store.flush() })
+document.addEventListener('visibilitychange', () => { meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) { void watch.follow(); void comeBack() } })
+addEventListener('pagehide', () => { savePoses(); goAway(); void store.flush() })
 addEventListener('resize', resize)
 resize()
 // the last one is for the pages of words: arriving when they open, it would move every line

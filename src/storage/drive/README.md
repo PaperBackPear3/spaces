@@ -1,8 +1,8 @@
 # storage/drive
 
-Google Drive as a shared storage, with no server of ours: only the page and Google. Setup is in [docs/google-drive.md](../../../docs/google-drive.md).
+Google Drive as a shared storage. Files go only between the page and Google. If there is a server of ours, it keeps the sign-in alive and nothing else. Setup is in [docs/google-drive.md](../../../docs/google-drive.md).
 
-- `index.ts` entry · `session.ts` sign-in, token kept on the device for the hour it lives · `http.ts` requests and retries · `documents.ts` which file is which document · `pack.ts` many pictures in one file · `large.ts` big files, each by itself · `sharing.ts` invites · `browser.ts` everything that touches the browser or Google's scripts, replaceable in tests · `errors.ts` errors in words.
+- `index.ts` entry · `session.ts` sign-in, token kept on the device for the hour it lives, and renewed when there is a server · `keeper.ts` the key of this device and the closed box, through [our server](../../../server/README.md) · `http.ts` requests and retries · `documents.ts` which file is which document · `pack.ts` many pictures in one file · `large.ts` big files, each by itself · `sharing.ts` invites · `browser.ts` everything that touches the browser or Google's scripts, replaceable in tests · `errors.ts` errors in words.
 
 **Why this way.**
 
@@ -18,5 +18,9 @@ Google Drive as a shared storage, with no server of ours: only the page and Goog
 - **Labels on the file for who is here now.** The signs of who is in a space (`src/live`) are in the file's `appProperties`: they change one by one and never touch the document. That one person's labels are visible to the others still has to be seen on a real Drive.
 - **Seldom, and little at a time.** Google gives 1,000,000 units a minute to everybody who uses the app *together*, not to each person ([limits](https://developers.google.com/workspace/drive/api/guides/limits), read on 2026-12-29: a list costs 100, a download 200, a change 50, looking at one file 5). So `PACE` in `index.ts` sends five seconds after the last change and at most every fifteen while somebody keeps writing, looks every fifteen seconds only at the space one is in, and asks for the whole list every three minutes. Whoever is in the same space sees a change within about twenty seconds, thirty at worst.
 - **No conditional writes.** Drive has none, so two people can overwrite each other: `core/store.ts` merges and puts back what is missing.
+
+- **Staying signed in.** With `VITE_SIGN_IN_SERVER`, Google's window gives a code instead of a token, and the server makes a permission that lasts out of it. Here arrives only a closed box, kept in IndexedDB next to a key that the browser does not let anybody read. It is renewed ten minutes before the end, and when the app opens. Before each tap the server is asked whether it is there: if not, the window is the one of before, for an hour.
+- **Disconnecting is for every device.** Google takes away all the permissions of the app together, and there is no list of devices anywhere. Without a network it is forgotten only here, and the app says so.
+- **Signing in without the server drops the box.** It could be of another account, and tomorrow the maps of two people would be mixed.
 
 **Not proven yet.** It passes its tests against a fake Drive written from the documentation. Real accounts, and above all the full-page picker used on iPhone, still have to be tried. When a person loses access to a space, the app keeps their copy and saves it as a private one.

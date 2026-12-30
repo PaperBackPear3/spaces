@@ -60,7 +60,7 @@ export class FakeDrive {
   #show(f: FakeFile, user: string): object {
     const people = new Map([[f.owner, 'owner'], ...f.parents.flatMap((p) => [...this.files.get(p)?.shared ?? []]), ...f.shared])
     return {
-      id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user, owners: [{ permissionId: `p-${f.owner}` }],
+      id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user, isAppAuthorized: f.granted.has(user), capabilities: { canEdit: this.#role(f, user) !== 'reader' }, owners: [{ permissionId: `p-${f.owner}` }],
       ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}`, size: String(f.content.length) }),
       webViewLink: `https://drive.google.com/fake/${f.id}`,
       ...(f.owner === user && { parents: f.parents }),
@@ -247,6 +247,12 @@ export class FakeBrowser implements Browser {
   readonly notes = { getItem: (k: string) => this.#notes.get(k) ?? null, setItem: (k: string, v: string) => { this.#notes.set(k, v) }, removeItem: (k: string) => { this.#notes.delete(k) } }
 
   readonly kept = null
+  #box: Awaited<ReturnType<Browser['box']['get']>> = null
+  readonly box = { get: async () => this.#box, set: async (k: Awaited<ReturnType<Browser['box']['get']>>) => { this.#box = k } }
+  later(): () => void { return () => {} }
+  alone<T>(f: () => Promise<T>): Promise<T> { return f() }
+  /** Only where there is a server: the tests of `keeper` have their own. */
+  codeClient(): Promise<() => Promise<string>> { return Promise.reject(new Error('no server here')) }
 
   constructor(drive: FakeDrive, user: string) { this.drive = drive; this.user = user }
 

@@ -13,7 +13,7 @@ export interface SettingsHost {
   readonly crayons: readonly string[]
   readonly demo: boolean
   /** Null when no far storage is configured. */
-  far(): { name: string; connected: boolean; connect(): void } | null
+  far(): { name: string; connected: boolean; connect(): void; /** Only where it can be done. */ disconnect?(): void } | null
   /** How it is going with the far storage. Null when none has ever been connected. */
   sync(): Sync | null
   /** Bytes used here and there, and the account that is connected, where they are known. */
@@ -59,6 +59,7 @@ export function openSettings(host: SettingsHost): void {
   $('dataButtons').replaceChildren(
     ...(far && !far.connected ? [button(words.connectTo(far.name), () => far.connect(), 'hot')] : []),
     button(words.downloadCopy, () => host.exportAll()), button(words.restoreCopy, () => pick.click()),
+    ...(far?.connected && far.disconnect ? [button(words.disconnectFrom(far.name), far.disconnect)] : []),
   )
 
   // each in its own language, always in sight: who needs it may not read the one in use

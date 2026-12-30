@@ -14,6 +14,8 @@ export interface Config {
   readonly apiKey: string
   /** The project number. */
   readonly appId: string
+  /** Our server for staying signed in, if there is one. */
+  readonly server?: string | undefined
 }
 
 export interface DriveSharing extends Sharing {
@@ -32,7 +34,7 @@ const parse = (invite: string): Pair | null => {
 
 export function sharing(o: { browser: Browser; session: Session; http: Http; documents: Documents; large: Large; config: Config }): { sharing: DriveSharing; finishRedirect(): Promise<Returned | null> } {
   const { browser, session, http, documents, large, config } = o
-  const page = redirectPicker(browser, config.clientId)
+  const page = redirectPicker(browser, config.clientId, session.codes)
   /** The invite whose files were just chosen in Google's page, when only the sign-in is missing. */
   let chosen = ''
 
@@ -132,8 +134,8 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
       const back = page.answer()
       if (!back) return null
       if (back.token instanceof Error) throw back.token
-      if (!back.token) { chosen = back.invite; return { invite: back.invite } }
-      session.accept(back.token)
+      if (back.token) await session.accept(back.token)
+      else if (!await session.acceptCode(back.code!)) { chosen = back.invite; return { invite: back.invite } }
       const r = await join(parse(back.invite)!)
       if (!r) throw missing()
       return r
@@ -145,22 +147,23 @@ const NOTE = 'spaces.drive.invite'
 
 /**
  * Google's full-page Picker, for iPhone and iPad where the one inside the page needs Google's cookies.
- * Google documents it together with a server; without one it still has to be tried on real devices.
+ * Google documents it together with a server, which turns the code into a permission; without one it asks for the permission itself.
+ * Neither has been tried on real devices.
  */
-function redirectPicker(browser: Browser, clientId: string) {
+function redirectPicker(browser: Browser, clientId: string, codes: () => boolean) {
   return {
     open(invite: string, p: Pair): Promise<never> {
       const state = crypto.randomUUID(), here = browser.location()
       browser.notes.setItem(NOTE, JSON.stringify({ state, invite }))
       browser.leave(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-        client_id: clientId, redirect_uri: here.origin + here.pathname, response_type: 'token', scope: SCOPE, state,
+        client_id: clientId, redirect_uri: here.origin + here.pathname, response_type: codes() ? 'code' : 'token', scope: SCOPE, state,
         prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', file_ids: `${p.doc},${p.pack}`,
       })}`)
       return new Promise((_, no) => browser.onBack(() => no(new DriveError(words.filesNotChosen))))
     },
 
     /** Everything before the first wait: the token must not stay in the address bar. `token` is missing when Google sent only a code. */
-    answer(): { invite: string; token?: ReturnType<typeof readToken> } | null {
+    answer(): { invite: string; token?: ReturnType<typeof readToken>; code?: string } | null {
       const url = browser.location()
       const a = new URLSearchParams([...url.searchParams, ...new URLSearchParams(url.hash.slice(1))])
       if (!a.has('state') || !(a.has('access_token') || a.has('code') || a.has('error'))) return null
@@ -171,7 +174,7 @@ function redirectPicker(browser: Browser, clientId: string) {
       // an answer nobody asked for could put this person inside somebody else's account
       if (!n || n.state !== a.get('state')) return null
       if (a.has('error') || a.has('access_token')) return { invite: n.invite, token: readToken(Object.fromEntries(a), SCOPE) }
-      return { invite: n.invite }
+      return { invite: n.invite, code: a.get('code')! }
     },
   }
 }

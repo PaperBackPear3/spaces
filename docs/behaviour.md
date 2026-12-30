@@ -109,6 +109,10 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 - ✓ [here: in a shared space it says who else is there, elsewhere nobody]
 
+**Le mani degli altri.** Con il [server](server.md) si vede anche la mano di chi è lì, con il suo colore e il suo nome, dove sta indicando nello spazio. Non prende mai un tocco: si tocca quello che c'è sotto. Ferma per dieci secondi sfuma. Con più riquadri aperti le mani non ci sono, come il nome di chi c'è. Chi guarda da un link non ha una mano e non vede quelle degli altri. Senza server resta solo il nome.
+
+- ✓ [hands: each sees the hand of the other move, with the name] [hands: a hand takes no tap, goes with the map and fades when still] [hands: nothing leaves while alone, hidden or only looking] [hands: with several panes there are none, and nothing leaves]
+
 ## Le pagine
 
 **Dump**
@@ -138,7 +142,9 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 **Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti. "I tuoi spazi" è un elenco da leggere: per ogni spazio dice quanto occupa, con chi è condiviso e se è sincronizzato.
 
-- ✓ [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger] [your spaces: size, people and sync of each one]
+**Scollega Google Drive** c'è quando si è collegati attraverso il server. Un tocco: il permesso sparisce da tutti i dispositivi, e quello che è qui resta qui. Dopo, Google chiede con quale account entrare.
+
+- ✓ [server: disconnecting takes it away here and there, and another account can come in] [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger] [your spaces: size, people and sync of each one]
 
 **Colori.** Un tocco applica subito, e la barra resta aperta per provarne un altro. Un tocco sulla mappa la chiude. **Disegno.** Il dito disegna, due dita muovono la mappa, Fatto conclude.
 

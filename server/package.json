@@ -1,0 +1,19 @@
+{
+  "name": "spaces-server",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "check": "tsc -p . && tsc -p tests",
+    "test": "node --test 'tests/*.test.ts'",
+    "dev": "wrangler dev --env test --port 8787",
+    "deploy": "wrangler deploy --env=\"\"",
+    "deploy:test": "wrangler deploy --env test"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261225.1",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}

@@ -319,6 +319,28 @@ test('on iPhone, when Google sends only a code, one more tap is enough', async (
   assert.equal(phone.left.length, 1)
 })
 
+test('on iPhone, with a server, that code is enough and nobody taps again', async () => {
+  const { d, id, invite } = await shared(), asked: Record<string, unknown>[] = []
+  const phone = Object.assign(new FakeBrowser(d, 'bruno'), { apple: true }), real = phone.fetch
+  Object.assign(phone, {
+    codeClient: async () => async () => { throw new Error('no window on this way') },
+    fetch: async (u: string, i: RequestInit) => {
+      if (!u.startsWith('https://server.example/')) return real.call(phone, u, i)
+      if (u.endsWith('/')) return Response.json({ signIn: true, hands: true })
+      asked.push({ path: new URL(u).pathname, ...JSON.parse(String(i.body)) as object }); const t = d.token('bruno')
+      return Response.json({ token: t.value, seconds: t.seconds, kept: 'A.box' })
+    },
+  })
+  const config = { ...CONFIG, server: 'https://server.example' }, first = drive(config, phone); await first.prepare!()
+  void first.sharing.accept(invite).catch(() => {})
+  const q = new URL(phone.left[0]!).searchParams; assert.equal(q.get('response_type'), 'code')
+  for (const f of q.get('file_ids')!.split(',')) d.grant(f, 'bruno')
+  phone.url += `?code=4/abcdefghijk&state=${q.get('state')}&picked_file_ids=${q.get('file_ids')}`
+  const s = drive(config, phone); assert.deepEqual(await s.finishRedirect(), { id })
+  assert.equal(phone.url, 'https://app.example/spaces/', 'the code does not stay in the address'); assert.equal(s.signedIn(), true)
+  assert.deepEqual(asked.map(({ path, code, page }) => [path, code, page]), [['/sign-in/start', '4/abcdefghijk', true]]); assert.equal((await phone.box.get())?.box, 'A.box')
+})
+
 test('on iPhone, saying no is said in plain words', async () => {
   const { d, invite } = await shared(), phone = Object.assign(new FakeBrowser(d, 'bruno'), { apple: true })
   void drive(CONFIG, phone).sharing.accept(invite).catch(() => {})

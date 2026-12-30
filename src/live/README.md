@@ -11,6 +11,6 @@ Who else is in the shared space, now, with their name. It implements `ports/live
 
 **What leaves this device.** To Drive, on the file of the space: the person's id and the time. It is taken away on leaving; if the device disappears without a word, the others stop showing it after two and a half minutes and whoever comes later wipes it.
 
-**What was there before.** The others' hands moving live, straight from browser to browser (WebRTC): it worked, but a connection like that tells each side the internet address of the other. It was never online. The code is in commit `49b45f4`; to have it back without that, the connections must pass through a server of ours: it is planned in `tasks/011-hands-server.md`.
+**What was there before.** The others' hands moving live, straight from browser to browser (WebRTC): it worked, but a connection like that tells each side the internet address of the other. It was never online. The code is in commit `49b45f4`. Now the hands go through a server of ours and live in `src/hands`; the names stay here, so they are there also without the server.
 
 **Limits.** How many signs fit is for the storage to say (`room` of the board): 28 on Drive, and who comes after them sees the others without being seen. Who can only read the file cannot leave a sign. **Not proven yet:** that Google shows the labels written by one person to the others.

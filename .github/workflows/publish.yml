@@ -26,11 +26,14 @@ jobs:
           v="v$(node -p "require('./package.json').version")"
           if [ -z "$(git ls-remote --tags origin "refs/tags/$v")" ]; then echo "new=$v" >> "$GITHUB_OUTPUT"; fi
       - run: npm test
+      - run: npm --prefix server ci && npm --prefix server run check && npm --prefix server test
       - run: npm run build
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_GOOGLE_API_KEY: ${{ vars.VITE_GOOGLE_API_KEY }}
           VITE_GOOGLE_APP_ID: ${{ vars.VITE_GOOGLE_APP_ID }}
+          VITE_SIGN_IN_SERVER: ${{ vars.VITE_SIGN_IN_SERVER }}
+          VITE_HANDS_SERVER: ${{ vars.VITE_HANDS_SERVER }}
       - if: steps.version.outputs.new != ''
         uses: actions/upload-pages-artifact@v5
         with: { path: dist }
@@ -43,7 +46,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
-      - run: npm ci
+      - run: npm ci && npm --prefix server ci # two people see each other's hands through our real server
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e -- --workers=2 --shard=${{ matrix.part }}/4
       - if: failure()

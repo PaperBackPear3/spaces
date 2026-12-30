@@ -1,0 +1,5 @@
+# Only for `npm run dev`, on this computer. Copy it to .dev.vars, which git ignores. Never the values of the real site.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# 32 random bytes in base64: node -e "console.log(crypto.getRandomValues(Buffer.alloc(32)).toString('base64'))"
+SEAL_KEY_A=

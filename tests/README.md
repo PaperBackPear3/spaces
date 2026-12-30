@@ -2,6 +2,7 @@
 
 - `unit/`: the logic, without a browser. Under a second: `npm test`.
 - `e2e/`: the real app in a browser, on a phone and a computer, and what depends on the size on five screens: `npm run e2e`.
+- `../server/tests/`: our server, on Cloudflare's own runtime and with an invented Google: `npm --prefix server ci` once, then `npm --prefix server test`. The browser tests of the server and of the hands start it as well, so they need the first command too.
 - `real/`: a page that checks the real Google Drive. A person has to tap: see its README.
 
 **Why two.** Rules and merging have thousands of cases and need speed; gestures exist only in a browser. Each thing is tested in the cheapest place where it can really break.

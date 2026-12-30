@@ -216,6 +216,9 @@ export default {
     syncFailed: (why) => `Non ancora sincronizzato, ci riprovo da solo. ${why}`,
     syncStopped: (storage) => `Sincronizzazione ferma: collega di nuovo ${storage}. Intanto le modifiche sono salvate qui`,
     connectTo: (storage) => `Collega ${storage}`,
+    disconnectFrom: (storage) => `Scollega ${storage}`,
+    disconnected: (storage) => `${storage} scollegato, da tutti i tuoi dispositivi. Quello che c’è qui resta qui`,
+    disconnectedHere: (storage) => `${storage} scollegato da questo dispositivo. Quello che c’è qui resta qui`,
     downloadCopy: 'Scarica una copia',
     restoreCopy: 'Riprendi una copia',
     copyRestored: 'Copia ripresa',
@@ -244,6 +247,8 @@ export default {
 
     windowBlocked: 'Il browser ha bloccato la finestra di Google: permetti le finestre e riprova',
     signInCancelled: 'Accesso a Google annullato',
+    signInUnfinished: 'L’accesso a Google non è andato in porto: tocca ancora',
+    accessEnded: 'Google ha chiuso il collegamento a Drive: succede dopo un po’ di tempo, o se lo togli dal tuo account. Tocca la nuvola per riaprirlo',
     needsPermission: 'Per continuare serve il permesso di usare i file di questa app su Google Drive',
     chooseBoth: 'Scegli tutti e due i file',
     pickerFailed: 'La finestra di Google Drive non si è aperta: riprova',

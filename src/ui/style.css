@@ -5,6 +5,15 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 :focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px }
 #map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; outline: 0 }
 #map.pen { cursor: crosshair }
+/* the others' hands: over the map, under everything else, and nothing for a finger */
+#hands, #hands * { pointer-events: none }
+#hands { position: fixed; inset: 0; overflow: hidden; contain: strict }
+#hands div { position: absolute; top: 0; left: 0; width: 0; height: 0; will-change: transform }
+#hands svg { position: absolute; left: -12px; top: -8px; width: 40px; height: 40px; overflow: visible; stroke-linejoin: round }
+#hands .out { fill: none; stroke: #fff; stroke-width: 7 }
+#hands .line { fill: none; stroke: var(--ink); stroke-width: 3 }
+#hands .in { fill: var(--hand); stroke: none }
+#hands b { position: absolute; left: 19px; top: 21px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 10px; border-radius: 12px; font: 600 13px/24px var(--text); color: var(--ink); background: var(--hand); box-shadow: 0 0 0 2px #fff }
 
 button, .button { font: 600 15px/1 var(--text); color: var(--ink); background: #fff; border: 0; border-radius: 99px; min-height: 46px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; text-decoration: none; box-shadow: 0 3px 14px var(--shadow); touch-action: manipulation }
 button:active, .button:active { transform: scale(.96) }

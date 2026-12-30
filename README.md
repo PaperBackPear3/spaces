@@ -32,7 +32,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
 | PDF, Word, Excel, foto dell'iPhone, zip, audio e video si aprono senza uscire | PowerPoint                                 |
 | Condivisione con Google Drive                                        | I file oltre 10 MB, provati solo con un Drive finto  |
-|                                                                      | Chat                                                 |
+| Con [un piccolo server](docs/server.md), facoltativo: Drive resta collegato e si vedono le mani degli altri, **provato solo con un Google finto** | Chat |
 
 ## Ogni azione costa il minimo di tocchi
 
@@ -76,6 +76,8 @@ Pochi pezzi con un confine chiaro. Ogni parte che può avere più versioni (arch
 | [src/languages](src/languages)   | Tutti i testi, in italiano e in inglese              |
 | [src/map](src/map)               | La mappa: gesti, zoom, disegno                       |
 | [src/ui](src/ui)                 | Tasti e pannelli                                     |
+| [src/hands](src/hands)           | Le mani degli altri, dal vivo                        |
+| [server](server)                 | Il server facoltativo, su Cloudflare                 |
 | [tests](tests)                   | Le prove e le regole per consegnare un lavoro        |
 | [tasks](tasks)                   | Una scheda per ogni lavoro, con i criteri            |
 

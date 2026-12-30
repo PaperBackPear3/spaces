@@ -4,7 +4,7 @@ import { FakeDrive } from '../unit/fake-drive.ts'
 import { Hands } from './hands.mjs'
 
 const SIGN_IN = `google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: async () => o.callback({ ...await __token(), scope: o.scope }) }) } }, picker: null }`
-const PICKER = `gapi = { load: (n, o) => o.callback() }
+export const PICKER = `gapi = { load: (n, o) => o.callback() }
 google.picker = { ViewId: {}, DocsViewMode: {}, Feature: {}, Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
   DocsView: class { setFileIds(ids) { this.ids = ids; return this } setMode() { return this } },
   PickerBuilder: class { constructor() { return new Proxy(this, { get: (t, k, me) => k === 'addView' ? (v) => (t.v = v, me) : k === 'setCallback' ? (f) => (t.f = f, me) : k === 'build' ? () => ({ setVisible: async () => { if (window.__empty) return t.f({ action: 'cancel' }); await __grant(t.v.ids.split(',')); t.f({ action: 'picked' }) } }) : () => me }) } } }`

@@ -10,6 +10,6 @@ Bisogna ricollegare Drive troppo spesso. Chiesto dal proprietario il 29 dicembre
 - [ ] Finita l'ora, o se Google lo rifiuta, il permesso non resta sul dispositivo → by hand: `npm test`, "nothing of it stays"
 - [ ] Con Drive vero: collegare, ricaricare, e la sincronizzazione va avanti → by hand
 
-## Dopo: un accesso che dura
+## Dopo
 
-Serve un piccolo server, perché Google dà un permesso lungo solo a chi può custodire un segreto. Può essere lo stesso di [011](011-hands-server.md). Da lì passa solo il permesso, mai spazi, note o foto. Finché l'app su Google è in "Testing" il permesso dura comunque 7 giorni: per andare oltre va premuto "Publish app". Da decidere con il proprietario.
+L'accesso che dura passa da un piccolo server: è la [023](023-server.md).

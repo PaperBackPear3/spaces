@@ -190,8 +190,10 @@ export function documents(http: Http, session: Session) {
     return p
   }
 
+  const fileOf = async (id: string): Promise<string> => { await mine(); const f = current(id)?.doc ?? (await lookup(id))?.doc; if (!f) throw new DriveError(words.notOnDriveYet); return f.id }
+
   return {
-    mine, lookup, stat, put, content, readIndex, keep,
+    fileOf, mine, lookup, stat, put, content, readIndex, keep,
     ties: { use(t: Ties): void { ties = t; tiesSeen = -1 }, keep(): void { for (const id of known.keys()) keep(id) } },
     /**
      * The files of an invite, for a document that may be here already. The same ones as before are always welcome. Others only when the ones
@@ -307,7 +309,7 @@ export function documents(http: Http, session: Session) {
 
     /** The labels of the file with the data: changing them does not touch its contents, nor its version. */
     board(id: string): Board {
-      const file = async () => { await mine(); const f = current(id)?.doc ?? (await lookup(id))?.doc; if (!f) throw new DriveError(words.notOnDriveYet); return f.id }
+      const file = () => fileOf(id)
       return {
         room: ROOM,
         read: async () => (await http.get(await file())).appProperties ?? {},

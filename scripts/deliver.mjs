@@ -36,7 +36,7 @@ async function round(name, ref) {
   const output = `${folder}/${name}`, results = resolve(`${folder}/${name}.json`), port = await freePort()
   rmSync(output, { recursive: true, force: true }); rmSync(results, { force: true })
   await new Promise((ok) => spawn('npx', ['playwright', 'test'], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, PORT: String(port), REF: ref, OUTPUT: output, RESULTS: results } }).on('close', ok))
-  for (const d of ['.build', '.source']) rmSync(`.deliveries/${d}-${port}`, { recursive: true, force: true })
+  for (const d of ['.build', '.source']) for (const p of [port, port + 1]) rmSync(`.deliveries/${d}-${p}`, { recursive: true, force: true })
   if (!existsSync(results)) quit(`the tests (${name}) did not start`)
   const cases = new Map(), dig = (s) => { s.suites?.forEach(dig); s.specs?.forEach((c) => c.tests.forEach((t) => {
     if (t.expectedStatus === 'skipped') return // not made for this screen, as the mouse on a phone: it says nothing, good or bad

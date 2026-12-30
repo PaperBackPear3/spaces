@@ -216,6 +216,9 @@ export default {
     syncFailed: (why) => `Not in sync yet, trying again by itself. ${why}`,
     syncStopped: (storage) => `Sync has stopped: connect ${storage} again. Meanwhile your changes are saved here`,
     connectTo: (storage) => `Connect ${storage}`,
+    disconnectFrom: (storage) => `Disconnect ${storage}`,
+    disconnected: (storage) => `${storage} disconnected, on all your devices. What is here stays here`,
+    disconnectedHere: (storage) => `${storage} disconnected on this device. What is here stays here`,
     downloadCopy: 'Download a copy',
     restoreCopy: 'Restore a copy',
     copyRestored: 'Copy restored',
@@ -244,6 +247,8 @@ export default {
 
     windowBlocked: 'The browser blocked Google’s window: allow pop-ups and try again',
     signInCancelled: 'Google sign-in cancelled',
+    signInUnfinished: 'Signing in to Google did not go through: tap again',
+    accessEnded: 'Google has closed the connection to Drive: it happens after some time, or if you remove it from your account. Tap the cloud to open it again',
     needsPermission: 'To go on, this app needs permission to use its own files on Google Drive',
     chooseBoth: 'Choose both files',
     pickerFailed: 'Google Drive’s window did not open: try again',

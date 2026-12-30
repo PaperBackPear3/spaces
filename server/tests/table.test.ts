@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { OVER, SEATS, Table, type Line, type Seat } from '../src/hands/table.ts'
+
+/** A room with pretend connections and pretend time. */
+function room() {
+  const lines: (Line & { heard: unknown[]; closed: number })[] = [], next = new Map<string, { person: string; until: number }>()
+  const table = new Table(() => lines.filter((l) => !l.closed), async (t) => next.get(t) ?? null)
+  return { table, next, come(person: string, now = 0, until = now + 300) {
+    let seat: Seat = { id: `d${lines.length}`, person, until }
+    const l = { get seat() { return seat }, heard: [] as unknown[], closed: 0, send(t: string) { l.heard.push(JSON.parse(t)) }, close(c: number) { l.closed ||= c }, sit(s: Seat) { seat = s } }
+    if (!table.free(person, now)) return null; lines.push(l); table.enter(l, now); return l
+  } }
+}
+
+test('time is up: who has not shown a new ticket hears nothing more, even if they never say a word', async () => {
+  const r = room(), anna = r.come('anna')!, bea = r.come('bea')!
+  r.next.set('t', { person: 'anna', until: 540 }); await r.table.hear(anna, '["stay","t"]', 240)
+  await r.table.hear(anna, '[0,0]', 299); assert.deepEqual(bea.heard.at(-1), ['at', 'd0', 0, 0])
+  await r.table.hear(anna, '[0.5,0]', 301); assert.equal(bea.closed, OVER); assert.deepEqual(bea.heard.at(-1), ['at', 'd0', 0, 0], 'the last one was not for them')
+  assert.deepEqual(anna.heard.at(-1), ['out', 'd1']); assert.equal(anna.closed, 0)
+})
+
+test('time is up: a new person is not told about who should be gone, and who should be gone cannot speak', async () => {
+  const r = room(), bea = r.come('bea')!, carlo = r.come('carlo', 10)!; await r.table.hear(bea, '[0,0]', 301); assert.equal(bea.closed, OVER); assert.equal(carlo.heard.filter((h) => (h as string[])[0] === 'at').length, 0)
+  assert.deepEqual(r.come('anna', 305)!.heard, [['here', [['d1', 'carlo']]]]); assert.deepEqual(r.come('dario', 400)!.heard, [['here', [['d2', 'anna']]]]); assert.equal(carlo.closed, OVER)
+})
+
+test('full: one more does not come in, and the others do not notice', () => {
+  const r = room(), all = Array.from({ length: SEATS }, (_, i) => r.come(`p${i}`, i)!), n = all[0]!.heard.length
+  assert.equal(r.come('late', 20), null); assert.equal(all[0]!.heard.length, n)
+  assert.ok(r.come('later', 301), 'a seat whose time is up is free')
+})
+
+test('ten positions a second always pass, for as long as one likes', async () => {
+  const r = room(), anna = r.come('anna')!, bea = r.come('bea', 0, 1e9)!, at = () => bea.heard.filter((h) => (h as string[])[0] === 'at').length
+  for (let i = 0; i < 2000; i++) await r.table.hear(anna, '[0,0]', i / 10)
+  assert.equal(at(), 2000); assert.equal(anna.closed, 0)
+})

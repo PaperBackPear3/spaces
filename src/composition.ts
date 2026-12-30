@@ -5,6 +5,7 @@
 import { Registry } from './core/registry.ts'
 import type { Content } from './ports/content.ts'
 import type { Game } from './ports/game.ts'
+import type { Hands } from './ports/hands.ts'
 import type { Language } from './ports/language.ts'
 import type { Live } from './ports/live.ts'
 import type { Site } from './ports/preview.ts'
@@ -44,8 +45,8 @@ export const storages = new Registry<StorageProvider>('storages').add(
 )
 
 // public by design: Google ties them to the address of the site. Without them the app works, only on the device
-const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId } = import.meta.env
-if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google Drive', load: async () => (await import('./storage/drive/index.ts')).drive({ clientId, apiKey, appId }) })
+const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId, VITE_SIGN_IN_SERVER: server, VITE_HANDS_SERVER: handsServer } = import.meta.env
+if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google Drive', load: async () => (await import('./storage/drive/index.ts')).drive({ clientId, apiKey, appId, server }) })
 
 /** The looks one can choose, built in: they are a few words each. The one who draws them all is `looks`. */
 export const themes = new Registry<Recipe>('themes').add(
@@ -90,6 +91,9 @@ export const show = async (into: HTMLElement, file: Blob, name: string, onEscape
 
 /** Who else is in the space. In the example map, `guest` is somebody who only pretends to be there. */
 export const live = async (guest?: string): Promise<Live> => (guest ? (await import('./live/demo.ts')).pretend(guest) : (await import('./live/index.ts')).signs())
+
+/** The others' hands, through our server: without one there are none. */
+export const hands = handsServer ? async (): Promise<Hands> => (await import('./hands/index.ts')).throughServer(handsServer) : null
 
 /** Built in: changing language must not need the network. */
 export const languages = new Registry<Language>('languages').add(...[it, en].map((l) => ({ id: l.id, name: () => l.name, load: async () => l })))

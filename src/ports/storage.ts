@@ -1,4 +1,5 @@
 import type { Doc } from '../core/document.ts'
+import type { Pass } from './hands.ts'
 import type { Board } from './live.ts'
 
 /** Changes every time the document changes. The app only compares it, never reads meaning into it. */
@@ -53,6 +54,10 @@ export interface StorageProvider {
   signIn(): Promise<void>
   /** True when reading and writing work right now, without asking anybody anything. */
   signedIn(): boolean
+  /** Back in by itself, with no window: for storages that can stay signed in. False when it cannot now, and one may ask again; it throws when only the person can, and says why. */
+  resume?(): Promise<boolean>
+  /** Forgets the account on this device. True when it was also taken away over there, for every device. */
+  signOut?(): Promise<boolean>
   list(): Promise<Entry[]>
   /** Without it, a calm one is used (core/store.ts). */
   readonly pace?: Pace
@@ -88,6 +93,8 @@ export interface StorageProvider {
   readonly large?: Large
   /** Short labels next to a document, for whoever is in it now (ports/live.ts). Only for storages that can share. */
   board?(id: string): Board
+  /** What our server needs to ask this storage whether I may be in a document (ports/hands.ts). Only for storages that can share, and that the server knows. */
+  pass?(id: string): Promise<Pass>
   /** Present only when the storage can share. */
   readonly sharing?: Sharing
   /** `use` is called before anything is asked, `keep` when my map and this storage say the same: what is still to be written down is. */

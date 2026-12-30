@@ -265,6 +265,11 @@ export interface Words {
   syncFailed(why: string): string
   syncStopped(storage: string): string
   connectTo(storage: string): string
+  /** On every device: the storage forgets the whole app. */
+  disconnectFrom(storage: string): string
+  disconnected(storage: string): string
+  /** The storage could not be told. */
+  disconnectedHere(storage: string): string
   readonly downloadCopy: string
   readonly restoreCopy: string
   readonly copyRestored: string
@@ -296,6 +301,8 @@ export interface Words {
   /* Google Drive */
   readonly windowBlocked: string
   readonly signInCancelled: string
+  readonly signInUnfinished: string
+  readonly accessEnded: string
   readonly needsPermission: string
   readonly chooseBoth: string
   readonly pickerFailed: string

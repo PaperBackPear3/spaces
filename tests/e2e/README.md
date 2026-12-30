@@ -9,6 +9,7 @@ Playwright on Chromium. Every test runs on phone (touch) and computer (mouse). T
 - `postcards`: pasted links, with the sites played by the test. `company`: the other person in the example map.
 - `independent`: spaces are read only when needed, and what breaks stops nothing else.
 - `shared`: two people in two browsers on the same fake Drive.
+- `server`, `hands` (`.e2e`): the same, with our real server started for each test and an invented Google (`served.mjs`). They open a second build of the app, made with the address of a server. They need `npm --prefix server ci` once.
 
 **Why this way.** Few taps and no useless keyboard are promises of the product, so they are tested like any other. Tests start from `?demo`, or from the empty app. They read the map through `window.spaces.state()`, because a canvas has nothing to look for.
 

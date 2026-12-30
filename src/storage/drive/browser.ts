@@ -1,5 +1,6 @@
 import { language, words } from '../../core/words.ts'
 import { DriveError, offline } from './errors.ts'
+import type { Kept } from './keeper.ts'
 
 export interface Token { readonly value: string; readonly seconds: number }
 export interface Tab { go(url: string): void; close(): void }
@@ -13,6 +14,8 @@ export interface Browser {
   random(): number
   /** Resolves with a function that opens Google's window: it has to run inside a tap. */
   tokenClient(clientId: string, scope: string): Promise<() => Promise<Token>>
+  /** The same window, but it gives a code that only a server can use. `choose` asks which account, also when there is only one. */
+  codeClient(clientId: string, scope: string, choose: () => boolean): Promise<() => Promise<string>>
   /** False when the person closes the window without choosing. */
   pick(o: PickOptions): Promise<boolean>
   openTab(): Tab
@@ -27,9 +30,16 @@ export interface Browser {
   /** Stays on this device. Where a browser forbids it, nothing is kept. */
   readonly kept: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null
   readonly apple: boolean
+  /** Keys that cannot be copied need a place of their own. Where a browser forbids it, nothing is kept. */
+  readonly box: { get(): Promise<Kept | null>; set(k: Kept | null): Promise<void> }
+  /** Calls back later, unless what it returns is called first. */
+  later(ms: number, f: () => void): () => void
+  /** One tab at a time. */
+  alone<T>(f: () => Promise<T>): Promise<T>
 }
 
 interface TokenAnswer { access_token?: string; expires_in?: number | string; scope?: string; error?: string; error_description?: string }
+interface CodeAnswer { code?: string; scope?: string; error?: string; error_description?: string }
 interface PickerView { setFileIds(ids: string): PickerView; setMode(m: string): PickerView }
 interface PickerBuilder {
   addView(v: PickerView): PickerBuilder; enableFeature(f: string): PickerBuilder; setOAuthToken(t: string): PickerBuilder
@@ -38,7 +48,7 @@ interface PickerBuilder {
 }
 interface GoogleGlobals {
   google?: {
-    accounts?: { oauth2: { initTokenClient(o: object): { requestAccessToken(): void } } }
+    accounts?: { oauth2: { initTokenClient(o: object): { requestAccessToken(): void }; initCodeClient(o: object): { requestCode(): void } } }
     picker?: {
       DocsView: new (v: string) => PickerView; PickerBuilder: new () => PickerBuilder
       ViewId: { DOCS: string }; DocsViewMode: { LIST: string }; Feature: { MULTISELECT_ENABLED: string }; Action: { PICKED: string; CANCEL: string; ERROR: string }
@@ -68,6 +78,31 @@ function script(src: string): Promise<void> {
 
 const g = (): GoogleGlobals => globalThis as unknown as GoogleGlobals
 
+interface WindowError { type?: string; message?: string }
+const closed = (e: WindowError): DriveError => new DriveError(
+  e.type === 'popup_failed_to_open' ? words.windowBlocked : words.signInCancelled,
+  { reason: e.type ?? '', cause: new Error(`${e.type ?? ''} ${e.message ?? ''}`.trim()) })
+
+async function codeClient(clientId: string, scope: string, choose: () => boolean): Promise<() => Promise<string>> {
+  await script('https://accounts.google.com/gsi/client')
+  let no: (e: Error) => void = () => {}
+  return () => {
+    no(new DriveError(words.signInCancelled))
+    return new Promise<string>((ok, refuse) => {
+      no = refuse
+      g().google!.accounts!.oauth2.initCodeClient({
+        client_id: clientId, scope, ux_mode: 'popup', include_granted_scopes: false, select_account: choose(),
+        callback: (a: CodeAnswer) => {
+          if (a.error || !a.code) refuse(new DriveError(words.signInCancelled, { reason: a.error ?? '', cause: new Error(a.error ?? 'no code') }))
+          else if (!(a.scope ?? '').split(' ').includes(scope)) refuse(new DriveError(words.needsPermission, { reason: 'scope' }))
+          else ok(a.code)
+        },
+        error_callback: (e: WindowError) => refuse(closed(e)),
+      }).requestCode()
+    })
+  }
+}
+
 async function tokenClient(clientId: string, scope: string): Promise<() => Promise<Token>> {
   await script('https://accounts.google.com/gsi/client')
   let ok: (t: Token) => void = () => {}, no: (e: Error) => void = () => {}
@@ -77,9 +112,7 @@ async function tokenClient(clientId: string, scope: string): Promise<() => Promi
       const t = readToken(a, scope)
       if (t instanceof Error) no(t); else ok(t)
     },
-    error_callback: (e: { type?: string; message?: string }) => no(new DriveError(
-      e.type === 'popup_failed_to_open' ? words.windowBlocked : words.signInCancelled,
-      { reason: e.type ?? '', cause: new Error(`${e.type ?? ''} ${e.message ?? ''}`.trim()) })),
+    error_callback: (e: WindowError) => no(closed(e)),
   })
   return () => {
     // a window left open by an earlier tap must not decide the result of this one
@@ -116,13 +149,26 @@ async function pick(o: PickOptions): Promise<boolean> {
   })
 }
 
+/** IndexedDB, because it is the only place that takes a key without letting it be read. */
+const DB = 'spaces-drive', PLACE = 'kept', ONE = 'one'
+async function inBox<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(PLACE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error as Error); r.onblocked = () => no(new Error('blocked')) })
+  try { return await new Promise<T>((ok, no) => { const t = db.transaction(PLACE, mode), r = f(t.objectStore(PLACE)); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error as Error) }) } finally { db.close() }
+}
+
 export function realBrowser(): Browser {
   return {
     fetch: (url, init) => fetch(url, init),
     now: () => Date.now(),
     wait: (ms) => new Promise((ok) => setTimeout(ok, ms)),
     random: () => Math.random(),
-    tokenClient, pick,
+    tokenClient, codeClient, pick,
+    box: {
+      get: () => inBox('readonly', (s) => s.get(ONE) as IDBRequest<Kept | undefined>).then((k) => k ?? null, () => null),
+      set: (k) => inBox<unknown>('readwrite', (s) => (k ? s.put(k, ONE) : s.delete(ONE)) as IDBRequest<unknown>).then(() => {}, () => {}),
+    },
+    later: (ms, f) => { const t = setTimeout(f, ms); return () => clearTimeout(t) },
+    alone: (f) => (navigator.locks ? navigator.locks.request('spaces.drive', f) as ReturnType<typeof f> : f()),
     openTab() {
       const w = window.open('', '_blank')
       if (w) w.opener = null
