@@ -21,6 +21,12 @@ Solo dove si tocca. Con mouse e tastiera si scrive nella nota, come prima.
 - [ ] Con il mouse si scrive nella nota, e il nome nel titolo → `writing: with a mouse, in place`
 - [ ] Su un telefono vero, Android e iPhone: il foglio arriva insieme alla tastiera e non balla → by hand
 
+### "Solo qui" si spiega da sé
+
+- [ ] Sotto i tasti "Dove", una riga dice che cosa vuol dire quello scelto: per quali posti vale, con il nome dello spazio, e chi lo vede → `here: the choice says what it is for, and who sees it`
+- [ ] Da soli o con altri le parole cambiano, e così per chi può solo guardare → `here: it says so to who is alone, to who can only look, and in my own way`
+- [ ] Non serve nessun tocco, non copre la mappa più di prima e i tasti sotto non si muovono → `here: the words move nothing, and the map stays in sight`
+
 ## Fuori
 
 - Il dump: è già una pagina per scrivere.
@@ -28,3 +34,4 @@ Solo dove si tocca. Con mouse e tastiera si scrive nella nota, come prima.
 ## Per il rilascio
 
 - it: "Con il dito si scrive su un foglio appena sopra la tastiera, sempre nello stesso posto" · en: "With a finger you write on a sheet just above the keyboard, always in the same place"
+- it: "Quando scegli un aspetto da dentro uno spazio, l'app dice per che cosa vale e chi lo vede" · en: "When you choose a look from inside a space, the app says what it is for and who sees it"

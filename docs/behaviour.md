@@ -288,6 +288,8 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 | **A modo mio** | Se l'aspetto l'ha dato un altro: questo spazio lo vedo con il mio. Lo vedo solo io |
 | **Prendilo** | Quell'aspetto diventa il mio, su tutta la mappa |
 
+Sotto i tasti una riga dice che cosa vuol dire quello scelto: per quali posti vale, con il nome dello spazio, e chi lo vede [here: the choice says what it is for, and who sees it] [here: it says so to who is alone, to who can only look, and in my own way] [here: the words move nothing, and the map stays in sight].
+
 Con "Ovunque" non si toglie mai l'aspetto che ha dato un altro: per quello c'è "A modo mio". Chi può solo guardare ha "A modo mio" e "Prendilo", e basta.
 
 - ✓ [tiles: they fill the screen] [tiles: inside too, and the things have one of their own] [tiles: on the middle it goes in] [tiles: on the edge it takes that place] [tiles: it stops on a whole one]
