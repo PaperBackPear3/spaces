@@ -66,7 +66,9 @@ test('here: one writes with the letters of the place', async ({ hands, page }) =
 const CUT = { shape: 'cutout', fill: 'tempera', edge: 'shadow', palette: 'tempera', letters: 'book', layout: 'free', closed: 'inside' }
 const dressed = (theme) => { const l = nine(); l[1] = doc('Uno', { Uno: { type: 'space', name: 'Uno', color: '#b3def5', theme }, 'Uno-note': { type: 'note', parent: 'Uno', x: 0, y: 0, w: 0.3, z: 1, bg: 1, text: 'nota Uno' } }); return l }
 saved('here: it shows without reading the space', async ({ visit }) => {
-  const hands = await visit(dressed(CUT)), l = await looks(hands); expect((await hands.state()).read).not.toContain('Uno'); expect(l.Uno).toContain('tempera'); expect(l.Uno).not.toBe(l.Due); expect((await hands.space('Uno')).shows?.length, 'what it has shows too').toBe(1)
+  // what it looks like is learned the first time: only then can the next one do without reading
+  const hands = await visit(dressed(CUT), 1); await expect.poll(() => hands.page.evaluate(() => JSON.parse(localStorage.getItem('spaces.heads') ?? '{}').Uno?.inside?.things.length)).toBe(1); await hands.page.reload(); await hands.settle()
+  const l = await looks(hands); expect((await hands.state()).read).not.toContain('Uno'); expect(l.Uno).toContain('tempera'); expect(l.Uno).not.toBe(l.Due); expect((await hands.space('Uno')).shows?.length, 'what it has shows too').toBe(1)
 })
 
 saved('here: a broken look breaks nothing', async ({ visit, page }) => {
