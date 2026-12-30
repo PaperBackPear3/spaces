@@ -2109,6 +2109,8 @@ async function comeBack(): Promise<void> {
 /* whose the things here are, and going away */
 
 const whose = new Whose(store, MAP)
+/** Until then it is not known whose they are. */
+let begun: Promise<void> = Promise.resolve()
 /** Another account has found here what is not of theirs and is not certainly anywhere else. Until somebody chooses it stays out. `known`: the one of before can come back in. */
 let stranger: { readonly known: boolean } | null = null
 const keptInvite = (): string | null => { try { return sessionStorage.getItem(INVITE) } catch { return null } }
@@ -2117,6 +2119,7 @@ const keepInvite = (invite: string | null): void => { try { if (invite) sessionS
 /** Every account that comes in stops here, whatever the way, before the storage is asked anything. */
 async function atTheDoor(account: string): Promise<void> {
   const who = `${far!.id}:${account}`, writing = typing()
+  await begun
   if (store.over()) { void startAgain(); throw new NotYours() }
   if (await whose.lets(who)) { if (stranger) { stranger = null; keepInvite(null) } return }
   // what was of the other is on their storage: here it starts again, from the map of who comes in
@@ -2405,7 +2408,8 @@ await store.open(MAP).catch(store.onError)
 if (unsaved) failed(words.cannotSave, true)
 // what was drawn here is of what was here
 if (!demo && !store.ids().size) try { for (const k of [HEADS, TILES, POSES]) localStorage.removeItem(k) } catch { /* there was nothing */ }
-if (!demo) await whose.start((() => { try { return Object.keys(localStorage).some((k) => k === FAR || k.startsWith(`spaces.${using.far}.`)) } catch { return false } })()).catch(store.onError)
+// not waited for here: the map would be drawn before it is ready. Whoever comes in waits for it, at the door
+if (!demo) begun = whose.start((() => { try { return Object.keys(localStorage).some((k) => k === FAR || k.startsWith(`spaces.${using.far}.`)) } catch { return false } })()).catch(store.onError)
 // spaces deleted last time: the moment for undoing is over
 { const m = store.doc(MAP), gone = m ? Object.keys(m.objects).filter((id) => m.objects[id]!['type']?.[0] === 'place' && m.objects[id]![DELETED]?.[0]) : []; store.trashed = new Set(gone); for (const id of gone) if (store.has(id)) store.forget(id).catch(store.onError) }
 /** Somebody has signed out in another tab, or has emptied this device. Read from the device: a tab that was asleep may have missed the word. */
