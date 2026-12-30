@@ -41,6 +41,17 @@ test('failures: a thing that cannot be drawn is still there, and the rest is dra
   expect(await hands.thing('contenuto rovinato')).toBeUndefined()
 })
 
+test('failures: a note of 40,000 letters without a space opens like any other', async ({ visit, page }) => {
+  const docs = nine(), text = 'a'.repeat(40_000); docs[5].objects['Cinque-note'] = fields({ type: 'note', parent: 'Cinque', x: 0.15, y: 0.2, w: 0.3, z: 5, bg: 1, text })
+  // the longest the page has been stuck, whatever the pace of this computer: it was over twenty seconds
+  await page.addInitScript(() => { window.__stuck = 0; let last = performance.now(); setInterval(() => { const t = performance.now(); window.__stuck = Math.max(window.__stuck, t - last); last = t }, 20) })
+  const hands = await visit(docs)
+  await hands.tap(await hands.space('Cinque')); await expect.poll(async () => (await hands.thing(text))?.in).toBe('Cinque')
+  await hands.twice(await hands.thing(text)); await expect(page.locator('textarea:visible')).toHaveValue(text)
+  await page.keyboard.press('Escape'); await hands.settle()
+  expect(await page.evaluate(() => window.__stuck)).toBeLessThan(2000)
+})
+
 test('failures: without storage on the device the app still works, and says so', async ({ page, hasTouch }) => {
   await page.addInitScript(() => { indexedDB.open = () => { throw new Error('not here') } })
   await page.goto('/')
