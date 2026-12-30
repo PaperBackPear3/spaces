@@ -1996,6 +1996,7 @@ const settings: SettingsHost = {
     const others = (s: Space) => on || demo || !remembered() ? { others: store.people(s.id).filter((p) => !p.me).map((p) => s.who.get(p.id)?.name ?? p.name) } : {}
     return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP) }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: theme.tint(colorOf(s)), ...(watch.link(s.id) ? { about: watch.closed.has(s.id) ? words.lookedClosed : words.lookedAt } : { ...others(s), ...state(s.id), open: store.isOpen(s.id) }) }))]
   },
+  get find() { return far?.sharing?.find && findShared },
   async sizes() { return await (store.far?.signedIn() ? store.far : store.near).sizes?.() ?? new Map() },
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
   gesture(g) { const on = gestureOf(g); return [{ id: 'ask', name: words.askMe }, ...entries().map((e) => ({ id: e.id, name: e.full ?? e.label }))].map((c) => ({ ...c, on: c.id === on })) },
@@ -2046,13 +2047,17 @@ function showFar(): void {
   // in the example it comes with the practice storage: before, there is nobody to invite
   $('share').hidden = !here || !shareable(here)
   if (inviting && here?.parent && inviting.id !== here.id) closeInvite()
+  // not before the first round: my spaces may be about to arrive, on a new device
+  $('findShared').hidden = !far?.sharing?.find || !far.signedIn() || !firstRound
   $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn() || comingBack
 }
+/** The first round with the storage is over: an empty map is really empty. */
+let firstRound = false
 async function connected(): Promise<void> {
   if (!demo) try { localStorage.setItem(FAR, far!.id) } catch { /* it will be asked again next time */ }
   if (store.far !== far) store.connect(far)
   showFar(); if (!$('settings').hidden) openSettings(settings)
-  await store.sync(); await takeName(); void introduce(); images.retry(); redraw()
+  await store.sync(); firstRound = true; showFar(); await takeName(); void introduce(); images.retry(); redraw()
 }
 /** After the first round: my map, from another device, may already have the name I chose. */
 async function takeName(): Promise<void> {
@@ -2160,8 +2165,16 @@ async function looked(link: string): Promise<void> {
 }
 function invited(invite: string): void {
   if (!far?.sharing) return cannot(words.cannotOpenInvite)
-  ready(); say(words.invited, words.enter, () => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e: Error & { final?: boolean }) => { if (e.final) { cannot(e.message, true); showFar() } else { farFailed(e); setTimeout(() => invited(invite), 4000) } }) }, { stay: true })
+  ready(); say(words.invited, words.enter, () => comeIn(invite), { stay: true })
 }
+const comeIn = (invite: string): void => { far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e: Error & { final?: boolean }) => { if (e.final) { cannot(e.message, true); showFar() } else { farFailed(e); setTimeout(() => invited(invite), 4000) } }) }
+/** Invited, and with no link at hand. `find` first, with nothing before it: its window opens only straight from the tap. */
+function findShared(): void {
+  far!.sharing!.find!().then((invite) => { if (invite) { closeSettings(); hush(); comeIn(invite) } return !!invite }, (e) => { farFailed(e); return false })
+    // who has signed in for this stays in, also without having chosen
+    .then((coming) => { if (!coming && far!.signedIn() && !store.far?.signedIn()) void connected().catch(farFailed) })
+}
+$('findShared').onclick = findShared
 async function startFar(): Promise<void> {
   const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite'), link = hash.get('look')
   const known = ties(store, (id) => watch.link(id))

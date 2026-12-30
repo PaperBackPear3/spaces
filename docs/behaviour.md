@@ -114,9 +114,11 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 | **Matita** | Colori dello spazio in cui sei | |
 | **Condividi** | Un campo per l'email: Invio manda l'invito, per modificare. "Copia il link" lascia solo guardare | "Chiudi il link", se è aperto |
 | **Profilo** | Impostazioni | |
+| **Entra in uno spazio condiviso**, sulla mappa vuota di chi è collegato, e nelle impostazioni | Si scelgono i file dello spazio tra quelli condivisi da altri, e si entra | |
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
 - L'invito si chiude toccando la mappa, con Esc o toccando di nuovo Condividi, come gli altri pannelli [invite by email: a wrong address is said at once]
+- Chi è invitato entra anche senza il link [invite: found from the empty map, with no link] [invite: found from the settings, also before connecting]. Con un file solo si prosegue, e chi si ferma a metà riprende da lì [invite: one file is enough to go on] [invite: stopped halfway, one goes on from there]
 - Un invito a un altro file per uno spazio che si ha già viene rifiutato: lo si dice, non cambia niente e non viene riproposto [invite: to another file for a space I am in, it is refused and nothing changes]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
 

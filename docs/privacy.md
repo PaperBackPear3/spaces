@@ -9,6 +9,8 @@ Chi non collega niente e non incolla link non manda niente a nessuno: spazi, not
 | Si apre il sito | L'indirizzo internet, come per ogni sito | GitHub, che ospita le pagine | Secondo le regole di GitHub |
 | Si collega Google Drive | Spazi, note, foto e file, nel Drive della persona | Google | Finché la persona non li cancella |
 | Si condivide uno spazio | Quello che c'è dentro, il nome e il colore del profilo, chi è lì adesso | Chi è nello spazio, attraverso Drive | Finché lo spazio esiste |
+| Si condivide uno spazio | Sulla cartella, una riga con il nome dello spazio e il link per aprirlo; su ognuno dei due file, quale è l'altro | Chi può vedere la cartella, attraverso Drive | Finché la cartella esiste |
+| Si cerca uno spazio condiviso | Niente di nuovo: la finestra è di Google, e l'app riceve solo i file che la persona sceglie | Google | Secondo le regole di Google |
 | Si invita qualcuno per email | L'indirizzo email dell'invitato | Google, che manda la mail | Secondo le regole di Google |
 | Si incolla un link di uno dei siti in `src/previews` | L'indirizzo del link, una volta, senza cookie, solo da chi lo incolla | Quel sito | Secondo le regole di quel sito |
 | Si resta collegati a Drive (con il nostro server) | Il permesso di Google per i soli file dell'app | Il nostro server, che lo chiude e lo ridà al dispositivo | Non lo conserva |

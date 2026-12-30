@@ -134,6 +134,11 @@ export interface Sharing {
    * `mailed` is false when they are in but the message did not leave: somebody has to send the link.
    */
   add(id: string, name: string, email: string, text: (link: string) => string): Promise<{ link: string; mailed: boolean }>
+  /**
+   * For who has no link at hand: the person chooses among what others have shared with them, in a window or a page of the storage. Called from a tap, and it may open the sign-in.
+   * Gives the invite for `accept`, or `null` when nothing was chosen. Only where the app cannot see by itself what others share: without it there is no button.
+   */
+  find?(): Promise<string | null>
   /** Called from a tap. Whoever received a link comes in: afterwards `read(id)` works. */
   /** An error with `final` means that trying again changes nothing: the invite is not offered again. */
   accept(invite: string): Promise<{ id: string }>

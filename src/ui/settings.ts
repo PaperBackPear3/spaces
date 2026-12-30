@@ -18,6 +18,8 @@ export interface SettingsHost {
   sync(): Sync | null
   /** Bytes used here and there, and the account that is connected, where they are known. */
   about(): Promise<About>
+  /** Into a space of somebody else, without its link. Only where it can be done. */
+  readonly find?: (() => void) | undefined
   /** My map and every space on it. */
   spaces(): readonly Mine[]
   /** Bytes of each one, over there when connected, otherwise here. */
@@ -61,6 +63,8 @@ export function openSettings(host: SettingsHost): void {
     button(words.downloadCopy, () => host.exportAll()), button(words.restoreCopy, () => pick.click()),
     ...(far?.connected && far.disconnect ? [button(words.disconnectFrom(far.name), far.disconnect)] : []),
   )
+
+  $('spacesButtons').replaceChildren(...(host.find ? [button(words.findShared, host.find)] : []))
 
   // each in its own language, always in sight: who needs it may not read the one in use
   $('languages').replaceChildren(...host.languages.map((l) => { const b = button(l.name, () => host.setLanguage(l.id), '', l.id === language.id); b.lang = l.id; return b }))

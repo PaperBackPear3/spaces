@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import type { Browser, PickOptions, Token } from '../../src/storage/drive/browser.ts'
+import type { Browser, Picked, PickOptions, Token } from '../../src/storage/drive/browser.ts'
 
 interface FakeFile {
   id: string; name: string; mimeType: string; owner: string; createdTime: string; rev: number; content: Uint8Array
-  trashed: boolean; parents: string[]; appProperties: Record<string, string>
+  trashed: boolean; parents: string[]; appProperties: Record<string, string>; description?: string
   /** Who the owner shared it with, in Drive. */
   shared: Map<string, 'writer' | 'reader'>
   /** Who opened it to this app: the `drive.file` scope sees nothing else. */
@@ -50,6 +50,12 @@ export class FakeDrive {
   share(id: string, user: string, role: 'writer' | 'reader' = 'writer'): void { this.files.get(id)!.shared.set(user, role) }
   grant(id: string, user: string): void { if (this.#role(this.files.get(id)!, user)) this.files.get(id)!.granted.add(user) }
 
+  /** What the Picker lists: these files, or those of these types that others have shared. Every file is there, also the ones inside a shared folder: whether Google lists those is still to be seen. */
+  shown(o: Pick<PickOptions, 'ids' | 'types' | 'folder'>, user: string): Picked[] {
+    const l = o.ids ? o.ids.flatMap((id) => this.files.get(id) ?? []) : [...this.files.values()].filter((f) => o.types!.includes(f.mimeType) && (o.folder ? f.parents.includes(o.folder) : f.owner !== user))
+    return l.filter((f) => this.#role(f, user) && !this.#trashed(f)).map((f) => ({ id: f.id, folder: f.parents[0]! }))
+  }
+
   #role(f: FakeFile, user: string): 'owner' | 'writer' | 'reader' | undefined {
     if (f.owner === user) return 'owner'
     // whoever owns the folder can do in it what those they let in can do
@@ -62,7 +68,7 @@ export class FakeDrive {
     return {
       id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user, isAppAuthorized: f.granted.has(user), capabilities: { canEdit: this.#role(f, user) !== 'reader' }, owners: [{ permissionId: `p-${f.owner}` }],
       ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}`, size: String(f.content.length) }),
-      webViewLink: `https://drive.google.com/fake/${f.id}`,
+      webViewLink: `https://drive.google.com/fake/${f.id}`, ...(f.description && { description: f.description }),
       ...(f.owner === user && { parents: f.parents }),
       ...((!this.hideLabels || f.owner === user) && { appProperties: f.appProperties }),
       // more than what is asked for, addresses included: the provider must not let them through
@@ -162,9 +168,10 @@ export class FakeDrive {
       return new Response(f.content.slice(Number(r[1]), Number(r[2]) + 1), { status: 206 })
     }
     if (method === 'PATCH') {
-      const m = JSON.parse(new TextDecoder().decode(body)) as { name?: string; trashed?: boolean; appProperties?: Record<string, string | null> }
+      const m = JSON.parse(new TextDecoder().decode(body)) as { name?: string; description?: string; trashed?: boolean; appProperties?: Record<string, string | null> }
       if (m.trashed && f.owner !== user) return refusal(403, 'insufficientFilePermissions')
       if (m.name) f.name = m.name
+      if (m.description !== undefined) f.description = m.description
       for (const [k, v] of Object.entries(m.appProperties ?? {})) {
         if (v === null) { delete f.appProperties[k]; continue }
         assert.ok(new TextEncoder().encode(k + v).length <= 124, 'a label of 124 bytes at most')
@@ -204,12 +211,12 @@ export class FakeDrive {
       f.content = content; f.rev = ++this.#n
       return Response.json(this.#show(f, user))
     }
-    const m = { id: `fakeid${String(++this.#n).padStart(8, '0')}`, ...meta } as { id: string; name: string; mimeType: string; appProperties?: Record<string, string>; parents?: string[] }
+    const m = { id: `fakeid${String(++this.#n).padStart(8, '0')}`, ...meta } as { id: string; name: string; mimeType: string; description?: string; appProperties?: Record<string, string>; parents?: string[] }
     if ('id' in meta) assert.ok(this.#ids.has(m.id), 'ids have to come from generateIds')
     if (this.files.has(m.id)) return refusal(409, 'fileIdInUse')
     const f: FakeFile = {
       id: m.id, name: m.name, mimeType: m.mimeType, owner: user, createdTime: new Date(this.now).toISOString(), rev: ++this.#n, content,
-      trashed: false, parents: m.parents ?? [`root-${user}`], appProperties: m.appProperties ?? {}, shared: new Map(), granted: new Set([user]),
+      trashed: false, parents: m.parents ?? [`root-${user}`], appProperties: m.appProperties ?? {}, shared: new Map(), granted: new Set([user]), ...(m.description && { description: m.description }),
     }
     this.files.set(f.id, f)
     return Response.json(this.#show(f, user))
@@ -261,11 +268,11 @@ export class FakeBrowser implements Browser {
   async wait(ms: number): Promise<void> { this.waits.push(ms); this.drive.now += ms }
   random(): number { return 0.5 }
   async tokenClient(): Promise<() => Promise<Token>> { return () => { this.asked++; return Promise.resolve(this.drive.token(this.user)) } }
-  async pick(o: PickOptions): Promise<boolean> {
+  async pick(o: PickOptions): Promise<readonly Picked[] | null> {
     this.picked.push(o)
-    const ids = this.choose(o.ids)
+    const l = this.drive.shown(o, this.user), ids = this.choose(l.map((p) => p.id))
     for (const id of ids ?? []) this.drive.grant(id, this.user)
-    return ids !== null
+    return ids && l.filter((p) => ids.includes(p.id))
   }
   openTab() { const t: { url?: string; closed?: boolean } = {}; this.tabs.push(t); return { go: (url: string) => { t.url = url }, close: () => { t.closed = true } } }
   location(): URL { return new URL(this.url) }

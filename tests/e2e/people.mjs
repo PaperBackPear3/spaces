@@ -3,19 +3,21 @@ import { test as base, expect } from '@playwright/test'
 import { FakeDrive } from '../unit/fake-drive.ts'
 import { Hands } from './hands.mjs'
 
+/** The window ticks every file it lists, or those whose name matches `window.__tick`; with `window.__empty` it is closed. `window.__windows` is what each one listed. */
 const SIGN_IN = `google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: async () => o.callback({ ...await __token(), scope: o.scope }) }) } }, picker: null }`
 export const PICKER = `gapi = { load: (n, o) => o.callback() }
 google.picker = { ViewId: {}, DocsViewMode: {}, Feature: {}, Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
-  DocsView: class { setFileIds(ids) { this.ids = ids; return this } setMode() { return this } },
-  PickerBuilder: class { constructor() { return new Proxy(this, { get: (t, k, me) => k === 'addView' ? (v) => (t.v = v, me) : k === 'setCallback' ? (f) => (t.f = f, me) : k === 'build' ? () => ({ setVisible: async () => { if (window.__empty) return t.f({ action: 'cancel' }); await __grant(t.v.ids.split(',')); t.f({ action: 'picked' }) } }) : () => me }) } } }`
+  DocsView: class { constructor() { this.o = {} } setFileIds(ids) { this.o.ids = ids.split(','); return this } setMode() { return this } setMimeTypes(t) { this.o.types = t.split(','); return this } setOwnedByMe(me) { this.o.mine = me; return this } setIncludeFolders() { return this } setParent(f) { this.o.folder = f; return this } },
+  PickerBuilder: class { constructor() { return new Proxy(this, { get: (t, k, me) => k === 'addView' ? (v) => (t.v ??= v, me) : k === 'setCallback' ? (f) => (t.f = f, me) : k === 'build' ? () => ({ setVisible: async () => { const l = await __shown(t.v.o); (window.__windows ??= []).push(l.map((d) => d.name)); const docs = window.__empty ? [] : l.filter((d) => (window.__tick ?? /./).test(d.name)); if (!docs.length) return t.f({ action: 'cancel' }); await __grant(docs.map((d) => d.id)); t.f({ action: 'picked', docs }) } }) : () => me }) } } }`
 
 export const test = base.extend({
   drive: async ({}, use) => use(new FakeDrive()),
   person: async ({ browser, drive, baseURL, hasTouch, viewport }, use) => {
     const contexts = [], problems = []
-    await use(async (user, hash = '') => {
-      const context = await browser.newContext({ hasTouch, viewport, baseURL, serviceWorkers: 'block' }); contexts.push(context)
+    await use(async (user, hash = '', { apple = false } = {}) => {
+      const context = await browser.newContext({ hasTouch, viewport, baseURL, serviceWorkers: 'block', ...(apple && { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' }) }); contexts.push(context)
       await context.exposeFunction('__token', () => { const t = drive.token(user); return { access_token: t.value, expires_in: t.seconds } })
+      await context.exposeFunction('__shown', (o) => drive.shown(o, user).map((p) => ({ id: p.id, parentId: p.folder, name: drive.files.get(p.id).name })))
       await context.exposeFunction('__grant', (ids) => ids.forEach((id) => drive.grant(id, user)))
       await context.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript', body: SIGN_IN }))
       await context.route('https://apis.google.com/js/api.js', (r) => r.fulfill({ contentType: 'text/javascript', body: PICKER }))

@@ -76,6 +76,9 @@ svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width:
 .buttons { display: flex; flex-wrap: wrap; gap: 10px }
 /* nothing on the map: nothing on screen but the way to begin */
 .empty #crayon { display: none }
+/* for who was invited and has nothing yet: in the middle, where there would be the spaces */
+#findShared { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 28px) }
+body:not(.empty) #findShared { display: none }
 
 /* only to look at: nothing can be added there */
 .looking #plus, .looking #paste { display: none }

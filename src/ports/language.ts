@@ -304,6 +304,8 @@ export interface Words {
   readonly linkCopied: string
   readonly cannotOpenInvite: string
   readonly invited: string
+  /** A button, for who was invited and has no link. */
+  readonly findShared: string
 
   /* Google Drive */
   readonly windowBlocked: string
@@ -312,6 +314,13 @@ export interface Words {
   readonly accessEnded: string
   readonly needsPermission: string
   readonly chooseBoth: string
+  /** Only one of the two is still missing. */
+  readonly chooseOther: string
+  /** Among all that others have shared. */
+  readonly chooseShared: string
+  readonly notOfASpace: string
+  /** Written on the folder of a shared space, for who opens it there. */
+  folderAbout(space: string, link: string): string
   readonly pickerFailed: string
   readonly signInAgain: string
   readonly offline: string

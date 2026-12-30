@@ -4,7 +4,10 @@ import type { Kept } from './keeper.ts'
 
 export interface Token { readonly value: string; readonly seconds: number }
 export interface Tab { go(url: string): void; close(): void }
-export interface PickOptions { readonly ids: readonly string[]; readonly token: string; readonly apiKey: string; readonly appId: string }
+/** Only these files; or, without `ids`, those of these types that others have shared, in one folder when it is known. */
+export interface PickOptions { readonly ids?: readonly string[]; readonly types?: readonly string[]; readonly folder?: string; readonly token: string; readonly apiKey: string; readonly appId: string }
+/** `folder` is where it is, for Google: the app may not see it. */
+export interface Picked { readonly id: string; readonly folder?: string }
 
 /** Everything that is not Drive's REST API, in one place so that tests can replace it. */
 export interface Browser {
@@ -16,8 +19,8 @@ export interface Browser {
   tokenClient(clientId: string, scope: string): Promise<() => Promise<Token>>
   /** The same window, but it gives a code that only a server can use. `choose` asks which account, also when there is only one. */
   codeClient(clientId: string, scope: string, choose: () => boolean): Promise<() => Promise<string>>
-  /** False when the person closes the window without choosing. */
-  pick(o: PickOptions): Promise<boolean>
+  /** `null` when the person closes the window without choosing. */
+  pick(o: PickOptions): Promise<readonly Picked[] | null>
   openTab(): Tab
   location(): URL
   leave(url: string): void
@@ -40,11 +43,11 @@ export interface Browser {
 
 interface TokenAnswer { access_token?: string; expires_in?: number | string; scope?: string; error?: string; error_description?: string }
 interface CodeAnswer { code?: string; scope?: string; error?: string; error_description?: string }
-interface PickerView { setFileIds(ids: string): PickerView; setMode(m: string): PickerView }
+interface PickerView { setFileIds(ids: string): PickerView; setMode(m: string): PickerView; setMimeTypes(t: string): PickerView; setOwnedByMe(me: boolean): PickerView; setIncludeFolders(on: boolean): PickerView; setParent(folder: string): PickerView }
 interface PickerBuilder {
   addView(v: PickerView): PickerBuilder; enableFeature(f: string): PickerBuilder; setOAuthToken(t: string): PickerBuilder
   setDeveloperKey(k: string): PickerBuilder; setAppId(a: string): PickerBuilder; setLocale(l: string): PickerBuilder; setTitle(t: string): PickerBuilder
-  setMaxItems(n: number): PickerBuilder; setCallback(f: (r: { action: string }) => void): PickerBuilder; build(): { setVisible(v: boolean): void }
+  setMaxItems(n: number): PickerBuilder; setCallback(f: (r: { action: string; docs?: readonly { id: string; parentId?: string }[] }) => void): PickerBuilder; build(): { setVisible(v: boolean): void }
 }
 interface GoogleGlobals {
   google?: {
@@ -130,19 +133,21 @@ export function readToken(a: TokenAnswer, scope: string): Token | DriveError {
   return { value: a.access_token, seconds: Number(a.expires_in) || 0 }
 }
 
-async function pick(o: PickOptions): Promise<boolean> {
+async function pick(o: PickOptions): Promise<readonly Picked[] | null> {
   await script('https://apis.google.com/js/api.js')
   await new Promise<void>((ok, no) => g().gapi!.load('picker', { callback: ok, onerror: () => no(offline(new Error('picker not loaded'))) }))
   const p = g().google!.picker!
+  const view = () => new p.DocsView(p.ViewId.DOCS).setMode(p.DocsViewMode.LIST), ofTypes = () => view().setMimeTypes(o.types!.join(','))
+  // What is shared is the folder, and Google does not say whether what is inside is listed by itself: so there is a list of files, and one where folders open
+  const views = o.ids ? [view().setFileIds(o.ids.join(','))] : o.folder ? [ofTypes().setParent(o.folder)] : [ofTypes().setOwnedByMe(false), ofTypes().setOwnedByMe(false).setIncludeFolders(true)]
   return new Promise((ok, no) => {
-    new p.PickerBuilder()
-      .addView(new p.DocsView(p.ViewId.DOCS).setFileIds(o.ids.join(',')).setMode(p.DocsViewMode.LIST))
-      .enableFeature(p.Feature.MULTISELECT_ENABLED).setMaxItems(o.ids.length)
+    views.reduce((b, v) => b.addView(v), new p.PickerBuilder())
+      .enableFeature(p.Feature.MULTISELECT_ENABLED).setMaxItems(o.ids?.length ?? 2)
       .setOAuthToken(o.token).setDeveloperKey(o.apiKey).setAppId(o.appId)
-      .setLocale(language.id).setTitle(words.chooseBoth)
+      .setLocale(language.id).setTitle(o.ids?.length === 1 || o.folder ? words.chooseOther : o.ids ? words.chooseBoth : words.chooseShared)
       .setCallback((r) => {
-        if (r.action === p.Action.PICKED) ok(true)
-        else if (r.action === p.Action.CANCEL) ok(false)
+        if (r.action === p.Action.PICKED) ok((r.docs ?? []).map((d) => ({ id: d.id, ...(d.parentId && { folder: d.parentId }) })))
+        else if (r.action === p.Action.CANCEL) ok(null)
         else if (r.action === p.Action.ERROR) no(new DriveError(words.pickerFailed, { reason: 'picker' }))
       })
       .build().setVisible(true)

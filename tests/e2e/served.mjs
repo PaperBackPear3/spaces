@@ -27,6 +27,7 @@ export const test = base.extend({
       await context.exposeFunction('__window', (w) => { who.windows.push(w) })
       await context.exposeFunction('__token', () => { const t = drive.token(who.user); return { access_token: t.value, expires_in: t.seconds } })
       await context.exposeFunction('__code', () => google.code(who.user, site))
+      await context.exposeFunction('__shown', (o) => drive.shown(o, who.user).map((p) => ({ id: p.id, parentId: p.folder, name: drive.files.get(p.id).name })))
       await context.exposeFunction('__grant', (ids) => ids.forEach((id) => drive.grant(id, who.user)))
       await context.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript', body: SIGN_IN }))
       await context.route('https://apis.google.com/js/api.js', (r) => r.fulfill({ contentType: 'text/javascript', body: PICKER }))

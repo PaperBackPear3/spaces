@@ -24,10 +24,11 @@ export interface DriveFile {
   readonly trashed?: boolean
   readonly parents?: readonly string[]
   readonly webViewLink?: string
+  readonly description?: string
   readonly appProperties?: Readonly<Record<string, string>>
   readonly permissions?: readonly { readonly id: string; readonly displayName?: string; readonly type: string; readonly deleted?: boolean }[]
 }
-const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,ownedByMe,owners(permissionId),trashed,parents,webViewLink,appProperties,permissions(id,displayName,type,deleted)'
+const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,ownedByMe,owners(permissionId),trashed,parents,webViewLink,description,appProperties,permissions(id,displayName,type,deleted)'
 
 interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean; /** Half of something is an answer too. */ part?: boolean }
 

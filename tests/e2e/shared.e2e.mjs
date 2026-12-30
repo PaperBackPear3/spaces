@@ -189,6 +189,7 @@ test('invite by email: the folder is shared and the other comes in', async ({ pe
   await expect(anna.page.locator('#toast')).toContainText('Invito mandato a bea@example.com'); await expect(anna.page.locator('#invite')).toBeHidden()
   const folder = [...drive.files.values()].find((f) => f.mimeType.includes('folder')); expect([...folder.shared]).toEqual([['bea', 'writer']])
   expect(drive.mails.length).toBe(1); expect(drive.mails[0].to).toBe('bea@example.com'); expect(drive.mails[0].text).toContain('"Orto"')
+  expect(drive.mails[0].text, 'the link comes first').toMatch(/^https?:\/\/\S+#invite=\S+\n/); expect(drive.mails[0].text).toContain('Il pulsante di Drive mostra solo i file')
   const bea = await person('bea', new URL(/https?:\S+/.exec(drive.mails[0].text)[0]).hash)
   await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
   expect([...drive.files.values()].map((f) => new TextDecoder().decode(f.content)).join(), 'the address stays out of what is saved').not.toContain('bea@')

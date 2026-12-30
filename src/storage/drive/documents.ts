@@ -9,12 +9,13 @@ import * as pack from './pack.ts'
 
 /** The map of a person: never shared, and never taken from somebody else's file. */
 export const PERSONAL = 'map'
-const JSON_TYPE = 'application/json'
+export const JSON_TYPE = 'application/json'
+export const PACK_TYPE = 'application/x-spaces-pack'
 export const FOLDER_TYPE = 'application/vnd.google-apps.folder'
 /** Enough for the index of about a thousand images in one request. */
 const FIRST_BYTES = 64 * 1024
-/** Drive allows 30 labels, and three are already taken: two to recognise the file, one for its folder. */
-const ROOM = 27
+/** Drive allows 30 labels, and four are already taken: two to recognise the file, one for its folder, one for its other half. */
+const ROOM = 26
 
 /** On a big file that went into the bin with its space, and not by hand in Drive's page: only that one may come out by itself. */
 export const BINNED = 'binned'
@@ -178,7 +179,7 @@ export function documents(http: Http, session: Session) {
   /** For the person looking at their Drive. The app finds its files by their labels, so a name in another language changes nothing. */
   const nameOf = (id: string) => id === PERSONAL ? words.mapFile : words.spaceFile(id)
   const createPack = (id: string) => http.create(
-    { name: `${words.mapPictures(nameOf(id))}.pack`, mimeType: 'application/x-spaces-pack', appProperties: { doc: id, kind: 'pack' } },
+    { name: `${words.mapPictures(nameOf(id))}.pack`, mimeType: PACK_TYPE, appProperties: { doc: id, kind: 'pack' } },
     pack.build(id, [], []))
 
   /** The pack comes first: a document that can be seen always has both files. */
@@ -190,10 +191,21 @@ export function documents(http: Http, session: Session) {
     return p
   }
 
+  /**
+   * What whoever is let in needs to find written on the two files of a shared space: the folder, to put a big file in it, and on each which one is the other,
+   * so that choosing one is enough to know both. `null` when it is there already.
+   */
+  function hints(f: DriveFile, g: Found): Record<string, string> | null {
+    const doc = f.id === g.doc?.id, mate = doc ? g.pack : g.doc, all: Record<string, string> = { ...(doc && g.folder && { folder: g.folder.id }), ...(mate && { mate: mate.id }) }
+    return Object.entries(all).every(([k, v]) => f.appProperties?.[k] === v) ? null : all
+  }
+
   const fileOf = async (id: string): Promise<string> => { await mine(); const f = current(id)?.doc ?? (await lookup(id))?.doc; if (!f) throw new DriveError(words.notOnDriveYet); return f.id }
 
   return {
-    fileOf, mine, lookup, stat, put, content, readIndex, keep,
+    fileOf, mine, lookup, stat, put, content, readIndex, keep, hints,
+    /** What a file says it is, and if it says nothing, what is inside. `null`: it is not one of ours. */
+    what: labelOf,
     ties: { use(t: Ties): void { ties = t; tiesSeen = -1 }, keep(): void { for (const id of known.keys()) keep(id) } },
     /**
      * The files of an invite, for a document that may be here already. The same ones as before are always welcome. Others only when the ones
@@ -261,8 +273,8 @@ export function documents(http: Http, session: Session) {
       if (g?.doc) {
         try {
           put({ doc: doc.id, kind: 'doc' }, await http.replace(g.doc.id, body))
-          // guests need it to add a big file, and do not see it by themselves. Once: for spaces shared before there were any
-          if (g.folder && g.doc.ownedByMe && g.doc.appProperties?.['folder'] !== g.folder.id) put({ doc: doc.id, kind: 'doc' }, await http.change(g.doc.id, { appProperties: { folder: g.folder.id } }))
+          // guests need them, and do not see them by themselves. Once: for spaces shared before there were any
+          if (g.folder && g.doc.ownedByMe) for (const kind of ['doc', 'pack'] as const) { const f = g[kind], missing = f?.ownedByMe && hints(f, g); if (missing) put({ doc: doc.id, kind }, await http.change(f.id, { appProperties: missing })) }
         } catch (e) { if (isGone(e)) known.delete(doc.id); throw e }
         return version(g)
       }
