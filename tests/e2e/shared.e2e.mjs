@@ -343,6 +343,7 @@ test('pins: nobody else sees them', async ({ person, drive }) => {
 test('pins: a space to look at can be pinned, not changed', async ({ person, drive }) => {
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
   await bea.tap(page.locator('#pin')); expect(await pinnedNames(bea)).toEqual(['Orto']); await bea.tap(page.locator('#exit')); await named(bea, 'Mio'); if (!(await bea.state()).here) await bea.tap(await bea.space('Mio')); await wrote(bea, 'cipolle')
+  await sync(anna) // where her folder is, she writes on her own map a moment later: that is not what is being looked for
   const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), n = await bea.thing('cipolle'); await page.waitForTimeout(600)
   await bea.drag(n, [async () => { const [p] = await pinsOf(bea); return { x: p.x, y: p.y } }]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect((await bea.thing('cipolle')).in).toBe('Mio'); await sync(bea); expect(json()).toBe(rev)
 })
@@ -351,6 +352,7 @@ test('together: a space to look at stays as it is', { tag: '@layout' }, async ({
   test.setTimeout(45_000) // a long story
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
   await bea.tap(page.locator('#pin')); await bea.tap(page.locator('#exit')); await named(bea, 'Mio'); if (!(await bea.state()).here) await bea.tap(await bea.space('Mio')); await wrote(bea, 'cipolle'); await bea.tap(page.locator('#pin'))
+  await sync(anna) // where her folder is, she writes on her own map a moment later: that is not what is being looked for
   const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), panes = () => page.evaluate(() => window.spaces.panes()), pane = async (n) => (await panes()).find((p) => p.place === n), thing = async (n, text) => (await pane(n)).items.find((i) => i.text === text && i.in === n)
   await bea.tap((await page.evaluate(() => window.spaces.many())).all); expect((await panes()).map((p) => p.place).sort()).toEqual(['Mio', 'Orto']); await expect.poll(() => thing('Orto', 'pomodori')).toBeTruthy()
   // nothing goes in, nothing comes out, nothing moves

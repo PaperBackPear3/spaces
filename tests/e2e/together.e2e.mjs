@@ -112,7 +112,7 @@ test('together: the one I work in grows, but not under the finger', L, async ({ 
 
 test('together: writing and choosing a look stay in sight', L, async ({ hands, page, hasTouch }) => {
   await open(hands, V, N, R); const { height } = page.viewportSize(); await hands.twice(await free(hands, R)); await hands.tap(page.locator('#menu').getByRole('button', { name: 'Scrivi' })); const t = page.getByLabel('Testo della nota'); await expect(t).toBeFocused(); let b = await box(t)
-  if (hasTouch) expect(b.y + b.h, 'over the keyboard').toBeLessThan(height * 0.56); expect(b.y).toBeGreaterThan(50); expect(b.w).toBeGreaterThan(100); await page.keyboard.type('sopra'); await t.blur(); await hands.settle(); const p = await pane(hands, R); expect(p.box.h).toBeLessThan(height * 0.7); expect((await at(hands, R, 'sopra')).in).toBe(R)
+  expect(b.y).toBeGreaterThan(50); expect(b.w).toBeGreaterThan(100); await page.keyboard.type('sopra'); if (hasTouch) { await page.waitForTimeout(700); await hands.settle(); const n = await at(hands, R, 'sopra'), top = (await box(page.locator('#writer'))).y, q = (await pane(hands, R)).box; expect(n.y + n.h / 2, 'over the sheet').toBeLessThan(top); expect(q.y + q.h, 'and so is its pane').toBeLessThan(top) } await t.blur(); await hands.settle(); const p = await pane(hands, R); expect(p.box.h).toBeLessThan(height * 0.7); expect((await at(hands, R, 'sopra')).in).toBe(R)
   for (const i of p.items.filter((k) => k.in === R)) expect(inside({ x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h }, p.box), `once written, all is seen again: ${i.text}`).toBe(true)
   // each of them, with the looks open
   for (const n of [V, N, R]) { await hands.tap(title(page, n)); await hands.tap(page.locator('#crayon')); const m = await box(page.locator('#look')), q = await pane(hands, n); expect(q.on).toBe(true); expect(apart(m, q.box), `${n}: not under the panel`).toBe(true); expect(Math.min(q.box.w, q.box.h)).toBeGreaterThan(110); await hands.tap(page.locator('#crayon')); expect(await order(hands)).toEqual([MAP, V, N, R]) }
@@ -158,9 +158,9 @@ test('together: with the keyboard', async ({ hands, page }) => {
   await page.locator('.pane button:visible', { hasText: N }).focus(); await page.keyboard.press('Enter'); await hands.settle(); expect((await pane(hands, N)).on).toBe(true)
 })
 
-test('together: writing on a tile, it stays in its pane', L, async ({ hands, page }) => {
+test('together: writing on a tile, it stays in its pane', L, async ({ hands, page, hasTouch }) => {
   await pin(hands, V, N, R); await hands.tap(page.locator('#crayon')); await hands.tap(hands.button('Mattonelle')); await hands.tap(page.locator('#crayon')); await last(hands); await page.waitForTimeout(700); await hands.tap(title(page, R)); await hands.twice(await free(hands, R)); await hands.tap(page.locator('#menu').getByRole('button', { name: 'Scrivi' }))
-  await page.waitForTimeout(900); await hands.settle(); const f = await box(page.getByLabel('Testo della nota')), p = await pane(hands, R); expect(inside(f, p.box), 'where one writes').toBe(true); expect(f.y + f.h / 2).toBeLessThan(p.box.y + p.box.h * 0.5)
+  await page.keyboard.type('qui'); await page.waitForTimeout(900); await hands.settle(); const p = await pane(hands, R), n = await at(hands, R, 'qui'), f = hasTouch ? { x: n.x - n.w / 2, y: n.y - n.h / 2, w: n.w, h: n.h } : await box(page.getByLabel('Testo della nota')); expect(inside(f, p.box), 'what one writes').toBe(true); if (hasTouch) expect(p.box.y + p.box.h, 'over the sheet').toBeLessThan((await box(page.locator('#writer'))).y); else expect(f.y + f.h / 2).toBeLessThan(p.box.y + p.box.h * 0.5)
   // and around it there is the colour of its space, to the last corner
   const c = await page.evaluate(({ x, y, w, h }) => { const m = document.getElementById('map'), D = m.width / innerWidth, g = m.getContext('2d'); return [[x + 24, y + h - 24], [x + w / 2, y + h - 10], [x + w - 24, y + h - 24]].map(([a, b]) => [...g.getImageData(a * D, b * D, 1, 1).data]) }, p.box); for (const [r, g, b] of c) expect(g - b, `${r},${g},${b}`).toBeGreaterThan(20)
 })

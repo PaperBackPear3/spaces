@@ -45,6 +45,7 @@ import { paneTitles } from './ui/panes.ts'
 import { pick } from './ui/pick.ts'
 import { pinRow, type Target } from './ui/pins.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
+import { writer } from './ui/writer.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { Watch } from './core/watch.ts'
 import { $, button, cannot, crayonButton, failed, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
@@ -290,7 +291,7 @@ function compose(): void {
     ctx.globalAlpha = 1
   }
   if (frameOf) { const { x0, y0, x1, y1 } = frameOf; ctx.lineWidth = 3; ctx.strokeStyle = P.chosen; ctx.fillStyle = P.chosen + '22'; ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 14); ctx.fill(); ctx.stroke() }
-  if (editing) placeEditor()
+  if (editing || home) followWriting()
   if (flying.length) fly()
   if (pressed && !painter.shape && !sizing) placeActions()
   if (dumpOpen && dumpRev !== store.rev(MAP)) paintDump()
@@ -1183,9 +1184,9 @@ const aboutPane = (v: View): Space => within(v, () => (view.base.parent ? view.b
 const room = (): Rect => { const y = bars.top - 56; return { x: 4, y, w: screen.W - 8, h: screen.H - bars.bottom - y - 4 } }
 const corner = (): { x: number; y: number } => ({ x: $('corner').getBoundingClientRect().left - 8, y: bars.top - 4 })
 const shares = (n: number, f: number): Rect[] => frames(n, f, room(), corner())
-/** The one in use takes what the keyboard, or the panel of the looks, leaves: it must not be under them. */
+/** The one in use takes what the keyboard and the sheet one writes on, or the panel of the looks, leaves: it must not be under them. */
 function shelterBox(own: Rect): Rect | null {
-  const a = room(), look = $('look'), low = editing && matchMedia('(pointer: coarse)').matches ? a.y + a.h : look.hidden ? null : look.getBoundingClientRect().top - 8
+  const a = room(), look = $('look'), low = editing && onSheet.highest !== null ? Math.max(corner().y + 110, onSheet.highest - 8) : look.hidden ? null : look.getBoundingClientRect().top - 8
   if (low === null) return null
   const b = look.getBoundingClientRect()
   if (!editing && (own.y + own.h <= b.top || own.x >= b.right || own.x + own.w <= b.left)) return null
@@ -1295,7 +1296,7 @@ function growSoon(): void {
   }, 120)
 }
 addEventListener('pointerdown', (e) => fingers.add(e.pointerId), true)
-for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, (e) => { fingers.delete(e.pointerId); lifted = performance.now(); if (many) redraw() }, true)
+for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, (e) => { fingers.delete(e.pointerId); lifted = performance.now(); if (many || home) redraw() }, true)
 /** The pane where that space is shown, which becomes the one in use, and the space as it is there. When it is nowhere, the one in use takes the screen. */
 function paneFor(s: Space): Space | null {
   const path = [root.id, ...pathIds(s)], l = views.filter((v) => path.includes(v.base.id)).sort((a, b) => path.indexOf(b.base.id) - path.indexOf(a.base.id)), v = l[0]
@@ -1404,7 +1405,7 @@ function settleOn(dx: number, dy: number): void {
   // closer, but not across two of them
   { const w = g?.hw ?? cam.W / 2, h = g?.hh ?? cam.H / 2, x = Math.max(0, w - cam.W / 2 / cam.k), y = Math.max(0, h - cam.H / 2 / cam.k); cam.go({ x: clamp(cam.x, s.X - x, s.X + x), y: clamp(cam.y, s.Y - y, s.Y + y), k: cam.k }); redraw() }
 }
-const zoomAt = (f: number, x: number, y: number): void => { arrive(); closeMenu(); if (many && !fingers.size) { const v = paneAt(x, y); if (!v) return; if (v !== view) { press(null); turnTo(v) } } cam.zoom(f, x, y); redraw() }
+const zoomAt = (f: number, x: number, y: number): void => { home = null; arrive(); closeMenu(); if (many && !fingers.size) { const v = paneAt(x, y); if (!v) return; if (v !== view) { press(null); turnTo(v) } } cam.zoom(f, x, y); redraw() }
 const idle: Grip = { move() {}, drop() {}, cancel() {} }
 
 gestures(canvas, {
@@ -1452,7 +1453,7 @@ gestures(canvas, {
     if (h) press(h.t?.o.id ?? h.s.id); else openMenu({ x, y })
   },
   hover(x, y) { pointer = { x, y, mouse: true }; if (held) redraw() },
-  pan(dx, dy) { closeMenu(); const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); redraw() },
+  pan(dx, dy) { closeMenu(); home = null; const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); redraw() },
   twist() { return pressed ? reshape(pressed) : null },
   glide(x, y) { if (fills()) return; cam.glide(x, y); redraw() },
   rest: settleOn,
@@ -1477,24 +1478,55 @@ gestures(canvas, {
   },
 })
 
-/* ---------- writing in place ---------- */
+/* ---------- writing: with a mouse over the note itself, with a finger on a sheet above the keyboard ---------- */
 
 /** `forget`: it has just been created, so undoing takes it away, and leaving it empty is as if nothing had happened. */
 let editing: { id: string; doc: string; before: Obj; forget: (() => void) | undefined; all: boolean } | null = null
-const inline = $<HTMLTextAreaElement>('inline')
+/** What the words are for: they get there while they are written, and `end` is when one has finished. */
+let writing: { put(text: string): void; end(text: string): void } | null = null
+/** Where the map was before making room for the sheet. */
+let home: { x: number; y: number; k: number } | null = null
+const inline = $<HTMLTextAreaElement>('inline'), byFinger = (): boolean => matchMedia('(pointer: coarse)').matches
+const onSheet = writer($('writer'), inline, $('wrote'), () => { if (editing && many) shelter(); redraw() })
+inline.oninput = () => { writing?.put(inline.value); onSheet.fit() }
+inline.onblur = () => { const w = writing, text = inline.value; writing = null; onSheet.close(); inline.setAttribute('aria-label', words.noteText); inline.enterKeyHint = ''; inline.removeAttribute('maxlength'); w?.end(text) }
+
 function edit(id: string, forget?: () => void): void {
   refresh()
   const o = whole(id)
   if (!o || !findThing(root, id)) return
-  press(null); editing = { id, doc: o.doc, before: o.o, forget, all: many && cam.resting }; hide(id); shelter()
+  press(null); editing = { id, doc: o.doc, before: o.o, forget, all: many && cam.resting }
+  writing = { put(text) { store.change(o.doc, id, { text }) }, end: written }
+  inline.value = String(o.o['text'] ?? '')
+  if (byFinger()) {
+    const { t, s } = findThing(root, id)!
+    home = many ? null : home ?? { ...cam.aim }; painter.choose(id, calm())
+    onSheet.open({ paper: noteColor(t.o, s.wear), ink: s.wear.css['--map-ink']!, font: s.wear.css['--map-text']! }); shelter()
+    return redraw()
+  }
+  hide(id); shelter()
   // in a pane that is changing size the tiles are at once as they will be: that is where one is going to write
   if (view.moving) { tiles.settle(); view.stale = true }
   refresh()
   const { s, t } = findThing(root, id)!, box = view.end, w = Math.min(260, box.w * 0.62), { X, Y, R } = s.table, k = w / (t.w * R)
-  inline.value = String(t.o['text'] ?? ''); inline.hidden = false
-  // the keyboard opens only if the field takes the focus right here, inside the touch
+  onSheet.inPlace()
   placeEditor(); inline.focus({ preventScroll: true })
   cam.go({ x: X + t.x * R, y: Y + t.y * R + (box.h * 0.2) / k, k }); redraw()
+}
+/** While writing, and just after. */
+function followWriting(): void {
+  if (editing && onSheet.top === null) return placeEditor()
+  if (fingers.size) return
+  // what one has touched to finish may have sent it elsewhere
+  if (!editing) { const h = home!, on = cam.still; home = null; if (on && Math.hypot(h.x - cam.x, h.y - cam.y) * cam.k > 1) { cam.go(h); redraw() } return }
+  if (!cam.still || view.moving) return
+  // the note must not be under the sheet: the map moves as little as it takes, and never gets nearer or farther
+  const f = findThing(root, editing.id)
+  if (!f) return
+  const { s, t } = f, { X, Y, R } = s.table, air = 36, w = t.w * R * cam.k + air, h = painter.ratio(t.o, s.wear) * (w - air) + air, x = cam.sx(X + t.x * R) - w / 2, y = cam.sy(Y + t.y * R) - h / 2, { L, T, W, H } = cam
+  const into = (at: number, long: number, a: number, b: number): number => clamp(at, Math.min(a, b - long), Math.max(a, b - long)) - at
+  const to = { x: cam.x - into(x, w, L, L + W) / cam.k, y: cam.y - into(y, h, T + (view.pane ? 0 : bars.top), Math.min(T + H, onSheet.top!)) / cam.k, k: cam.k }, held = view.pane ? cam.held(to) : to
+  if (Math.hypot(held.x - cam.x, held.y - cam.y) * cam.k > 1) { cam.go(held); redraw() }
 }
 function placeEditor(): void {
   const f = findThing(root, editing!.id)
@@ -1505,15 +1537,14 @@ function placeEditor(): void {
   inline.style.width = 250 * (NOTE.width + 0.03) + 'px'; inline.style.height = (h / k) - 250 * 0.08 + 'px'
   inline.style.transform = `translate(${x - w / 2 + w * NOTE.x}px,${y - h / 2 + w * NOTE.y}px) scale(${k})`
 }
-inline.oninput = () => { if (editing) store.change(editing.doc, editing.id, { text: inline.value }) }
-inline.onblur = () => {
+function written(value: string): void {
   if (!editing) return
-  const { id, doc, before, forget, all } = editing, text = inline.value.trim()
-  editing = null; inline.hidden = true; hide(); shelter(all)
+  const { id, doc, before, forget, all } = editing, text = value.trim()
+  editing = null; if (home) cam.stop(); hide(); painter.choose(pressed); shelter(all)
   if (!text && forget) { forget(); store.remove(doc, id) }
   else if (!text) { store.change(doc, id, { text: before['text'] ?? '' }); deleteThing(before, doc) } // emptied by mistake, it comes back with its words
   else {
-    const fields = isUrl(text) ? fromText(text) : { text: inline.value }
+    const fields = isUrl(text) ? fromText(text) : { text: value }
     store.change(doc, id, fields)
     if (!forget) undoFields(doc, id, before, fields)
     void postcard(doc, id, fields)
@@ -1528,7 +1559,22 @@ function naming(f: HTMLInputElement, which: () => Space | null | undefined): voi
   f.oninput = () => { f.size = Math.max((f.value || words.unnamed).length, 4); if (was) store.change(was.doc, was.id, { name: f.value }) }
   f.onblur = () => { const w = was; was = null; if (w) undoFields(w.doc, w.id, { name: w.name }, { name: f.value }) }
   f.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.stopPropagation(); f.blur() } }
+  // with a finger it is written on the sheet, like everything else on the map: the field does not take the focus, or the keyboard would come twice
+  f.onmousedown = (e) => { if (byFinger() && !f.readOnly) e.preventDefault() }
+  f.onclick = () => {
+    const s = byFinger() && !f.readOnly && document.activeElement !== f && which()
+    if (!s || !s.parent) return
+    const { doc, id, name } = s, css = getComputedStyle(f), one = (text: string): string => text.replace(/\s*\n\s*/g, ' ').slice(0, f.maxLength)
+    press(null); closeMenu(); f.parentElement!.classList.add('writing')
+    writing = {
+      put(text) { if (/\n/.test(text)) inline.value = one(text); store.change(doc, id, { name: one(text) }); redraw() },
+      end(text) { f.parentElement!.classList.remove('writing'); undoFields(doc, id, { name }, { name: one(text) }); redraw() },
+    }
+    inline.value = name; inline.maxLength = f.maxLength; inline.enterKeyHint = 'done'; inline.setAttribute('aria-label', f.getAttribute('aria-label')!)
+    onSheet.open({ paper: '#ffffff', ink: css.color, font: css.fontFamily }); inline.select()
+  }
 }
+inline.onkeydown = (e) => { if (writing && !editing && e.key === 'Enter') { e.preventDefault(); inline.blur() } }
 naming($<HTMLInputElement>('name'), () => here)
 $('exit').onclick = () => { const s = current(); if (s.parent && s !== view.base) enter(s.parent) }
 
@@ -2183,7 +2229,7 @@ function showCompany(ids: readonly string[]): void {
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (inviting) return closeInvite()
-    if (editing) return inline.blur()
+    if (writing) return inline.blur()
     if (!$('settings').hidden) return closeSettings()
     if (pressed) return press(null)
     if (dumpOpen) return closeDump()

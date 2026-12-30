@@ -188,9 +188,19 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 #toast.no > span { flex: 1 1 0 }
 #toast.no button { flex: 1 0 100%; margin: 0; background: var(--hot); color: var(--ink) }
 
+/* where one writes on the map: over the note itself, or on a sheet just above the keyboard (`writer.ts`) */
+#writer { display: contents }
+#writer:not(.sheet) button { display: none }
+#writer.sheet { position: fixed; left: 8px; right: 8px; top: 0; margin: 0 auto; max-width: 560px; display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 26px; background: var(--paper); box-shadow: 0 0 0 2.5px var(--hot), 0 6px 24px var(--shadow); transition: transform .18s ease-out }
+@media (prefers-reduced-motion: reduce) { #writer.sheet { transition: none } }
+#writer button { flex: none }
+/* they are under the keyboard, or under the sheet */
+body:has(#writer.sheet:not([hidden])) :is(#dock, #undo, #pins) { visibility: hidden }
+#chip.writing #name { box-shadow: 0 2px 0 var(--hot) }
+
 /* always 26px, then scaled: under 16px iPhone would zoom the page when writing */
 #inline { position: fixed; left: 0; top: 0; border: 0; background: none; padding: 0; margin: 0; resize: none; overflow: hidden; outline: 0; color: var(--map-ink); font: 600 26.25px/35px var(--map-text); transform-origin: 0 0; -webkit-user-select: text; user-select: text }
-
+.sheet #inline { position: static; flex: 1; padding: 10px 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 18px; line-height: 26px }
 
 #dump { position: fixed; inset: 0; background: var(--dump); overflow: auto; padding: calc(14px + var(--t)) 16px 100px; display: flex; flex-direction: column; gap: 14px }
 #dumpText { flex: 1; min-height: 34vh; width: 100%; border: 0; background: none; outline: 0; resize: none; color: var(--ink); font: 600 clamp(26px, 6.5vw, 40px)/1.3 var(--title); padding: 12px 4px; -webkit-user-select: text; user-select: text }

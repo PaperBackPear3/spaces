@@ -54,6 +54,23 @@ Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
 - ✓ Annulla [same: undo brings back every kind of change]
 - ✓ Attorno a uno spazio **Fissa** ha preso il posto di Rinomina: il nome si cambia toccando il titolo, da dentro [pins: pin is around a space, the name is changed from inside]
 
+## Scrivere sulla mappa
+
+Una nota, o il nome di uno spazio.
+
+| Dove | Come si scrive |
+|---|---|
+| **Con il dito** | Su un foglio attaccato alla tastiera: sempre lì, con lettere sempre grandi uguali. È della carta di quello che si scrive, che sulla mappa è contornato e cambia intanto. Cresce fino a cinque righe, poi scorre |
+| **Con il mouse** | Nella nota stessa, e il nome nel titolo |
+
+Si finisce con **Fatto**, con Esc o toccando fuori: quello che si tocca fa quello che fa sempre. In un nome finisce anche Invio. Un solo Annulla riporta tutto com'era.
+
+La mappa non si avvicina e non si allontana. Si sposta solo se la nota finirebbe sotto il foglio, e alla fine torna dov'era.
+
+- ✓ [writing: just above the keyboard, the same place and size at any zoom] [writing: it stays on the keyboard, whatever that does] [writing: it grows with the words, up to a limit]
+- ✓ [writing: the note changes on the map, outlined and in sight] [writing: the map stays where it was] [writing: one way to finish, and the usual ones]
+- ✓ [writing: the name of a space, on the same sheet] [writing: in a pane too] [writing: with a mouse, in place]
+
 ## Più cose insieme
 
 Da una cosa scelta, **Scegli altre** in basso. Da lì in poi:
@@ -229,7 +246,7 @@ Più spazi sullo schermo nello stesso momento. Ogni riquadro **è la mappa**, so
 | Tocca uno spazio che ha già il suo riquadro | Passa a quello |
 | Allontana | Si ferma quando lo spazio si vede tutto. Non ne esce, così due riquadri non mostrano mai lo stesso posto |
 
-Aprendoli, e quando cambiano misura, si vede tutto quello che c'è dentro. Mentre scrivi con il telefono, o scegli un aspetto, il riquadro che usi prende il posto libero e gli altri aspettano.
+Aprendoli, e quando cambiano misura, si vede tutto quello che c'è dentro. Mentre scrivi con il telefono, o scegli un aspetto, il riquadro che usi prende il posto che il foglio o il menu lasciano libero e gli altri aspettano.
 
 - ✓ [together: one never leaves the space of a pane] [together: all there is can be seen] [together: a pane is the map, only smaller] [together: with tiles too] [together: the one I work in grows, but not under the finger] [together: writing and choosing a look stay in sight]
 - ✓ Da uno all'altro [together: things go from one to the other] [together: what cannot go there goes back]

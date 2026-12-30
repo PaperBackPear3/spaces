@@ -8,6 +8,8 @@ The few buttons and panels that float over the map: helpers (`dom.ts`), profile 
 
 `panes.ts` is the titles of the panes when several spaces are on the screen, and `frames.ts` how they share it, a calculation with no page in it: the one in use takes the most, and nobody changes place when another one grows, or one would have to look for them again. The titles are above the panes, never over what is in them.
 
+`writer.ts` is where one writes on the map. With a mouse it is over the note itself. With a finger it is a sheet on top of the keyboard, because on a phone the keyboard takes half of the screen and a note can be anywhere, small or slanted: writing there is always the same place and the same size, and the map does not have to come to the field. The sheet is of the paper of what is being written, which is outlined on the map. It follows `visualViewport`, counted from the top: at the bottom some browsers count the keyboard and some do not. A keyboard says it is there only once it is up, so the sheet remembers how tall it was and waits for it there.
+
 **The same rules for everything on screen.** Hold or right click: what can be done, four at most (five for a space that can be shared), the main one first and Delete last. Two taps: the main one. Drag: move. Throw: delete. Handle: bigger. A new kind of thing only says its own choices; the rest comes by itself.
 
 **Three shapes.** Round is something to do, a pill is words or a place to write them, a rounded square is a sheet or a panel. What is chosen is outlined in coral, on the map and in the dump.
