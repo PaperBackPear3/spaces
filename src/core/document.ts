@@ -21,6 +21,8 @@ export interface Doc {
 export type Obj = { readonly id: string; readonly type: string } & { readonly [field: string]: Json | undefined }
 
 export const DELETED = '_deleted'
+/** The object of a shared space with the key of what is told to the others (`passing.ts`). It is not drawn, not copied and not in a backup. */
+export const LOCK = 'lock'
 export const isId = (id: string): boolean => /^[0-9a-f]{20}$/.test(id)
 export const newId = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 20)
 export const newDoc = (id: string): Doc => ({ format: 1, id, objects: {} })
@@ -96,6 +98,8 @@ export function validate(x: unknown): Doc {
   const d = x as Doc
   if (typeof d !== 'object' || d === null || typeof d.id !== 'string' || typeof d.objects !== 'object' || d.objects === null) throw new Error(words.unreadable)
   if (d.format !== 1) throw new Error(words.fromNewerVersion)
+  // a name that JavaScript takes for something else: whoever writes it wants to break things
+  for (const o of [d.objects, ...Object.values(d.objects)]) if (Object.hasOwn(o, '__proto__')) delete (o as Record<string, unknown>)['__proto__']
   for (const fields of Object.values(d.objects)) for (const f of Object.values(fields)) if (!Array.isArray(f) || typeof f[1] !== 'string') throw new Error(words.damaged)
   return d
 }

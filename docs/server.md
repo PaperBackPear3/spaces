@@ -1,6 +1,6 @@
 # Il server
 
-Serve a due cose: restare collegati a Google Drive per molto tempo, e vedere le mani degli altri. Con le mani passa anche un segnale: "in questo spazio è cambiato qualcosa". Non dice che cosa: ognuno lo legge da Drive, subito invece che al giro dopo. È facoltativo: senza, l'app funziona come prima. Com'è fatto è scritto in [server/README.md](../server/README.md).
+Serve a due cose: restare collegati a Google Drive per molto tempo, e vedere le mani degli altri. Con le mani passa anche quello che si è appena cambiato, chiuso con una chiave che il server non ha, così gli altri lo vedono quasi subito. Non conserva niente: tutto si salva come sempre su Drive. È facoltativo: senza, l'app funziona come prima. Com'è fatto è scritto in [server/README.md](../server/README.md).
 
 > Passi e nomi dei tasti presi dalla documentazione di Cloudflare, Google e GitHub il 29 dicembre 2026. Tutto è stato provato solo in locale, con un Google inventato: la prima prova vera è la sezione [Controllare](#controllare).
 
@@ -140,7 +140,7 @@ Se qualcosa non va:
 Dal modo più rapido al più pulito. In tutti l'app continua a funzionare.
 
 - **Tutto, subito.** Su Cloudflare: **Workers & Pages** > `spaces` > **Settings** > **Domains & Routes**, e su `workers.dev` premi **Disable**. Attenzione: la prossima pubblicazione lo riaccende.
-- **Una parte sola.** In `server/wrangler.jsonc` metti `"SIGN_IN": "off"` oppure `"HANDS": "off"`, poi `npm run deploy`.
+- **Una parte sola.** In `server/wrangler.jsonc` metti `"SIGN_IN": "off"` oppure `"HANDS": "off"`, poi `npm run deploy`. Senza `HANDS` si fermano sia le mani sia quello che passa subito agli altri: torna ad arrivare da Drive.
 - **Per sempre.** Togli le due variabili da GitHub e fai un rilascio. Poi elimina il server da Cloudflare.
 
 Spegnere non toglie i permessi già dati a Google, e nemmeno **Esci dall'account**, che vale per un dispositivo solo: ognuno può farlo da <https://myaccount.google.com/connections>.

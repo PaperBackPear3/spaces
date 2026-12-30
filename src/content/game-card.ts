@@ -75,5 +75,12 @@ export function gameCard(games: Registry<Game>, redraw: () => void, people: (o: 
       ]
     },
     describe: (o) => games.list().find((g) => g.id === o['game'])?.name?.() ?? words.game,
+    /** Somebody has moved, and waits for me. */
+    async outside(o, env) {
+      const id = String(o['game']), moves = movesOf(o)
+      if (!moves.length || alone(o) || !games.has(id)) return []
+      const g = await games.get(id), s = g.play(moves), me = env.mine(o.id)
+      return g.result(s) || !mayPlay(o, me, g.turn(s)) ? [] : [{ id: 'turn', text: words.yourTurnAt(this.describe(o)), who: [me[0]] }]
+    },
   }
 }

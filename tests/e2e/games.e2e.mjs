@@ -44,9 +44,9 @@ for (const name of ['Forza 4', 'Quadretti']) test(`games: ${name} can be added a
   await expect(async () => { const g = await thing(hands, id); await hands.tap({ x: g.x - g.w * 0.29, y: g.y - g.h * 0.2 }); expect(moves(await thing(hands, id))).toBeGreaterThan(0) }).toPass({ timeout: 4000 })
 })
 
-test('calendar: two taps to add it, one to mark a day', async ({ hands }) => {
+test('calendar: two taps to add it, one to open a day, one to mark it', async ({ hands, page }) => {
   await hands.enter('Idee di Natale'); const id = await add(hands, 'Calendario', 'calendar'); hands.within(2)
   const marks = (o) => Object.entries(o).filter(([k, v]) => k.startsWith('d_') && v === true).length
-  await expect(async () => { const g = await thing(hands, id); await hands.tap({ x: g.x, y: g.y + g.h * 0.12 }); expect(marks((await thing(hands, id)).o)).toBe(1) }).toPass({ timeout: 4000 })
-  const g = await thing(hands, id); await hands.tap({ x: g.x, y: g.y + g.h * 0.12 }); expect(marks((await thing(hands, id)).o)).toBe(0)
+  await expect(async () => { const g = await thing(hands, id); await hands.tap({ x: g.x, y: g.y + g.h * 0.12 }); await expect(page.locator('#lines')).toBeVisible({ timeout: 500 }) }).toPass({ timeout: 4000 })
+  expect(marks((await thing(hands, id)).o)).toBe(0); await hands.tap(hands.button('Ci sono')); expect(marks((await thing(hands, id)).o)).toBe(1); await hands.tap(hands.button('Ci sono')); expect(marks((await thing(hands, id)).o)).toBe(0)
 })

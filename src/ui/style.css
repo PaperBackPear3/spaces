@@ -193,6 +193,104 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 #look .look span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4 }
 #look .look[aria-pressed=true] canvas, #look .look[aria-pressed=true] i { box-shadow: 0 0 0 4px var(--hot) }
 
+/* what is written on a day or in a list: above the keyboard, or beside the map */
+#lines { position: fixed; left: 10px; right: 10px; bottom: calc(10px + max(var(--b), var(--kb, 0px))); margin: 0 auto; max-width: 480px; max-height: calc(var(--free, 100dvh) * .46); display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 26px; background: #fff; box-shadow: 0 4px 22px var(--shadow) }
+#lines header, #lines .row, #lines .one { display: flex; align-items: center; gap: 8px; flex: none }
+#lines h2, #lines header input { flex: 1; font: 600 19px/1.2 var(--title); margin: 0; padding: 0 8px }
+#lines button { box-shadow: none; flex: none }
+#lines input { flex: 1; min-width: 0; height: 46px; font: 600 17px/1.3 var(--text); color: var(--ink); background: none; border: 0; border-radius: 99px; padding: 0 10px; outline: 0; -webkit-user-select: text; user-select: text }
+#lines .row input, #lines .one input { background: #f6f3fb; padding: 0 16px }
+#lines input:focus { box-shadow: 0 0 0 2px var(--hot) }
+#lines input::placeholder { color: var(--soft); opacity: 1 }
+#lines ul { margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; flex: 0 1 auto }
+#lines .tick { width: 46px; height: 46px; padding: 0; background: none }
+#lines .tick svg { width: 28px; height: 28px }
+#lines .kind { width: 46px; padding: 0; background: none; color: var(--soft) }
+#lines .kind svg { width: 28px; height: 28px }
+#lines .kind[aria-pressed=true] { background: #efeaf8; color: var(--ink) }
+#lines .tick path { visibility: hidden }
+#lines .tick circle { stroke: var(--soft) }
+#lines .tick svg:not(:has(circle)) path, #lines .done .tick path { visibility: visible }
+#lines .done .tick circle { fill: var(--by); stroke: var(--by) }
+#lines .words { flex: 1; min-width: 0; justify-content: flex-start; text-align: start; background: none; border-radius: 16px; padding: 8px 6px; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere }
+#lines .done .words { opacity: .5 }
+#lines button:disabled { cursor: default }
+#lines .danger { width: 46px; padding: 0; background: none }
+#lines small { flex: none; color: var(--soft); font-size: 14px; padding: 4px 8px 4px 0 }
+/* the same sign as on the card: its day has gone, and it is not done */
+#lines .late { background: var(--hot); color: var(--ink); border-radius: 99px; padding: 4px 10px }
+#lines .late::before { content: '!'; font-weight: 700; margin-right: 5px }
+#lines li { flex: none; border-radius: 18px; margin-bottom: 2px }
+#lines li.mine { background: color-mix(in srgb, var(--me) 38%, #fff) }
+#lines li.open { background: #f1edf9; padding-bottom: 8px }
+#lines li.held { position: relative; z-index: 1; background: #fff; box-shadow: 0 4px 16px var(--shadow) }
+#lines li .words { cursor: grab; touch-action: pan-y; -webkit-touch-callout: none }
+#lines i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 13px/1 var(--text); flex: none }
+/* my own circle: whole when I am on the line, only its edge when I am not */
+#lines .me { width: 44px; height: 44px; padding: 0; background: none; display: grid; place-items: center }
+#lines .me[aria-pressed=false] i { background: none !important; outline: 2px dashed var(--soft); outline-offset: -2px; color: var(--soft) }
+#lines .more { display: flex; gap: 6px; padding: 6px 8px 0; overflow-x: auto; scrollbar-width: none }
+#lines .more button { height: 44px; min-width: 44px; padding: 0 13px; background: #fff; font-size: 15px; border-radius: 99px }
+#lines .more button:has(svg) { padding: 0 10px }
+#lines .more button svg { width: 24px; height: 24px }
+#lines .more button[aria-pressed=true] { background: var(--ink); color: #fff }
+#lines .more .late[aria-pressed=true] { background: var(--hot); color: var(--ink) }
+#lines .people button { display: flex; align-items: center; gap: 8px; padding: 0 14px 0 8px }
+#lines .people button[aria-pressed=true] { background: var(--by); color: var(--ink) }
+#lines .people button[aria-pressed=true] i { background: #fff !important }
+#lines .month { display: block }
+#lines .month .one { gap: 0 } #lines .month b { flex: 1; text-align: center; order: 0; font: 600 17px/1 var(--title) }
+#lines .month .next svg { transform: scaleX(-1) }
+#lines .grid { display: grid; grid-template-columns: repeat(7, 1fr) }
+#lines .grid span { text-align: center; color: var(--soft); font-size: 13px; padding: 4px 0 }
+#lines .month .grid button { background: none; padding: 0; min-width: 0 }
+#lines .month .grid .today { box-shadow: inset 0 0 0 2px var(--ink) }
+#lines .month .grid button[aria-pressed=true] { background: var(--hot); color: var(--ink) }
+#lines.picking { max-height: calc(var(--free, 100dvh) - 90px) }
+#lines.picking :is(header, .row, li:not(.open)) { display: none }
+#lines .free { background: #efeaf8 }
+#lines .free[aria-pressed=true] { background: var(--hot) }
+#lines .who { display: flex; flex: none; padding-right: 6px }
+#lines .who i { box-shadow: 0 0 0 2px #fff }
+#lines .who i + i { margin-left: -6px }
+body:has(#lines:not([hidden])) :is(#dock, #pins, #pickMore, #many) { visibility: hidden }
+body:has(#lines:not([hidden])) #undo { bottom: var(--over, 14px) }
+
+/* what to do and what is coming, from every space: under who I am, always there when there is something */
+#agenda { position: fixed; top: calc(74px + var(--t)); right: 14px }
+#agenda[aria-expanded=true] { background: var(--hot) }
+#agenda b { position: absolute; top: -4px; right: -4px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; font: 600 13px/1 var(--text); background: var(--hot); box-shadow: 0 0 0 2.5px #fff }
+#agenda[aria-expanded=true] b { background: #fff }
+#agendaList { position: fixed; top: calc(134px + var(--t)); right: 14px; width: min(380px, calc(100vw - 28px)); max-height: 54dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: #fff; border-radius: 26px; box-shadow: 0 4px 22px var(--shadow); padding: 0 10px 12px; outline: 0 }
+#agendaList header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 10px 0 4px 8px; background: #fff }
+#agendaList h2 { flex: 1; margin: 0; font: 600 19px/1.2 var(--title) }
+#agendaList h3 { margin: 10px 8px 2px; font: 600 14px/1.3 var(--text); color: var(--soft) }
+#agendaList p { margin: 8px; color: var(--soft) }
+#agendaList button { box-shadow: none }
+#agendaList header .ico { width: 46px; height: 46px }
+#agendaList .all[aria-pressed=false] { background: #f6f3fb }
+#agendaList .all[aria-pressed=true] { background: var(--hot) }
+#agendaList ul { margin: 0; padding: 0; list-style: none }
+#agendaList li { display: flex; align-items: center; gap: 2px }
+#agendaList .tick { flex: none; width: 46px; height: 46px; padding: 0; background: none; display: grid; place-items: center }
+#agendaList .tick svg { width: 28px; height: 28px }
+#agendaList .tick circle { stroke: var(--soft) }
+#agendaList .tick:has(circle) path { visibility: hidden }
+#agendaList .done .tick path { visibility: visible }
+#agendaList .done .tick circle { fill: var(--hot); stroke: var(--hot) }
+#agendaList .done .go { opacity: .5 }
+#agendaList .go { flex: 1; min-width: 0; min-height: 52px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 6px; border-radius: 16px; background: none; text-align: start }
+#agendaList .go > span { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+#agendaList .go small { font: 400 14px/1.3 var(--text); color: var(--soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#agendaList .go small i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin: 0 6px 0 2px; vertical-align: -1px; box-shadow: 0 0 0 1.5px #443f5c33 }
+#agendaList .who { display: flex; flex: none; padding-right: 6px }
+#agendaList .who i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 13px/1 var(--text); box-shadow: 0 0 0 2px #fff }
+#agendaList .who i + i { margin-left: -6px }
+#agendaList .more { margin: 8px }
+body:has(#map.pen) :is(#agenda, #agendaList) { display: none }
+/* a phone held sideways: beside its button, or there would be no room under it */
+@media (max-height: 480px) { #agendaList { top: calc(74px + var(--t)); right: 74px; width: min(380px, calc(100vw - 88px)); max-height: calc(100dvh - 88px) } body:has(#agendaList:not([hidden])) :is(#dock, #pins, #undo) { visibility: hidden } }
+
 /* at the top, near its button: at the bottom the keyboard of a phone would cover it */
 #invite { position: fixed; top: calc(78px + var(--t)); right: 14px; width: min(400px, calc(100vw - 28px)); background: #fff; border-radius: 26px; box-shadow: 0 4px 22px var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start }
 #invite .row { width: 100% }
@@ -250,4 +348,6 @@ body:has(#writer.sheet:not([hidden])) :is(#dock, #undo, #pins) { visibility: hid
 @media (min-width: 600px) {
   .dock { left: auto; right: 22px; bottom: calc(22px + var(--b)); transform: none }
   #look { left: auto; right: 18px; transform: none }
+  #lines { left: auto; right: 18px; bottom: calc(18px + max(var(--b), var(--kb, 0px))); width: 390px; max-height: 60dvh }
+  #lines.picking { max-height: calc(var(--free, 100dvh) - 90px) }
 }

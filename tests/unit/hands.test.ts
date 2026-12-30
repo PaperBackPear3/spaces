@@ -127,3 +127,11 @@ test('news: a server of before would take them for nonsense, and never gets one'
   const w = new World(), r = w.join(); await settle(); w.say('here', [['d1', 'bea']]); r.news(); assert.deepEqual([w.line.sent, w.listen], [[], []])
   r.move(0.5, 0); await w.pass(200); assert.deepEqual(w.line.sent, ['[0.5,0]'], 'hands go on as before')
 })
+
+test('change: carried only by a server that says so, for who is there, with who says it as the server knows them', async () => {
+  const w = new World(), seen: unknown[] = [], able: boolean[] = []; w.answer = () => Response.json({ ticket: `t${w.asked}`, seconds: 300, news: true, changes: true })
+  const r = throughServer('https://server.example/', w.tools).join({ me: 'anna', pass: async () => ({ storage: 'x', pass: {} }), onHand() {}, onGone() {}, onNews() {}, onChange: (...x) => seen.push(x), onListeners: (_s, c) => able.push(c) }); await settle()
+  r.change('aa'); assert.deepEqual(w.line.sent, []); w.say('here', [['d1', 'bea'], ['d2', 'anna']]); assert.deepEqual(able, [true]); r.change('aa'); r.change('a'.repeat(70_000)); assert.deepEqual(w.line.sent, ['["change","aa"]'])
+  w.say('change', 'd1', 'bb'); w.say('change', 'd2', 'cc'); w.say('change', 'd9', 'dd'); w.say('change', 'd1', 5); assert.deepEqual(seen, [['bb', 'bea'], ['cc', 'anna']])
+  const o = new World(); o.answer = () => Response.json({ ticket: 't', seconds: 300, news: true }); const q = o.join(); await settle(); o.say('here', [['d1', 'bea']]); q.change('aa'); assert.deepEqual(o.line.sent, [])
+})

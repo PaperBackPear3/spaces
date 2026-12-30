@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import './italian.ts'
 import { drawing, file, link, note, photo } from '../../src/content/basic.ts'
 import calendar from '../../src/content/calendar.ts'
+import todo from '../../src/content/todo.ts'
 import { gameCard } from '../../src/content/game-card.ts'
 import { Registry } from '../../src/core/registry.ts'
 import { words } from '../../src/core/words.ts'
@@ -39,7 +40,7 @@ const game = gameCard(new Registry('games'), () => {}, () => 1)
 /** One of each, as it is when it has all its actions. */
 const things: Record<string, [Content, Record<string, unknown>]> = {
   'Nota': [note, { text: 'a' }], 'Link': [link, { url: 'https://example.com', text: 'a' }], 'Foto': [photo, { ref: 'a' }], 'Disegno': [drawing, { strokes: [] }],
-  'File': [file, { name: 'a.pdf' }], 'File grande': [file, { name: 'a.zip', big: 'x.y' }], 'Gioco': [game, { game: 'tictactoe', m0_0: 0 }], 'Calendario': [calendar as Content, { month: '2001-01' }],
+  'File': [file, { name: 'a.pdf' }], 'File grande': [file, { name: 'a.zip', big: 'x.y' }], 'Gioco': [game, { game: 'tictactoe', m0_0: 0 }], 'Calendario': [calendar as Content, { month: '2001-01' }], 'Da fare': [todo as Content, { line_a: 'a' }],
 }
 const table = section('Le cose sulla mappa'), kind = (r: string[]): string => /\*\*(.+?)\*\*/.exec(r[0]!)?.[1] ?? ''
 

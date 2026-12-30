@@ -1,8 +1,14 @@
 import type { Pace, Person, StorageProvider, Version } from '../ports/storage.ts'
 import { without } from './mixed.ts'
+import { words } from './words.ts'
 import { DELETED, compact, merge, newDoc, newId, read, write, type Clock, type Doc, type Json, type Obj } from './document.ts'
 
-const NOTE = 'spaces.known.', STAMP = /^[0-9a-z]{9}-[0-9a-z]{4,}-/
+/** For how long what somebody has told me is theirs to save. Afterwards whoever has it does it. */
+const THEIRS = 60_000
+/** A field of an object, in one word. Somebody else chooses the names, and may put anything in them. */
+const keyOf = (object: string, field: string): string => JSON.stringify([object, field])
+const NOTE = 'spaces.known.'
+export const STAMP = /^[0-9a-z]{9}-[0-9a-z]{4,}-/
 
 /** For how long the files of a document are believed to be there, while nobody else has written in it. */
 const LOOKED = 60_000
@@ -65,6 +71,14 @@ export class Store {
   #sure = new Map<string, number>()
   /** Whether somebody else has written, asked while waiting to send. */
   #asking = new Map<string, Promise<void>>()
+  /** What has just been written here, field by field: for who tells the others at once. */
+  onWrote: (id: string, object: string, fields: readonly string[]) => void = () => {}
+  /** What others have told me and I have not seen on the storage yet, by field: whoever has written it is saving it, and doing it as well would only get in their way. */
+  #told = new Map<string, Map<string, { readonly stamp: string; readonly at: number }>>()
+  /** Like `#revs`, without what others have told me. */
+  #own = new Map<string, number>()
+  #taken = new Set<string>()
+  #taking = 0 as unknown as ReturnType<typeof setTimeout>
   /** The pictures and files that are certainly over there. */
   #there = new Map<string, { readonly files: Set<string>; readonly at: number }>()
   onError: (e: unknown) => void = () => {}
@@ -169,6 +183,7 @@ export class Store {
     if (!d) this.#docs.set(doc, (d = newDoc(doc)))
     write(d, this.clock, id, fields)
     this.#touch(doc)
+    this.onWrote(doc, id, Object.keys(fields))
     this.#dirty.add(doc)
     this.#fetch(doc)
     clearTimeout(this.#timer)
@@ -180,6 +195,9 @@ export class Store {
     this.#timer = setTimeout(() => void this.save(), this.#hurry ? 0 : quick ? Math.max(0, Math.min(200, this.#begun + 500 - this.clock.now())) : 200)
     this.onChange()
   }
+
+  /** Its pictures can be seen from now on: those that were waiting here leave. */
+  opened(id: string): void { this.#there.delete(id); this.recheck(id); void this.save() }
 
   /** To be aligned with the far storage at the next save, even if nothing in it has changed. */
   recheck(id: string): void { this.#know(id, null); if (this.far && !this.sealed(id)) this.#unsent.add(id) }
@@ -220,7 +238,11 @@ export class Store {
       const far = this.far, ids = [...this.#unsent]
       if (ids.length && far?.signedIn()) await this.#job(false, async () => {
         let problem: unknown
-        for (const id of ids) try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.#why.set(id, e); this.onError(e); problem = e }
+        const send = async (id: string): Promise<void> => { try { await this.#align(far, id) } catch (e) { this.#know(id, null); this.#why.set(id, e); this.onError(e); problem = e } }
+        // somebody is waiting for this one: it goes first, and again before each of the others if there is more in it
+        const here = this.together, first = here !== null && ids.includes(here), again = async (): Promise<void> => { if (here !== null && !problem && here === this.together && this.#unsent.has(here)) await send(here) }
+        if (first) await send(here!)
+        for (const id of ids) if (id !== here) { await again(); await send(id) }
         return problem
       })
     })
@@ -243,7 +265,7 @@ export class Store {
   done(id: string): void { if (this.together === id && this.#quick && (this.#dirty.has(id) || (this.#unsent.has(id) && this.#since !== null))) void this.flush() }
 
   /** Writes everything pending right away, here and far: also called when the app goes to the background. */
-  flush(): Promise<void> { void this.save(); return this.#send() }
+  flush(): Promise<void> { void this.#keep(); void this.save(); return this.#send() }
 
   /** Another tab saved this document. */
   async reload(id: string): Promise<void> {
@@ -255,7 +277,7 @@ export class Store {
     if (this.#away.delete(id) || news) { this.#know(id, null); this.onChange() }
   }
 
-  connect(far: StorageProvider | null): void { this.far = far; this.#known.clear(); this.#base.clear(); this.#sure.clear(); this.#there.clear(); this.#unsent.clear(); this.#looked.clear(); this.#round = -Infinity; this.#refusals = 0; this.#sync = { ...this.#sync, at: null, error: null } }
+  connect(far: StorageProvider | null): void { this.far = far; this.#known.clear(); this.#base.clear(); this.#sure.clear(); this.#there.clear(); this.#told.clear(); this.#unsent.clear(); this.#looked.clear(); this.#round = -Infinity; this.#refusals = 0; this.#sync = { ...this.#sync, at: null, error: null } }
 
   /** The version of the far storage that holds the same things as this device. */
   #same(id: string): Version | undefined {
@@ -309,7 +331,7 @@ export class Store {
       try {
         if (told) { await this.#align(far, id, true); return this.onStep('shown', id) }
         const v = await far.version(id)
-        if (v !== null && v !== (this.#unsent.has(id) ? this.#base.get(id)?.version : this.#same(id))) await this.#align(far, id)
+        if (v !== null && v !== (this.#unsent.has(id) ? this.#base.get(id)?.version : this.#same(id))) { this.#sure.delete(id); await this.#align(far, id) }
       } catch (e) { this.#refusals++; this.#sync = { ...this.#sync, error: e }; this.onError(e); this.onSync() }
     })
     return this.#queue
@@ -330,6 +352,8 @@ export class Store {
         if (this.sealed(id) || (lost && e?.unsure)) continue
         if (this.trashed.has(id)) { if (e && (e.people?.length ?? 1) < 2) await far.remove(id); continue }
         if (e && this.has(id) && this.#same(id) === e.version) continue
+        // somebody has written there: that nobody had a moment ago is not true any more
+        if (e && this.#base.get(id)?.version !== e.version) this.#sure.delete(id)
         await this.#align(far, id)
         failed = 0
       } catch (e) {
@@ -357,12 +381,47 @@ export class Store {
 
   /** The newest copy of something only looked at. */
   async receive(d: Doc): Promise<void> { await this.load(d.id); if (!this.#shut && this.#absorb(d)) { await this.near.write(this.#docs.get(d.id)!); this.onSaved(d.id); this.onChange() } }
+  /** All its pictures and files are over there: whoever hears of it now can also see it. */
+  whole(doc: string, id: string): boolean {
+    const f = this.#docs.get(doc)?.objects[id], there = this.#there.get(doc)?.files
+    return !!f && refsOf({ ...newDoc(doc), objects: { [id]: f } }, 'ref', 'cover', 'big').every((r) => there?.has(r))
+  }
+  /** What somebody in this document has just done, told by them while they save it. It counts as what comes from the storage, and it is seen at once. */
+  take(d: Doc): void {
+    if (this.#shut || this.together !== d.id || this.sealed(d.id) || !this.#docs.has(d.id)) return
+    const was = this.#docs.get(d.id)!, told = this.#told.get(d.id) ?? new Map<string, { readonly stamp: string; readonly at: number }>(), at = this.clock.now()
+    for (const [id, fields] of Object.entries(d.objects)) for (const [k, f] of Object.entries(fields)) if (f[1] > (was.objects[id]?.[k]?.[1] ?? '')) told.set(keyOf(id, k), { stamp: f[1], at })
+    if (!this.#absorb(d, false)) return
+    this.#told.set(d.id, told); this.#know(d.id, null); this.onChange()
+    // on the device a little later, many at once: whoever has done it has it already
+    this.#taken.add(d.id); clearTimeout(this.#taking); this.#taking = setTimeout(() => void this.#keep(), 1_000)
+  }
+  #keep(): Promise<void> {
+    clearTimeout(this.#taking); const ids = [...this.#taken]; this.#taken.clear()
+    if (ids.length && !this.#shut) this.#saving = this.#saving.catch(() => {}).then(async () => { for (const id of ids) try { await this.#align(this.near, id) } catch (e) { this.onError(e) } })
+    return this.#saving
+  }
+  /** Something of mine, or that has waited too long for who had to save it, is not `there`. */
+  #owes(mine: Doc, there: Doc): boolean {
+    const told = this.#told.get(mine.id), now = this.clock.now()
+    return Object.entries(mine.objects).some(([id, fields]) => Object.entries(fields).some(([k, f]) => {
+      if ((there.objects[id]?.[k]?.[1] ?? '') >= f[1]) return false
+      const t = told?.get(keyOf(id, k)); return t?.stamp !== f[1] || now - t.at >= THEIRS
+    }))
+  }
+  /** What is `there` need not be waited for any more; without it, everything. */
+  #arrived(id: string, there?: Doc): void {
+    const told = this.#told.get(id); if (!told) return
+    for (const [key, t] of told) { const [o, k] = JSON.parse(key) as [string, string]; if (!there || (there.objects[o]?.[k]?.[1] ?? '') >= t.stamp) told.delete(key) }
+    if (!told.size) this.#told.delete(id)
+  }
+
   /** Takes in a document that comes from outside, for example from a backup. */
   absorb(d: Doc): void { this.#absorb(d); this.#dirty.add(d.id); this.#fetch(d.id); this.onChange() }
   #fetch(id: string): void { if (this.#away.has(id)) this.load(id).catch((e) => this.onError(e)) }
 
   /** Gone for good from this device. */
-  async forget(id: string): Promise<void> { this.#docs.delete(id); this.#away.delete(id); this.#dirty.delete(id); this.#unsent.delete(id); this.#base.delete(id); this.#know(id, null); await this.near.remove(id) }
+  async forget(id: string): Promise<void> { this.#docs.delete(id); this.#away.delete(id); this.#dirty.delete(id); this.#unsent.delete(id); this.#base.delete(id); this.#told.delete(id); this.#taken.delete(id); this.#know(id, null); await this.near.remove(id) }
 
   /**
    * The documents that are not certainly over there, with their files, and why where it is known. It asks now: what was known from before is not enough
@@ -371,13 +430,16 @@ export class Store {
   async onlyHere(): Promise<ReadonlyMap<string, unknown>> {
     const far = this.far, left = new Map<string, unknown>()
     if (!far?.signedIn()) throw new Error('', { cause: 'nobody to ask' })
+    // nobody is waited for: what the others have told me and is not there yet, I save
+    for (const id of this.#told.keys()) { this.#base.delete(id); this.#know(id, null) }
+    this.#told.clear()
     // a round may leave something to write, for example which file is which: then it takes another one
     for (let i = 0; i < 3 && (i === 0 || this.pending); i++) { await this.flush(); await this.sync() }
     for (const id of this.ids()) {
       if (this.sealed(id) || this.trashed.has(id)) continue
       if (!this.aligned(id)) { left.set(id, this.#why.get(id) ?? this.#sync.error); continue }
       // that the document is there says nothing about its pictures: somebody may have lost one while writing at the same time
-      try { if ((await this.near.listFiles(id)).length) { const d = await this.load(id); if (d) await this.#sendFiles(far, d) } } catch (e) { left.set(id, e) }
+      try { if ((await this.near.listFiles(id)).length) { const d = await this.load(id); if (d && !await this.#sendFiles(far, d)) left.set(id, new Error(words.picturesMissing)) } } catch (e) { left.set(id, e) }
     }
     if (!far.signedIn() || far !== this.far) throw this.#sync.error ?? new Error('', { cause: 'nobody to ask' })
     // the round did not end well: then what seems the same is only what was the same before
@@ -439,11 +501,17 @@ export class Store {
     if (far && news && !this.#shut) await this.near.write(mine)
     // seen at once: what has still to leave may take a while
     if (news) this.onChange()
-    const rev = this.rev(id)
+    if (far && r) this.#arrived(id, r.doc)
+    const rev = this.rev(id), own = this.#own.get(id), told = far ? this.#told.get(id) : undefined
     let version = still?.version ?? r?.version
-    const sent = still ? still.rev !== rev : !r || merge(r.doc, mine)
+    const late = !!told && [...told.values()].some((t) => this.clock.now() - t.at >= THEIRS)
+    // what I have only been told may not be there even if nobody has written since: who had to save it may have gone away
+    const sent = still ? late || (still.rev !== rev && (!told || this.#unsent.has(id))) : !r || (told ? this.#owes(mine, r.doc) : merge(r.doc, mine))
     if (sent && far) this.onStep('write', id)
+    const all = told && new Map([...told].map(([k, t]) => [k, t.stamp]))
     if (sent) version = await s.write(mine)
+    // it was in what I have written; what has been told meanwhile was not
+    if (sent && all) { for (const [k, stamp] of all) if (told!.get(k)?.stamp === stamp) told!.delete(k); if (!told!.size) this.#told.delete(id) }
     if (far) {
       const tell = (): void => { if (sent && s === this.far && !this.#shut) { this.onStep('sent', id); this.onSent(id) } }
       // nothing else has to arrive for it to be seen whole: the others are told before looking at the files again
@@ -451,7 +519,7 @@ export class Store {
       if (early) tell()
       // nobody has touched them since they were seen there: what is done next does not wait for looking again
       const looked = !!still && early && this.together === id && this.clock.now() - (known?.at ?? -Infinity) < LOOKED
-      if (!looked) await this.#sendFiles(s, mine)
+      const all = looked || await this.#sendFiles(s, mine)
       const big = Object.values(mine.objects).filter((f) => !f[DELETED]?.[0]).map((f) => f['big']?.[0]).filter((w) => typeof w === 'string' && this.belongs(id, w)) as string[]
       if (big.length && !looked) await s.large?.hold(id, big)
       // changed meanwhile, or not connected any more: the next round will say
@@ -460,22 +528,33 @@ export class Store {
         this.#base.set(id, { version, rev })
         if (heard === this.#heard) this.#sure.set(id, this.clock.now())
       }
-      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#unsent.delete(id); this.#why.delete(id); this.onSync() }
-      if (s === this.far && !looked) this.#there.set(id, { files: new Set(files), at: this.clock.now() })
+      if (version !== undefined && own === this.#own.get(id) && s === this.far) {
+        this.#unsent.delete(id)
+        // what is written has arrived, some pictures have not: it is not the same on both sides, and whoever empties this device has to know
+        if (!all) { this.#know(id, null); this.#why.set(id, new Error(words.picturesMissing)) }
+        else { if (rev === this.rev(id) && !this.#told.has(id)) this.#know(id, version); this.#why.delete(id) }
+        this.onSync()
+      }
+      if (s === this.far && !looked && all) this.#there.set(id, { files: new Set(files), at: this.clock.now() })
       if (!early) tell()
     }
     return news
   }
 
-  /** If two people write at once and a file gets lost, whoever has it puts it back at the next round. */
-  async #sendFiles(s: StorageProvider, d: Doc): Promise<void> {
+  /**
+   * If two people write at once and a file gets lost, whoever has it puts it back at the next round.
+   * False when some are only on this device, because the person has not asked for the pictures of this document yet: those over there are not seen, so nothing is said to be missing and nothing is put there.
+   */
+  async #sendFiles(s: StorageProvider, d: Doc): Promise<boolean> {
     const refs = refsOf(d, 'ref', 'cover')
-    if (!refs.length) return
+    if (!refs.length) return true
+    if (s.photos?.hidden(d.id)) { const here = new Set(await this.near.listFiles(d.id)); return !refs.some((r) => here.has(r)) }
     const there = new Set(await s.listFiles(d.id))
     for (const r of refs) if (!there.has(r)) { const b = await this.near.getFile(d.id, r); if (b) await s.putFile(d.id, r, b) }
+    return true
   }
 
-  #absorb(d: Doc): boolean {
+  #absorb(d: Doc, own = true): boolean {
     // alphabetical order is time order: the last one is enough
     let last = ''
     for (const id in d.objects) for (const k in d.objects[id]) { const t = d.objects[id]![k]![1]; if (t > last && STAMP.test(t)) last = t }
@@ -485,8 +564,8 @@ export class Store {
     if (mine && !merge(mine, d)) return false
     if (mine) compact(mine, now)
     if (!mine) this.#docs.set(d.id, d)
-    this.#touch(d.id)
+    this.#touch(d.id, own)
     return true
   }
-  #touch(id: string): void { this.#revs.set(id, this.rev(id) + 1) }
+  #touch(id: string, own = true): void { this.#revs.set(id, this.rev(id) + 1); if (own) this.#own.set(id, (this.#own.get(id) ?? 0) + 1) }
 }

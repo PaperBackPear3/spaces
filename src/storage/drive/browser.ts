@@ -5,7 +5,7 @@ import type { Kept } from './keeper.ts'
 export interface Token { readonly value: string; readonly seconds: number }
 export interface Tab { go(url: string): void; close(): void }
 /** Only these files; or, without `ids`, those of these types that others have shared, in one folder when it is known. */
-export interface PickOptions { readonly ids?: readonly string[]; readonly types?: readonly string[]; readonly folder?: string; readonly token: string; readonly apiKey: string; readonly appId: string }
+export interface PickOptions { readonly ids?: readonly string[]; readonly types?: readonly string[]; readonly folder?: string; readonly title: string; readonly token: string; readonly apiKey: string; readonly appId: string }
 /** `folder` is where it is, for Google: the app may not see it. */
 export interface Picked { readonly id: string; readonly folder?: string }
 
@@ -46,16 +46,16 @@ interface TokenAnswer { access_token?: string; expires_in?: number | string; sco
 interface CodeAnswer { code?: string; scope?: string; error?: string; error_description?: string }
 interface PickerView { setFileIds(ids: string): PickerView; setMode(m: string): PickerView; setMimeTypes(t: string): PickerView; setOwnedByMe(me: boolean): PickerView; setIncludeFolders(on: boolean): PickerView; setParent(folder: string): PickerView }
 interface PickerBuilder {
-  addView(v: PickerView): PickerBuilder; enableFeature(f: string): PickerBuilder; setOAuthToken(t: string): PickerBuilder
+  addView(v: PickerView): PickerBuilder; setOAuthToken(t: string): PickerBuilder
   setDeveloperKey(k: string): PickerBuilder; setAppId(a: string): PickerBuilder; setLocale(l: string): PickerBuilder; setTitle(t: string): PickerBuilder
-  setMaxItems(n: number): PickerBuilder; setCallback(f: (r: { action: string; docs?: readonly { id: string; parentId?: string }[] }) => void): PickerBuilder; build(): { setVisible(v: boolean): void }
+  setCallback(f: (r: { action: string; docs?: readonly { id: string; parentId?: string }[] }) => void): PickerBuilder; build(): { setVisible(v: boolean): void }
 }
 interface GoogleGlobals {
   google?: {
     accounts?: { oauth2: { initTokenClient(o: object): { requestAccessToken(o?: { prompt: string }): void }; initCodeClient(o: object): { requestCode(): void } } }
     picker?: {
       DocsView: new (v: string) => PickerView; PickerBuilder: new () => PickerBuilder
-      ViewId: { DOCS: string }; DocsViewMode: { LIST: string }; Feature: { MULTISELECT_ENABLED: string }; Action: { PICKED: string; CANCEL: string; ERROR: string }
+      ViewId: { DOCS: string }; DocsViewMode: { LIST: string }; Action: { PICKED: string; CANCEL: string; ERROR: string }
     }
   }
   gapi?: { load(name: string, o: { callback(): void; onerror(): void }): void }
@@ -143,9 +143,8 @@ async function pick(o: PickOptions): Promise<readonly Picked[] | null> {
   const views = o.ids ? [view().setFileIds(o.ids.join(','))] : o.folder ? [ofTypes().setParent(o.folder)] : [ofTypes().setOwnedByMe(false), ofTypes().setOwnedByMe(false).setIncludeFolders(true)]
   return new Promise((ok, no) => {
     views.reduce((b, v) => b.addView(v), new p.PickerBuilder())
-      .enableFeature(p.Feature.MULTISELECT_ENABLED).setMaxItems(o.ids?.length ?? 2)
       .setOAuthToken(o.token).setDeveloperKey(o.apiKey).setAppId(o.appId)
-      .setLocale(language.id).setTitle(o.ids?.length === 1 || o.folder ? words.chooseOther : o.ids ? words.chooseBoth : words.chooseShared)
+      .setLocale(language.id).setTitle(o.title)
       .setCallback((r) => {
         if (r.action === p.Action.PICKED) ok((r.docs ?? []).map((d) => ({ id: d.id, ...(d.parentId && { folder: d.parentId }) })))
         else if (r.action === p.Action.CANCEL) ok(null)

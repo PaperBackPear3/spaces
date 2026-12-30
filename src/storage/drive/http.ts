@@ -16,6 +16,7 @@ const PIECE = 8 * 1024 * 1024
 
 export interface DriveFile {
   readonly id: string
+  readonly name?: string
   readonly mimeType: string
   /** Bytes, as text. Folders have none. */
   readonly size?: string
@@ -31,9 +32,9 @@ export interface DriveFile {
   readonly webViewLink?: string
   readonly description?: string
   readonly appProperties?: Readonly<Record<string, string>>
-  readonly permissions?: readonly { readonly id: string; readonly displayName?: string; readonly type: string; readonly deleted?: boolean }[]
+  readonly permissions?: readonly { readonly id: string; readonly displayName?: string; readonly type: string; readonly role?: string; readonly deleted?: boolean }[]
 }
-const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,sha256Checksum,ownedByMe,owners(permissionId),trashed,parents,webViewLink,description,appProperties,permissions(id,displayName,type,deleted)'
+const FIELDS = 'id,name,mimeType,size,createdTime,modifiedTime,headRevisionId,sha256Checksum,ownedByMe,owners(permissionId),trashed,parents,webViewLink,description,appProperties,permissions(id,displayName,type,role,deleted)'
 
 interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean; /** Half of something is an answer too. */ part?: boolean }
 
@@ -210,6 +211,7 @@ export function http(browser: Browser, session: Session | { readonly key: string
     },
     /** The id under which this person appears in `permissions`, and the name and address of their account. */
     me: async () => (await enter()).me,
+    now: () => browser.now(),
     enter,
     /** Not long ago it asked to slow down, even if at the next try it said yes. */
     tired: () => browser.now() - busy < REST,

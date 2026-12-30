@@ -59,13 +59,14 @@ export class FakeDrive {
 
   #role(f: FakeFile, user: string): 'owner' | 'writer' | 'reader' | undefined {
     if (f.owner === user) return 'owner'
-    // whoever owns the folder can do in it what those they let in can do
-    return f.shared.get(user) ?? f.parents.map((p) => this.files.get(p)).map((p) => p && (p.owner === user ? 'writer' : p.shared.get(user))).find(Boolean)
+    // whoever is in a folder is in all that is inside, however deep; and who owns it can do there what those they let in can do
+    return f.shared.get(user) ?? f.parents.map((p) => this.files.get(p)).map((p) => { const r = p && this.#role(p, user); return r === 'owner' ? 'writer' : r }).find(Boolean)
   }
-  #trashed(f: FakeFile): boolean { return f.trashed || f.parents.some((p) => this.files.get(p)?.trashed) }
+  #trashed(f: FakeFile): boolean { return f.trashed || this.#above(f).some((p) => p.trashed) }
+  #above(f: FakeFile): FakeFile[] { return f.parents.flatMap((p) => this.files.get(p) ?? []).flatMap((p) => [p, ...this.#above(p)]) }
 
   #show(f: FakeFile, user: string): object {
-    const people = new Map([[f.owner, 'owner'], ...f.parents.flatMap((p) => [...this.files.get(p)?.shared ?? []]), ...f.shared])
+    const people = new Map([[f.owner, 'owner'], ...this.#above(f).flatMap((p) => [...p.shared]), ...f.shared])
     return {
       id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user, isAppAuthorized: f.granted.has(user), capabilities: { canEdit: this.#role(f, user) !== 'reader' }, owners: [{ permissionId: `p-${f.owner}` }],
       ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}`, sha256Checksum: createHash('sha256').update(f.content).digest('hex'), size: String(f.content.length) }),
@@ -181,8 +182,10 @@ export class FakeDrive {
       assert.ok(Object.keys(f.appProperties).length <= 30, 'at most 30 labels')
       if (m.trashed !== undefined) f.trashed = m.trashed
       const out = q.get('removeParents')?.split(',') ?? [], into = (q.get('addParents')?.split(',') ?? []).map((p) => (p === 'root' ? `root-${user}` : p))
-      f.parents = [...f.parents.filter((p) => !out.includes(p)), ...into]
-      assert.equal(f.parents.length, 1, 'a file has one folder')
+      const now = [...new Set([...f.parents.filter((p) => !out.includes(p)), ...into])]
+      // somebody else has moved it meanwhile
+      if (now.length > 1) return refusal(403, 'cannotAddParent', 'Increasing the number of parents is not allowed')
+      assert.equal(now.length, 1, 'a file has one folder'); f.parents = now
     }
     return Response.json(this.#show(f, user))
   }

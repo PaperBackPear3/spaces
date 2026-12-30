@@ -24,6 +24,8 @@ export interface Ties {
   big(way: string): string | undefined
   /** The link through which a document is only looked at. */
   link(doc: string): string | undefined
+  /** How it is called, if it is known here: for storages where a person sees their own files. */
+  name?(doc: string): string | undefined
 }
 
 /**
@@ -100,6 +102,11 @@ export interface StorageProvider {
   sizes?(): Promise<ReadonlyMap<string, number>>
   /** For files too big for a device. Without it they are refused. */
   readonly large?: Large
+  /**
+   * For storages where the pictures and files of a document are opened to a person apart from it. `hidden`: there may be some, and this person has not asked for them yet; it asks nothing to anybody.
+   * `ask`: called from a tap, it asks for all those of that document, once for ever. False when the person changed their mind. Until then what they add stays on their device. Without it they are simply there.
+   */
+  readonly photos?: { hidden(doc: string): boolean; ask(doc: string): Promise<boolean> }
   /** Short labels next to a document, for whoever is in it now (ports/live.ts). Only for storages that can share. */
   board?(id: string): Board
   /** What our server needs to ask this storage whether I may be in a document (ports/hands.ts). Only for storages that can share, and that the server knows. */

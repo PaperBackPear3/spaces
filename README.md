@@ -2,7 +2,7 @@
 
 [![Versione online](https://img.shields.io/github/v/release/PaperBackPear3/spaces?label=online)](https://paperbackpear3.github.io/spaces/) · [novità](CHANGELOG.md)
 
-Una mappa a tutto schermo dei tuoi spazi: da soli, in due o in gruppo. Dentro ci metti note, foto, link, disegni, giochini e un calendario. Si zooma per entrare, si trascina per spostarsi, e niente popup.
+Una mappa a tutto schermo dei tuoi spazi: da soli, in due o in gruppo. Dentro ci metti note, foto, link, disegni, giochini, un calendario e le cose da fare. Si zooma per entrare, si trascina per spostarsi, e niente popup.
 
 Funziona nel browser di telefoni, foldable, tablet e computer. Si può mettere nella schermata Home e usare senza rete.
 
@@ -27,13 +27,14 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | L'interno di uno spazio si vede già da fuori                         |                                                      |
 | Note, foto, file, link, disegni, dump                                | Storie a più mani, feed                              |
 | Tris, Forza 4, Quadretti, in due, anche a distanza di giorni         | [Giochi in più di due](src/games/README.md), carte   |
-| Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
+| Calendario: si scrive sui giorni, e ognuno segna i suoi              | Orari, promemoria, cose che si ripetono              |
+| Cose da fare, con un giorno e chi le fa: sono anche sul calendario   |                                                      |
 | Profilo, copia di sicurezza, uso senza rete                          | Notifiche                                            |
 | Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
 | "Come funziona": una mappa per provare, un passo alla volta, con un dito che mostra dove toccare |                             |
 | PDF, Word, Excel, foto dell'iPhone, zip, audio e video si aprono senza uscire | PowerPoint                                 |
 | Condivisione con Google Drive                                        | I file oltre 10 MB, provati solo con un Drive finto  |
-| Con [un piccolo server](docs/server.md), facoltativo: Drive resta collegato e si vedono le mani degli altri, **provato solo con un Google finto** | Chat |
+| Con [un piccolo server](docs/server.md), facoltativo: Drive resta collegato e si vedono subito le mani degli altri e quello che fanno, **provato solo con un Google finto** | Chat |
 
 ## Ogni azione costa il minimo di tocchi
 
@@ -74,12 +75,12 @@ Pochi pezzi con un confine chiaro. Ogni parte che può avere più versioni (arch
 | [src/core](src/core)             | Documenti, unione delle modifiche, salvataggio       |
 | [src/storage](src/storage)       | Dove stanno i dati: dispositivo, Google Drive        |
 | [src/games](src/games)           | I giochi                                             |
-| [src/content](src/content)       | Note, foto, link, disegni, calendario                |
+| [src/content](src/content)       | Note, foto, link, disegni, calendario, cose da fare  |
 | [src/themes](src/themes)         | Gli aspetti, e di cosa sono fatti                    |
 | [src/languages](src/languages)   | Tutti i testi, in italiano e in inglese              |
 | [src/map](src/map)               | La mappa: gesti, zoom, disegno                       |
 | [src/ui](src/ui)                 | Tasti e pannelli                                     |
-| [src/hands](src/hands)           | Le mani degli altri, dal vivo                        |
+| [src/hands](src/hands)           | Le mani degli altri e quello che fanno, dal vivo     |
 | [server](server)                 | Il server facoltativo, su Cloudflare                 |
 | [tests](tests)                   | Le prove e le regole per consegnare un lavoro        |
 | [tasks](tasks)                   | Una scheda per ogni lavoro, con i criteri            |
@@ -100,7 +101,7 @@ La mappa può passare a WebGL (PixiJS) se un giorno serve: `npm run measure` dic
 
 ## Dove stanno i dati
 
-Sul dispositivo, subito e sempre. Google Drive è facoltativo: si collega dal profilo e serve per ritrovare la mappa su un altro dispositivo e per condividere. Non c'è un nostro server: la pagina parla direttamente con Google, e vede solo i file che ha creato lei o che le hai dato tu.
+Sul dispositivo, subito e sempre. Google Drive è facoltativo: si collega dal profilo e serve per ritrovare la mappa su un altro dispositivo e per condividere. La pagina parla direttamente con Google, e vede solo i file che ha creato lei o che le hai dato tu. [Il nostro server](docs/server.md), se c'è, non conserva niente: tiene attivo il collegamento e passa agli altri nello spazio le mani e quello che è appena cambiato, chiuso in modo che non possa leggerlo. Tutto quello che esce è in [docs/privacy.md](docs/privacy.md).
 
 Finché Drive non è collegato, cancellare i dati del browser cancella tutto, e Safari può farlo da solo dopo sette giorni senza visite se l'app non è nella schermata Home. Dal profilo si scarica una copia.
 

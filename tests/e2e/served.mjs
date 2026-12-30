@@ -21,7 +21,7 @@ export const test = base.extend({
   },
   person: async ({ browser, drive, google, site, server, hasTouch, viewport }, use) => {
     const contexts = [], problems = []
-    await use(async (user, hash = '', { problemsAllowed = false, before = false, waiting: _, ...options } = {}) => {
+    await use(async (user, hash = '', { problemsAllowed = false, before = false, changes = true, waiting: _, ...options } = {}) => {
       const who = { user, windows: [] }
       const context = await browser.newContext({ hasTouch, viewport, baseURL: site, serviceWorkers: 'block', locale: 'it-IT', ...options }); contexts.push(context)
       await context.exposeFunction('__window', (w) => { who.windows.push(w) })
@@ -40,7 +40,9 @@ export const test = base.extend({
       // the address is written in the page when it is built: here it becomes the one of this test
       await context.route(`${site}/assets/*.js`, async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replaceAll('http://server.invalid', server.url) }) })
       // a server that is not up to date yet: it does not say that it carries news
-      if (before) await context.route(`${server.url}/hands/ticket`, async (r) => { const a = await r.fetch(), { news: _, ...rest } = await a.json(); await r.fulfill({ response: a, json: rest }) })
+      if (before) await context.route(`${server.url}/hands/ticket`, async (r) => { const a = await r.fetch(), { news: _, changes: __, ...rest } = await a.json(); await r.fulfill({ response: a, json: rest }) })
+      // the one of 0.8.0: it carries the word, not the changes
+      if (!changes) await context.route(`${server.url}/hands/ticket`, async (r) => { const a = await r.fetch(), { changes: _, ...rest } = await a.json(); await r.fulfill({ response: a, json: rest }) })
       // counted, because there must be none: two devices in touch would know each other's address
       await context.addInitScript(() => { const Real = RTCPeerConnection; window.__calls = 0; window.RTCPeerConnection = class extends Real { constructor(c) { super(c); window.__calls++ } } })
       // what goes out to the server, with the size of nothing: only how many and what
@@ -76,13 +78,13 @@ export async function together({ person, drive }, options = {}) {
   await anna.tap(anna.button('Condividi'))
   const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Vedi o togli persone su Drive'))])
   await tab.waitForURL('https://drive.google.com/**'); await tab.close()
-  const files = [...drive.files.values()], folder = files.find((f) => f.mimeType.includes('folder')), inside = files.filter((f) => f.parents.includes(folder.id))
+  const files = [...drive.files.values()], folder = files.find((f) => f.appProperties.kind === 'folder'), inside = files.filter((f) => f.parents.includes(folder.id))
   drive.share(folder.id, 'bea')
-  const id = (end) => inside.find((f) => f.name.endsWith(end)).id, bea = await person('bea', `#invite=drive.${id('.json')}.${id('.pack')}`, options)
+  const id = (kind) => inside.find((f) => f.appProperties.kind === kind).id, bea = await person('bea', `#invite=drive.${id('doc')}.${id('pack')}`, options)
   await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Vacanza')
   // Anna learns that somebody came in at the next look at all her spaces
   if (!options.waiting) await expect(async () => { await anna.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); expect((await anna.space('Vacanza')).shared).toBe(true) }).toPass({ timeout: 8000 })
-  return { anna, bea, folder: folder.id, doc: id('.json') }
+  return { anna, bea, folder: folder.id, doc: id('doc') }
 }
 /** The others' hands, as they are on this screen. */
 export const handsOn = (who) => who.page.locator('#hands > div')

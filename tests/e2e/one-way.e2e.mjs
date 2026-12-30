@@ -59,9 +59,9 @@ people('one way: a tool has its Done, the invitation too', async ({ person }, in
 test('one way: paste is in the menu only where it pastes', async ({ hands, page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']); await page.evaluate(() => navigator.clipboard.writeText('incollato in quel punto'))
   const menu = page.locator('#menu > *'), paste = page.locator('#menu').getByRole('button', { name: 'Incolla', exact: true })
-  await hands.enter('Vacanza'); await hands.tap(hands.button('Aggiungi')); await expect(menu).toHaveCount(8); await expect(paste).toHaveCount(0); await expect(hands.button('Incolla dagli appunti'), 'it is right beside').toBeVisible(); await page.keyboard.press('Escape')
-  await hands.button('Aggiungi').focus(); await page.keyboard.press('Enter'); await expect(menu).toHaveCount(8); await page.keyboard.press('Escape')
-  const p = await hands.emptySpot({ inside: true }); await hands.twice(p); await expect(menu).toHaveCount(9); await hands.tap(paste)
+  await hands.enter('Vacanza'); await hands.tap(hands.button('Aggiungi')); await expect(menu).toHaveCount(9); await expect(paste).toHaveCount(0); await expect(hands.button('Incolla dagli appunti'), 'it is right beside').toBeVisible(); await page.keyboard.press('Escape')
+  await hands.button('Aggiungi').focus(); await page.keyboard.press('Enter'); await expect(menu).toHaveCount(9); await page.keyboard.press('Escape')
+  const p = await hands.emptySpot({ inside: true }); await hands.twice(p); await expect(menu).toHaveCount(10); await hands.tap(paste)
   await expect.poll(async () => (await hands.thing('incollato in quel punto'))?.in).toBe('Vacanza'); const n = await hands.thing('incollato in quel punto'); expect(Math.hypot(n.x - p.x, n.y - p.y)).toBeLessThan(3)
   if (!hands.touch) { await page.keyboard.press('Escape'); const q = await hands.emptySpot({ inside: true }); await page.mouse.click(q.x, q.y, { button: 'right' }); await expect(paste).toBeVisible() }
 })

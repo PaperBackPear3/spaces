@@ -1,6 +1,7 @@
 import type { Example } from '../ports/language.ts'
 import type { StorageProvider } from '../ports/storage.ts'
 import { Clock, newDoc, write, type Doc, type Json } from '../core/document.ts'
+import { dayOfDate } from '../content/lines.ts'
 import { DUMP, MAP } from '../map/scene.ts'
 import { memory } from './memory.ts'
 
@@ -39,6 +40,15 @@ export function demo(e: Example): StorageProvider {
   space(recipes.name, 300, 95, 150, '#d3e8ae', 1, [note(-0.3, 0.1, 0.34, recipes.pasta), link(0.3, 0.06, 0.34, recipes.bread)], [[recipes.sweets, 0, -0.4, 0.24, '#fbc2dc', [note(0, 0, 0.4, recipes.tiramisu, 1)]]])
   space(city.name, -350, 170, 140, '#d6c6f6', 0, [note(-0.2, -0.1, 0.4, city.lamp)])
   space(mess.name, -170, 420, 130, '#fbc2dc', 1, [note(-0.3, -0.14, 0.32, mess.lol, 1), note(0.3, 0.14, 0.32, mess.bulbs)])
+  // what has a day is always around today. With names of their own: the others keep theirs, and so their shapes
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return dayOfDate(d) }
+  const lines = (l: readonly (readonly [text: string, day?: number, todo?: boolean, ...who: string[]])[]): Values => Object.fromEntries(l.flatMap(([text, n, todo, ...who], i): [string, Json][] => [[`line_l${i}`, text], [`order_l${i}`, i + 1], ...(n === undefined ? [] : [[`day_l${i}`, day(n)] as [string, Json]]), ...(todo === undefined ? [] : [[`todo_l${i}`, todo] as [string, Json]]), ...who.map((p): [string, Json] => [`with_l${i}_${p}`, true])]))
+  const more = (name: string, i: number, v: Values) => { const { doc } = docs.find((d) => d.doc.objects[d.doc.id]!['name']![0] === name)!; write(doc, clock, `more${i}`, { parent: doc.id, ...v }) }
+  const calendar = docs.flatMap(({ doc }) => Object.keys(doc.objects).filter((k) => doc.objects[k]!['type']![0] === 'calendar').map((k) => [doc, k] as const))[0]!
+  write(calendar[0], clock, calendar[1], lines([[h.deposit, 0, true, 'p0'], [h.ferry, 4, false, 'p0', 'p1', 'p2', 'p3'], [h.dinner, 6, false]]))
+  more(recipes.name, 1, { type: 'todo', x: -0.12, y: 0.52, w: 0.36, title: recipes.shopping, ...lines([[recipes.flour, 1, true, 'p0'], [recipes.cheese, 2, true, 'p1']]) })
+  more(city.name, 2, { type: 'todo', x: 0.3, y: 0.24, w: 0.4, title: city.book, ...lines([[city.reread, -1], [city.title, 0], [city.reader]]) })
+  more(mess.name, 3, { type: 'game', game: 'connect4', x: -0.16, y: 0.5, w: 0.32, m0_0: 3, s0_0: 'p1' })
   fill(map, DUMP, [note(0, 0, 1, dump.rain), note(0, 0, 1, dump.dentist, 2)])
   return memory([{ doc: map, people: [{ id: 'p0', name: e.you, me: true }] }, ...docs])
 }

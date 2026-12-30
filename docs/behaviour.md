@@ -8,7 +8,7 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 
 | Gesto | Cosa fa, sempre |
 |---|---|
-| **Un tocco** | La usa: uno spazio si apre, un calendario si segna. Se non c'è niente da usare, mostra le azioni attorno |
+| **Un tocco** | La usa: uno spazio si apre, il giorno di un calendario anche. Se non c'è niente da usare, mostra le azioni attorno |
 | **Due tocchi** | La prima delle sue azioni |
 | **Tieni premuto**, o tasto destro | Le azioni attorno: quattro, cinque per uno spazio che si può condividere e per una foto o un disegno storti. La prima è la principale, l'ultima la toglie |
 | **Trascina** (con il dito dopo aver tenuto premuto, con il mouse subito) | La sposta |
@@ -19,7 +19,7 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 | **Trascina il vuoto**, pizzica, rotella | Muove la mappa, avvicina e allontana |
 | **Annulla** | Riporta indietro l'ultima modifica, per 30 secondi |
 | **Esc** | Un passo indietro: chiude quello che è aperto, poi esce dallo spazio |
-| **La X** in alto a destra | Chiude una pagina: dump, profilo, file aperto. È sempre in vista |
+| **La X** in alto a destra | Chiude una pagina: dump, profilo, agenda, file aperto. È sempre in vista |
 | **Fatto** | Chiude uno strumento: disegno, la propria forma, scrittura, la matita, scelta di più cose, invito |
 
 - ✓ [one way: a page has the X] [one way: a tool has its Done]
@@ -39,12 +39,13 @@ Due conseguenze:
 | **Spazio** | Entra | Entra | Apri · Fissa (se lo è già: Sgancia) · Modifica · Condividi · Elimina (se è condiviso, o solo da guardare: Togli) |
 | **Nota** | Azioni | Scrive | Scrivi · Modifica · Copia · Elimina |
 | **Link** | Azioni | Apre il sito | Apri · Copia · Modifica · Elimina |
-| **Foto** | Azioni | Avvicina | Avvicina · Scarica · Modifica · Elimina |
+| **Foto** | Azioni. Se è ancora da chiedere, la chiede | Avvicina | Avvicina · Scarica · Modifica · Elimina |
 | **Disegno** | Azioni | Avvicina | Avvicina · Modifica · Elimina |
 | **File** | Azioni | Lo apre a tutto schermo. Se non si sa leggere, lo scarica | Apri (se si sa leggere) · Scarica · Modifica · Elimina |
 | **File grande**, sopra i 10 MB | Azioni | Apre la pagina di Drive dove sta | Apri · Modifica · Elimina |
 | **Gioco** | Azioni. Dopo **Gioca**, fa la mossa | Gioca | Gioca · Rigioca · Modifica · Elimina |
-| **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Modifica · Elimina |
+| **Calendario** | Apre il giorno. Se è piccolo, prima si avvicina | Apre il giorno | Oggi · Modifica · Elimina |
+| **Da fare** | Sul cerchio, spunta la riga. Altrove, azioni | Scrive | Scrivi · Copia · Modifica · Elimina |
 
 **Condividi** c'è solo sugli spazi della mappa, con Drive collegabile: quelli dentro seguono lo spazio che li contiene [share: also from around a space of the map].
 
@@ -122,13 +123,17 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 | **Matita** | Modifica quello che è scelto o, se non è scelto niente, il posto in cui sei: vedi [La matita](#mattonelle-e-aspetti) | |
 | **Condividi** | Un campo per l'email: Invio manda l'invito, per modificare. "Copia il link" lascia solo guardare | "Chiudi il link", se è aperto |
 | **Profilo** | Impostazioni | |
+| **Agenda**, sotto il profilo, quando c'è qualcosa | Apre le cose da fare e i giorni di tutti gli spazi. Il numero dice quante aspettano me, in ritardo o per oggi | |
 | **Entra in uno spazio condiviso**, sulla mappa vuota di chi è collegato, e nelle impostazioni | Si scelgono i file dello spazio tra quelli condivisi da altri, e si entra | |
 | **Come funziona**, sulla mappa vuota, in mezzo, e nelle impostazioni | Apre la mappa per provare, dove si impara facendo: una pagina sua, come la mappa di esempio | |
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
 - L'invito si chiude con Fatto, toccando la mappa, con Esc o toccando di nuovo Condividi [invite by email: a wrong address is said at once]
 - ✓ "Come funziona" non si apre da sola. Sta sulla mappa finché è vuota, appena sopra "Entra in uno spazio condiviso", e nessuno dei due si sposta quando arriva l'altro. Con un archivio collegato aspetta il primo giro, come quello [learn: one tap from the empty map and from the settings] [learn: the button is only on an empty map] [learn: with a storage connected the button waits for the first round]
-- Chi è invitato entra anche senza il link [invite: found from the empty map, with no link] [invite: found from the settings, also before connecting]. Con un file solo si prosegue, e chi si ferma a metà riprende da lì [invite: one file is enough to go on] [invite: stopped halfway, one goes on from there]
+- Chi è invitato entra anche senza il link [invite: found from the empty map, with no link] [invite: found from the settings, also before connecting]. Si sceglie una cosa sola, con il nome dello spazio [invite: one thing to choose]. Chi chiude la finestra senza scegliere riprova da lì [invite: nothing ticked, one goes on from there]
+- **Le foto degli altri si chiedono una volta per spazio.** Al loro posto c'è "Mostra foto": un tocco apre la scelta di quel file, e arrivano tutte. Senza foto il tasto non c'è [invite: photos are asked for once, and only if there are any]. Chi le aveva già non vede niente di nuovo [invite: who was in has the photos already]
+- Prima di averle chieste, chi scrive nello spazio non le tocca. Al posto di "Foto o file" il + dice "Mostra foto". Un file trascinato o incollato aspetta quella scelta, e uno spazio con foto non ancora viste non si porta altrove [invite: without the photos nothing of them is lost]
+- Su Drive è tutto nella cartella "spaces" [folder: everything is in one place], anche quello che c'era prima, se è solo mio: quello che altri possono già aprire resta dov'è [folder: what was there moves in, also after a stop]. Chi è invitato vede solo il suo spazio [folder: sharing one space shows only that one], chi c'era resta [folder: who was in stays in], e la cartella si può spostare o rinominare [folder: moved by hand it is still found]
 - Un invito a un altro file per uno spazio che si ha già viene rifiutato: lo si dice, non cambia niente e non viene riproposto [invite: to another file for a space I am in, it is refused and nothing changes]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
 
@@ -138,7 +143,7 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 - ✓ [here: in a shared space it says who else is there, elsewhere nobody]
 
-**Quello che fanno gli altri.** Se siamo nello stesso spazio nello stesso momento, con il [server](server.md), una nota o una mossa dell'altra persona compare da sola in due o tre secondi, anche mentre la sta ancora scrivendo. Senza il server, o con più riquadri aperti, in una ventina [live: a note, and what is changed in it] [live: with a server of before everything goes on as before].
+**Quello che fanno gli altri.** Se siamo nello stesso spazio nello stesso momento, con il [server](server.md), una nota o una mossa dell'altra persona compare quasi subito, anche mentre la sta ancora scrivendo. Le foto e i file compaiono quando sono caricati, e la prima modifica dopo che qualcuno è entrato o è stato tolto può metterci qualche secondo. Senza il server, o con più riquadri aperti, in una ventina [live: a note, and what is changed in it] [live: what one does is seen before it is saved, and the server cannot read it] [live: with a server of before everything goes on as before].
 
 **Giocare.** Un gioco si prende e si sposta come tutto il resto, senza fare mosse per sbaglio. Con **Gioca** i tocchi diventano mosse, e un bordo lo mostra; finisce toccando altrove, aprendo la matita, con Esc o uscendo. Appena aggiunto, o dopo Rigioca, si gioca subito [games: a tap picks it up, and only Play makes taps into moves].
 
@@ -149,6 +154,25 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 - ✓ [hands: each sees the hand of the other move, with the name] [hands: a hand takes no tap, goes with the map and fades when still] [hands: nothing leaves while alone, hidden or only looking] [hands: with several panes there are none, and nothing leaves]
 
 ## Le pagine
+
+**Agenda**
+
+Le cose da fare e i giorni di tutti gli spazi, in un pannello piccolo sulla mappa: in ritardo, oggi, i prossimi giorni, senza giorno. Di ognuna si legge che cos'è, quando, chi c'è sopra e in quale spazio sta. Anche un gioco in cui tocca a me.
+
+| Gesto | Cosa fa |
+|---|---|
+| Un tocco su una riga | Chiude l'agenda e va a quella scheda, che per un momento ha il bordo acceso. Di un calendario si apre anche il giorno, e il mese si gira solo qui |
+| Un tocco sul cerchio | La spunta, o toglie la spunta. Resta dov'è finché non si chiude, e Annulla la riporta |
+| **Di tutti** | Mostra anche quelle degli altri. Un altro tocco, e tornano solo le mie |
+| La X, Esc, un tocco sulla mappa, o di nuovo il bottone | La chiude |
+
+- **Le mie** sono quelle su cui ci sono io e quelle su cui non c'è nessuno. Se non ce ne sono, si vedono quelle di tutti. Il numero conta solo quelle su cui ci sono io e, negli spazi dove sono da solo, quelle di nessuno: altrimenti in un gruppo non scenderebbe mai.
+- Non ci sono: le cose già fatte, quelle eliminate, il dump, gli spazi che non ho più, i "Ci sono" senza niente di scritto. Una nota su un giorno passato è finita: in ritardo è solo una cosa da fare.
+- Di uno spazio che posso solo guardare si vedono in "Di tutti", non contano nel numero e non si spuntano.
+- ✓ [agenda: the button is there when there is something, with how much is for today] [agenda: on a map with nothing to do there is no button] [agenda: left open for a night, it knows it is another day] [agenda: late, today, the next days, and what has no day] [agenda: mine first, and those of everybody with one tap]
+- ✓ [agenda: ticked right there, and undone] [agenda: a tap on a row goes to that thing @layout] [agenda: on a calendar the day opens too @layout] [agenda: a calendar turns to the right month, only here] [agenda: from inside one space to inside another] [agenda: a game that waits for me] [agenda: with several panes open]
+- ✓ [agenda: what is there and what is not] [agenda: what others have written is only words] [agenda: three ways out] [agenda: with the keyboard] [agenda: it fits every screen @layout]
+- ✓ Gli spazi chiusi non si leggono per saperlo: si tiene da parte un elenco breve di ognuno [agenda: the closed spaces are known without reading them] [agenda: a space never listed is read once, when nothing moves]. Chi arriva dopo sullo stesso dispositivo non vede mai quelle di chi c'era prima [agenda: who comes next never sees what was of somebody else]
 
 **Dump**
 
@@ -392,9 +416,33 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 - ✓ [here: a look for one space only] [here: the place gives the shape, the space what it is made of] [here: what is inside follows] [here: tiles in a free map, and the other way round] [here: one tap takes it back, and so does undo] [here: it goes along when the space is moved]
 - ✓ [here: everybody in it sees it, from outside too] [here: my own way, for me only] [here: taking it] [here: a space to look at keeps its look]
 
+## Giorni e cose da fare
+
+Un giorno del calendario e un elenco "Da fare" si scrivono nello stesso foglio: in basso con il dito, di lato con il mouse. Si chiude con Fatto, Esc o un tocco sul vuoto.
+
+| Gesto | Cosa fa |
+|---|---|
+| **Scrivi** e Invio | Aggiunge una riga e passa alla successiva. Su un giorno è una nota, con la spunta accesa è una cosa da fare |
+| **Il cerchio** a sinistra | La spunta: va in fondo, pallida, con la faccia di chi l'ha fatta |
+| **Le parole** | Aprono la riga: testo, giorno (Oggi, Domani, un altro), persone, Elimina. La tastiera aspetta che si tocchi il testo |
+| **Il mio cerchio** a destra, solo dove si è in più di uno | Mi mette sulla riga, e mi toglie |
+| **Trascina** (con il dito dopo aver tenuto premuto, con il mouse subito), o Alt e le frecce | Cambia l'ordine |
+| **Ci sono**, accanto alla data | Vale per tutto il giorno: serve a trovarne uno che vada bene a tutti |
+
+Senza parole, sulla scheda, nel foglio e nel mese:
+- il mio colore dietro una riga: ci sono io. Nel mese piccolo l'angolo del giorno è pieno; se ci sono solo altri è vuoto; se è tutto fatto è pallido;
+- un "!" tondo: il giorno è passato e non è fatta.
+
+Una riga con un giorno è una sola, scritta sulla sua scheda: si vede su tutti i calendari dello stesso spazio, e la spunta è la stessa. Quella scritta su un calendario non può restare senza giorno, perché non si vedrebbe da nessuna parte.
+
+- ✓ [days: one tap opens a day, and the keyboard waits] [days: written, Enter, and the next one] [days: a note, or something to do] [days: from one day to another, and out] [days: my mark is inside the day, and those already there count]
+- ✓ [to do: two taps and you write] [to do: one tap ticks it, and it goes to the bottom] [to do: a line is changed, or taken away] [to do: put in order by dragging] [to do: a line gets a day] [to do: a new card covers nothing] [to do: a full list says so, and loses nothing] [to do: in the dump it is the same list]
+- ✓ [days: a line of a list is on its day, and a tick is one] [days: moved to another day, and never left without one] [days: late is seen, and only until it is done] [days: who is on a line, me with one tap] [days: with the keyboard]
+- ✓ [days: two people at once lose nothing] [days: one writes while the other changes the rest] [days: who has left stays on the lines they were on] [days: from a link one reads and changes nothing]
+
 ## Eccezioni, con il motivo
 
-- **Calendario, e gioco dopo Gioca:** due tocchi sono due segni o due mosse. Aspettare per capire se arriva il secondo renderebbe lento il gioco.
+- **Il cerchio di una cosa da fare, e gioco dopo Gioca:** due tocchi sono due spunte o due mosse. Aspettare per capire se arriva il secondo renderebbe lento il gioco.
 - **Tasto destro su un punto vuoto:** apre sempre il menu, anche se tenere premuto fa altro. Con il mouse è quello che ci si aspetta.
 - **Uno spazio non va nel dump:** il dump tiene cose singole. *Oggi, lasciato su quel bottone, finisce sulla mappa lì sotto.*
 - **Uno spazio condiviso non entra in un altro:** cambierebbe chi lo vede [move space: a shared one stays where the others see it].

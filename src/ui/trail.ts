@@ -1,4 +1,4 @@
-import type { Doc } from '../core/document.ts'
+import { LOCK, type Doc } from '../core/document.ts'
 import type { Step, Store } from '../core/store.ts'
 
 /** One thing changed: which, of what kind, which of its fields and when each was written. Never what is in them. */
@@ -29,6 +29,7 @@ export function trail(store: Store, me: string, where: () => string | null, { se
     const first = !known.has(id), seen = known.get(id) ?? new Map<string, string>(), mine: Touched[] = [], others: Touched[] = []
     known.set(id, seen)
     for (const [o, all] of Object.entries((d as Doc).objects)) {
+      if (o === LOCK) continue
       const here: Record<string, string> = {}, there: Record<string, string> = {}
       for (const [k, v] of Object.entries(all)) {
         const key = `${o}.${k}`, is = JSON.stringify(v[0])

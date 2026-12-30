@@ -9,6 +9,7 @@ The infinite map.
 - `gestures.ts`: from pointers to tap, hold, drag, pan, pinch. It knows nothing about the map.
 - `tiles.ts`: where the spaces are when they fit one against the other: their order, how they move, which edge is under the finger. `pack.ts` is the arithmetic of it, from sizes to rectangles.
 - `glimpse.ts`: what of a closed space shows from outside: which things, where, and the short summary kept for when it has not been read.
+- `outside.ts`: what is to be done in every space, for the agenda: asked to each thing that is on the map, checked because others write it too, put in order of day, and kept aside for the spaces that have not been read.
 - `pins.ts`: the spaces one keeps at hand: which ones, in what order, and where one was in each.
 - `opening.ts`: a space that opens like a round window over the place one was in.
 - `throw.ts`: whether what was in the hand has been put down or thrown away.
@@ -16,7 +17,7 @@ The infinite map.
 - `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
 - `big.ts`: which document each of my big files is with, written on my map, where nobody else writes. A card may come from anybody, so by itself it moves nothing of mine.
 - `ties.ts`: which far file is which space, written on my map for the same reason. It goes with me on every device; a restored copy does not bring it, because it may come from somebody else.
-- `transplant.ts`: copies a space with everything inside to another document, when it is dragged in or out of another one, or when mine has to be told apart from that of somebody else.
+- `transplant.ts`: copies a space with everything inside to another document, when it is dragged in or out of another one, or when mine has to be told apart from that of somebody else. It refuses when the pictures of either side have not been asked for yet: they would be lost on the way.
 - `stills.ts`: pictures of names, cards and crayon, shown in their place only while the view moves, within a memory budget.
 - `images.ts`: pictures as big as they are seen, within a memory budget, each one of its document: the same reference elsewhere is another picture; and making them lighter before they travel.
 

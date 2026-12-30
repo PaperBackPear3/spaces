@@ -24,7 +24,7 @@ test('leaving: one tap, and it is like the first time; signing in brings everyth
   const anna = await alone(person, baseURL), first = await kept(anna.page); await put(anna, lived()); await connect(anna)
   await anna.tap(await anna.space('Orto')); await file(anna, 'mare.png', await anna.page.screenshot()); await expect.poll(async () => (await anna.thing('mare.png'))?.in).toBe('Orto')
   await file(anna, 'film.zip', Buffer.alloc(11 * 1024 * 1024, 7)); await expect.poll(async () => (await anna.thing('film.zip'))?.in, { timeout: 15_000 }).toBe('Orto')
-  const hash = await openLink(anna); await sync(anna); const folder = [...drive.files.values()].find((f) => f.mimeType.includes('folder')); drive.share(folder.id, 'bea')
+  const hash = await openLink(anna); await sync(anna); const folder = [...drive.files.values()].find((f) => f.appProperties.kind === 'folder'); drive.share(folder.id, 'bea')
   const bea = await alone(person, baseURL, 'bea', hash.replace('#look=', '#invite=')); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto')
   await bea.tap(bea.button('Aggiungi')); await bea.tap(bea.button('Scrivi')); await bea.page.keyboard.type('porto io la zappa'); await bea.page.getByLabel('Testo della nota').blur(); await sync(bea)
   await expect(async () => { await sync(anna); expect((await anna.thing('porto io la zappa'))?.in).toBe('Orto') }).toPass({ timeout: 8000 })
@@ -115,7 +115,7 @@ test('leaving: the last copy of a space whose link is closed is said', async ({ 
   for (const f of drive.files.values()) f.shared.delete('anyone')
   await openSettings(bea); await bea.tap(out(bea)); await expect(said(bea)).toContainText('Orto: il link è stato chiuso, e questa è l’ultima copia'); expect((await kept(bea.page)).docs).toEqual([ORTO, 'map'])
   // while it is open, it comes back with the map
-  for (const f of drive.files.values()) if (f.mimeType.includes('folder')) drive.share(f.id, 'anyone', 'reader')
+  for (const f of drive.files.values()) if (f.appProperties.kind === 'folder') drive.share(f.id, 'anyone', 'reader')
   await bea.tap(bea.button('Chiudi le impostazioni')); await openSettings(bea); await leave(bea); await connect(bea); await expect.poll(async () => (await bea.space('Orto'))?.path, { timeout: 20_000 }).toBe('Orto')
   await bea.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await expect.poll(async () => (await kept(bea.page)).docs, { timeout: 20_000 }).toEqual([ORTO, 'map'])
 })
@@ -171,7 +171,8 @@ test('leaving: who comes next plays and marks as themselves, also coming in with
   const mark = async (name) => {
     await who.hold(await who.emptySpot()); await who.tap(who.page.getByLabel('Nome dello spazio')); await who.page.keyboard.type(name); await who.page.keyboard.press('Enter')
     await who.tap(who.button('Aggiungi')); await who.tap(who.button('Calendario'))
-    await expect(async () => { const c = (await who.state()).items.find((i) => i.type === 'calendar'); if (!(await marked()).length) await who.tap({ x: c.x, y: c.y + c.h * 0.12 }); expect(await marked()).toHaveLength(1) }).toPass({ timeout: 6_000 })
+    await expect(async () => { const c = (await who.state()).items.find((i) => i.type === 'calendar'); if (!await who.page.locator('#lines').isVisible()) await who.tap({ x: c.x, y: c.y + c.h * 0.12 }); await expect(who.page.locator('#lines')).toBeVisible({ timeout: 500 }) }).toPass({ timeout: 6_000 })
+    await who.tap(who.button('Ci sono')); await expect.poll(marked).toHaveLength(1); await who.page.keyboard.press('Escape')
     const [by] = await marked(); await sync(who); await sync(who); return by
   }
   await connect(who); expect(await mark('Uno')).toBe('p-anna')
@@ -194,5 +195,6 @@ test('leaving: who marks a day as soon as the page opens is already themselves',
   // with what draws the calendar already here: until then a tap only picks it up
   await who.page.reload(); await who.page.waitForFunction(() => window.spaces?.state().items.some((i) => i.type === 'calendar' && /giorn/.test(i.text))); await who.settle(); const c = await calendar()
   await who.page.mouse.click(c.x, c.y + c.h * 0.12); expect(await who.page.evaluate(() => window.__told ?? 0), 'it is not known yet').toBeLessThan(2); expect(await by()).toEqual([])
+  await who.button('Ci sono').click({ timeout: 10_000 })
   await expect.poll(by, { timeout: 10_000 }).toEqual(['p-anna'])
 })

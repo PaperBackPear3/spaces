@@ -39,3 +39,24 @@ Chi è invitato deve scegliere due file dai nomi tecnici. Scegliere la cartella 
 Spostare i file degli spazi degli altri: stanno sul Drive di chi li ha creati, e non compaiono nella mia cartella "spaces".
 
 Aprire uno spazio da Drive con "Apri con": Google lo permette alle app che chiedono il permesso `drive.install`. Potrebbe togliere anche l'unica scelta rimasta, ma prima va provato con account veri.
+
+**Spostare gli spazi già condivisi.** Per ora restano dove sono: Google non dice se chi è stato invitato resta dentro dopo uno spostamento, e rimetterli a posto non gli ridarebbe l'accesso. La pagina di prova (`tests/real`, pulsante 5) lo chiede a Google con due account e risponde SÌ o NO. Se è SÌ, si mette `SHARED_MOVES` a `true` in `src/storage/drive/places.ts`: le prove girano già in tutti e due i modi.
+
+Mettere nella cartella anche una seconda mappa fatta dalla 0.8.0: da lì non la troverebbe, e ne farebbe una terza.
+
+Quando le foto rimaste sul dispositivo partono tardi, dopo "Mostra foto" (`opened()`), gli altri non vengono avvisati: le vedono al loro giro. E una foto segnata come non arrivata resta così finché l'app non si riapre.
+
+## Come è andata
+
+- **La mappa di chi c'era già entra dopo due settimane.** La 0.8.0 non trova una mappa che sta in una cartella e ne farebbe un'altra: così c'è il tempo di riaprire l'app su ogni dispositivo. Gli spazi solo miei si spostano subito. Se una seconda mappa nasce lo stesso, si legge insieme alla prima e non ci si scrive mai: provato con la 0.8.0 vera, non si perde niente e niente di cancellato torna.
+- **Un video grande si aggiunge anche senza aver chiesto le foto**, ma la sua scheda resta senza copertina: non vale la pena di fermarsi per quella.
+- **Scoperto facendo le prove:** quando Drive diceva che uno spazio era cambiato, chi era lì insieme a un altro poteva non leggerlo subito, e se guardava spesso non lo leggeva affatto. Era così già nella 0.8.0.
+
+## Novità
+
+- it: Su Drive è tutto in una cartella sola, «spaces», e ogni spazio ha la sua. Gli spazi solo tuoi che c'erano già ci entrano da soli
+- it: Chi è invitato sceglie una cosa sola, con il nome dello spazio
+- it: Negli spazi degli altri le foto si chiedono una volta: tocca «Mostra foto»
+- en: On Drive everything is in one folder, “spaces”, and each space has its own. The spaces only you can open go in by themselves
+- en: Whoever is invited chooses one thing only, with the name of the space
+- en: In other people’s spaces photos are asked for once: tap “Show photos”

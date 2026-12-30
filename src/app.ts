@@ -2,6 +2,7 @@ import '@fontsource/playpen-sans/latin-600.css'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
+import type { Passing } from './core/passing.ts'
 import { contents, cover, games, hands, languages, live, looks, photo, practice, preview, show, storages, themes, using } from './composition.ts'
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
@@ -24,12 +25,14 @@ import { View, type Goal } from './map/view.ts'
 import type { Rect } from './map/pack.ts'
 import { summary } from './map/glimpse.ts'
 import { Opening } from './map/opening.ts'
+import { Kept, collect, forMe, insideOf, type Row } from './map/outside.ts'
+import { dayOfDate } from './content/lines.ts'
 import { between, keyOf, MOST, pinsOf, readPoses, type Pin } from './map/pins.ts'
 import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, wear, type Dressed, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
 import { ties } from './map/ties.ts'
-import { transplant, type Place } from './map/transplant.ts'
-import type { Choice, Content, Env } from './ports/content.ts'
+import { NotShown, transplant, type Place } from './map/transplant.ts'
+import type { Choice, Content, Env, Face } from './ports/content.ts'
 import type { Room } from './ports/hands.ts'
 import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
@@ -47,6 +50,8 @@ import { pick } from './ui/pick.ts'
 import { pinRow, type Target } from './ui/pins.ts'
 import { asOne, undoLast, undoable } from './ui/undo.ts'
 import { writer } from './ui/writer.ts'
+import { linesSheet } from './ui/lines.ts'
+import { agenda as agendaPanel } from './ui/agenda.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { Watch } from './core/watch.ts'
 import { mend, onlyIn } from './core/mixed.ts'
@@ -104,6 +109,8 @@ let account: string | undefined
 const self = (doc: string): string | undefined => account ?? store.people(doc).find((p) => p.me)?.id
 /** Who is in each space is known only after the first round with the storage; who has none is alone. */
 const known = (): boolean => demo || !remembered() || (firstRound && !!store.far?.signedIn())
+/** Told once for the people of a space: cards ask at every frame. */
+const faces = new WeakMap<object, Map<string, Face>>()
 const env: Env = {
   get theme() { return theme },
   /** The same on all my devices once the map is shared between them. */
@@ -120,6 +127,7 @@ const env: Env = {
     const stays = !f || cam.meets(f.s.table.X + f.t.x * f.s.table.R, f.s.table.Y + f.t.y * f.s.table.R, f.t.w * f.s.table.R)
     return images.get(f?.t.doc ?? MAP, ref, stays ? (w * D * cam.aim.k) / cam.k : 0, !top || painter.openness(top) > 0)
   },
+  asks: (id, ref) => { const f = findThing(root, id); return !!f && asks(f.t.doc) && images.missing(f.t.doc, ref) },
   notify: (text) => say(text),
   edit: (id) => edit(id),
   recolor: (id) => openLook(id),
@@ -130,6 +138,26 @@ const env: Env = {
   play(id) { play(id); const f = findThing(root, id); if (f) nearEnough(f.s, f.t) },
   playing: (id) => playing === id,
   page: (way) => far?.large?.page(way) ?? null,
+  beside(id) {
+    const f = findThing(root, id) ?? findBrief(root, id)
+    if (f) return f.s.ready ? f.s.things : f.s.brief?.things ?? []
+    const o = whole(id)?.o; return o ? [{ o }] : []
+  },
+  open: (id, day = '', now = false) => openLines(id, day, now),
+  opened: (id) => (lines.on?.id === id ? lines.on.day : null),
+  face(id, who) {
+    const s = findThing(root, id)?.s
+    if (!s || s.people < 2) return undefined
+    let l = faces.get(s.who)
+    if (!l) faces.set(s.who, (l = new Map()))
+    const was = l.get(who)
+    if (was) return was
+    // who is not in any more has left their name here
+    const there = s.who.get(env.mine(id).includes(who) ? self(s.doc) ?? who : who), gone = there ? undefined : store.object(s.doc, `person_${who}`), name = there?.name ?? (typeof gone?.['name'] === 'string' ? gone['name'].slice(0, 60) : ''), color = there?.color ?? (/^#[0-9a-f]{6}$/i.test(String(gone?.['color'])) ? String(gone!['color']) : '#d9d5e3')
+    const f = { name, color, letter: ([...name][0] ?? '?').toUpperCase() }
+    l.set(who, f)
+    return f
+  },
 }
 contents.add({ id: 'game', load: async () => gameCard(games, () => redraw(), (o) => { const f = findThing(root, o.id); return !f || f.s.people > 1 || known() ? f?.s.people ?? 1 : undefined }) })
 const hide = (...ids: readonly string[]): void => { painter.hidden = new Set(ids) }
@@ -243,7 +271,7 @@ function frame(t: number): void {
   if (many && !engaged() && !returning) for (const v of views) if (!v.moving && !v.tiles.moving) v.cam.back()
   if (goingOn() || carrying || views.some((v) => !v.cam.still)) { scheduled = true; requestAnimationFrame(frame) }
   // drawn from pictures because the view was moving: a moment after the last push, as it is
-  else { clearTimeout(quiet); quiet = window.setTimeout(painter.moving ? redraw : prepare, PUSH) }
+  else { clearTimeout(quiet); quiet = window.setTimeout(painter.moving ? redraw : prepare, PUSH); gatherSoon() }
 }
 /** What will be needed at the first frame of the next movement, a little at a time and only while nothing happens. */
 function prepare(): void { if (!scheduled && !document.hidden && painter.stills.prepare()) quiet = window.setTimeout(prepare, 16) }
@@ -352,6 +380,7 @@ function compose(): void {
   if (flying.length) fly()
   if (pressed && !painter.shape && !sizing) placeActions()
   if (dumpOpen && dumpRev !== store.rev(MAP)) paintDump()
+  lines.paint()
   const s = current()
   if (s !== here) { const same = s.id === here?.id; here = s; showHere(same); showPins() }
   for (const v of views) if (v.cam.still && !v.moving && !opening.on) within(v, () => remember(current()))
@@ -363,6 +392,7 @@ const sheet = (): string => { const c = store.object(MAP, 'sheet')?.['color']; r
 function showHere(same: boolean): void {
   const s = here!, name = $<HTMLInputElement>('name')
   if (!same && document.activeElement === name) name.blur()
+  if (!same && !(goingTo && lines.on?.id === goingTo)) lines.close()
   showFar()
   document.body.classList.toggle('looking', store.sealed(s.doc)); name.readOnly = store.sealed(s.doc)
   $('chip').hidden = !s.parent; document.body.classList.toggle('many-panes', many)
@@ -450,6 +480,24 @@ function beside(s: Space, w: number): Spot {
   for (const k of q ? [1, 0.85, 0.7, 0.55] : []) { const p = look(w * k, inside); if (p) return p }
   return look(w, () => true) ?? { x: x0, y: y0, w }
 }
+/**
+ * The nearest place to the middle of what I see with nothing under it. A list grows while one writes, so there should be room for some lines; where there is not, less, and then a smaller card.
+ * When nothing is free in sight, the nearest there is, and the map goes there. When it is all taken, the middle.
+ */
+function roomFor(s: Space, at: Record<string, Json>, o: Obj): Record<string, Json> {
+  const { X, Y, R } = s.table, k = R * cam.k, x0 = Number(at['x']), y0 = Number(at['y']), r = painter.ratio(o), grows = !!contents.ready(o.type)?.written, air = 12 / k, top = bars.top + 6, low = cam.T + cam.H - bars.bottom - 6
+  const things = s.things.map((t) => ({ x: t.x, y: t.y, w: t.w / 2 + air, h: (t.w * painter.ratio(t.o, t.wear)) / 2 + air }))
+  for (const seen of [true, false]) for (const [size, tall] of [...(grows ? [[1, 1.2]] : []), [1, grows ? 0.8 : r], [0.8, grows ? 0.8 : r], [0.65, grows ? 0.8 : r]] as [number, number][]) {
+    const w = Number(at['w']) * size, a = w / 2, b = (w * tall) / 2
+    for (let i = 0; i < 1200; i++) {
+      const g = i * 0.6, d = (10 * Math.sqrt(i)) / k, x = x0 + Math.cos(g) * d, y = y0 + Math.sin(g) * d, sx = cam.sx(X + x * R), sy = cam.sy(Y + y * R)
+      if (s.parent && Math.hypot(Math.abs(x) + a, Math.abs(y) + b) > 1) continue
+      if (seen && (sx - a * k < cam.L + 8 || sx + a * k > cam.L + cam.W - 8 || sy - b * k < top || sy + b * k > low)) continue
+      if (things.every((t) => Math.abs(t.x - x) >= t.w + a || Math.abs(t.y - y) >= t.h + b) && s.spaces.every((c) => Math.hypot(Math.max(0, Math.abs(c.x - x) - a), Math.max(0, Math.abs(c.y - y) - b)) >= c.r + air)) return { ...at, x, y, w }
+    }
+  }
+  return at
+}
 /** The closed space of `s` where one lets go. Whoever has just come out by the title wants it out: not in the tile that happens to be under the title. */
 const under = (s: Space, x: number, y: number): Space | undefined => (risen && tiled(s) ? undefined : closedAt(s, x, y))
 /** The closed space of `s` at that point. */
@@ -490,6 +538,7 @@ async function moveTo(h: Held, doc: string, at: Record<string, Json>, done: Done
   const { id, ...fields } = h.o as Record<string, Json>
   let big: string | null = null
   try { if (await canTake(store, h.doc, fields['big'])) big = fields['big'] as string } catch (e) { return notMoved(e) }
+  if (typeof fields['ref'] === 'string' || typeof fields['cover'] === 'string') for (const d of [h.doc, doc]) if (asks(d)) return noPhotos(d)
   if (typeof fields['ref'] === 'string') { const b = await store.getFile(h.doc, fields['ref']).catch(() => null); if (b) fields['ref'] = await store.putFile(doc, b); else if (fields['type'] === 'link') fields['ref'] = null; else return failed(words.cannotMove) } // a link is a link even without its picture
   if (typeof fields['cover'] === 'string') { const b = await store.getFile(h.doc, fields['cover']).catch(() => null); fields['cover'] = b && (await store.putFile(doc, b)) }
   change(doc, id as string, { ...fields, ...at, [DELETED]: false })
@@ -497,7 +546,7 @@ async function moveTo(h: Held, doc: string, at: Record<string, Json>, done: Done
   if (big) keepWith(store, big, doc)
   done(() => { store.remove(doc, id as string); store.remove(h.doc, id as string, false); if (big) keepWith(store, big, h.doc) })
 }
-const notMoved = (e: unknown): void => { if (e instanceof NotMine) cannot(words.bigStays); else failed(words.cannotMove) }
+const notMoved = (e: unknown): void => { if (e instanceof NotShown) noPhotos(e.doc); else if (e instanceof NotMine) cannot(words.bigStays); else failed(words.cannotMove) }
 function deleteThing(o: Obj, doc: string): void { store.remove(doc, o.id); say(words.deleted); undoable(() => store.remove(doc, o.id, false)) }
 
 /** While carrying, the view follows: stopping on a space goes in; on the edge of the screen, on what is outside, or on the title, goes out.
@@ -767,6 +816,7 @@ function thingActions(o: Obj, doc: string): Action[] {
   const list: Action[] = own.map((c) => ({ label: c.label, icon: icons[c.icon], act: () => act(() => c.act?.()), ...(c.href && { href: c.href }) }))
   if (dumped) list.unshift({ label: words.pickUp, icon: icons.move, act: () => act(() => { closeDump(); take(o, doc) }) })
   if (store.sealed(doc)) return list
+  if (buttonOn(o, doc)) list.unshift({ label: words.showPhotos, icon: icons.photo, act: () => act(() => showPhotos(doc)) })
   if (!dumped && !own.some((c) => c.icon === 'color')) list.push({ label: words.edit, icon: icons.color, act: () => act(() => openLook(o.id)) })
   if (!dumped && turned(o)) list.push({ label: words.straighten, icon: icons.straight, act: () => { act(() => revise(doc, o.id, { rot: 0 })); refresh(); press(o.id) } })
   list.push({ label: words.remove, icon: icons.remove, danger: true, byKey: true, act: () => act(() => deleteThing(o, doc)) })
@@ -869,8 +919,25 @@ function closer(s: Space, t: Thing): void {
   const { X, Y, R } = s.table, w = t.w * R, h = painter.ratio(t.o) * w
   cam.go({ x: X + t.x * R, y: Y + t.y * R, k: Math.min((cam.W * 0.92) / w, ((cam.H - (view.pane ? 20 : 180)) * 0.96) / h) })
 }
+/* ---------- photos that have to be asked for: some storages open them to a person apart from the space they are in ---------- */
+
+const asks = (doc: string): boolean => !store.sealed(doc) && !!store.far?.photos?.hidden(doc)
+/** In its place there is the button. */
+const buttonOn = (o: Obj, doc: string, v = 0): boolean => { const p = painter.contentOf(o).picture?.(o); return !!p && v < p.to && asks(doc) && images.missing(doc, p.ref) }
+let asked = false, asking = ''
+/** Straight from the tap: its window would not open later. Once for each space. */
+function showPhotos(doc: string, then?: () => void): void {
+  if (asked || !store.far?.photos) return
+  asked = true
+  store.far.photos.ask(doc).then((yes) => { if (!yes) return; store.opened(doc); images.retry(); painter.age++; redraw(); then?.() }).catch(farFailed).finally(() => { asked = false })
+}
+const noPhotos = (doc: string, then?: () => void): void => cannot(words.picturesMissing, false, words.showPhotos, () => showPhotos(doc, then))
+/** Which spaces ask is known when the storage has been looked at. */
+function seeAsked(): void { const now = [...store.ids()].filter(asks).join(); if (now !== asking) { asking = now; painter.age++; redraw() } }
+
 /** Downloaded and never opened here: a page made by somebody else would run as if it were ours. */
 async function saveFile(o: Obj, doc: string): Promise<void> {
+  if (asks(doc)) return showPhotos(doc, () => void saveFile(o, doc))
   const b = await store.getFile(doc, String(o['ref']), false).catch(() => null)
   if (!b) return failed(words.cannotOpenFile)
   const a = document.createElement('a'), u = URL.createObjectURL(b)
@@ -881,6 +948,7 @@ async function saveFile(o: Obj, doc: string): Promise<void> {
  * One added before there were covers gets it now, from whoever may change it: quietly, with nothing to undo.
  */
 async function openFile(o: Obj, doc: string): Promise<void> {
+  if (asks(doc)) return showPhotos(doc, () => void openFile(o, doc))
   const name = String(o['name'] ?? '')
   try { await (await import('./ui/viewer.ts')).view({ name, file: store.getFile(doc, String(o['ref']), false), show: async (into, file, onEscape) => { await show(into, file, name, onEscape); if (!o['cover'] && !store.sealed(doc)) void giveCover(doc, o.id, { ref: o['ref']!, name }, file) }, save: () => void saveFile(o, doc) }) } catch { failed(words.needsNetwork) }
 }
@@ -1268,7 +1336,7 @@ const corner = (): { x: number; y: number } => ({ x: $('corner').getBoundingClie
 const shares = (n: number, f: number): Rect[] => frames(n, f, room(), corner())
 /** The one in use takes what the keyboard and the sheet one writes on, or the panel of the looks, leaves: it must not be under them. */
 function shelterBox(own: Rect): Rect | null {
-  const a = room(), look = $('look'), low = editing && onSheet.highest !== null ? Math.max(corner().y + 110, onSheet.highest - 8) : look.hidden ? null : look.getBoundingClientRect().top - 8
+  const a = room(), look = panel(), low = editing && onSheet.highest !== null ? Math.max(corner().y + 110, onSheet.highest - 8) : look.hidden ? null : look.getBoundingClientRect().top - 8
   if (low === null) return null
   const b = look.getBoundingClientRect()
   if (!editing && (own.y + own.h <= b.top || own.x >= b.right || own.x + own.w <= b.left)) return null
@@ -1368,7 +1436,7 @@ function closePane(v: View): void {
 function turnTo(v: View): void { if (v !== view) { use(v); painted = '' } if (grown !== view) growSoon(); redraw() }
 let growing = 0, lifted = 0
 /** Something is open, or in the hand: until it is over nobody moves. */
-const engaged = (): boolean => !!fingers.size || carrying || !!held || !!pressed || !!editing || !!strokes || !!shaping || typing() || !$('menu').hidden || !$('look').hidden
+const engaged = (): boolean => !!fingers.size || carrying || !!held || !!pressed || !!editing || !!strokes || !!shaping || typing() || !$('menu').hidden || !panel().hidden
 const fingers = new Set<number>()
 function growSoon(): void {
   clearTimeout(growing)
@@ -1496,7 +1564,7 @@ gestures(canvas, {
     if (many && !strokes && !shaping) { const v = paneAt(x, y); if (v && v !== view) { if (pressed) press(null); if (!$('look').hidden) closeLook(); turnTo(v) } }
     if (!arrive()) cam.stop()
     // this tap takes something away: it is not the first of two
-    busy = !!pressed || !$('menu').hidden || !$('look').hidden
+    busy = !!pressed || !$('menu').hidden || !panel().hidden
     // a second finger may be coming: what is chosen stays chosen while it is being touched
     const h = painter.hit(view.base, cam.wx(x), cam.wy(y)), at = pressed && h
     if (more && pressed && !dumpOpen) startPicking(pressed)
@@ -1543,6 +1611,7 @@ gestures(canvas, {
   tap(x, y, at) {
     if (held) return dropAt(x, y)
     const h = painter.hit(view.base, cam.wx(x), cam.wy(y)), on = h ? (h.t?.o.id ?? h.s.id) : null
+    if (!on && lines.on) { lastTap = { x, y, t: -1e9, on }; return lines.close() }
     if (!on && !$('look').hidden && !strokes) { lastTap = { x, y, t: -1e9, on }; return finishLook() }
     if (picked || (more && on)) { lastTap = { x, y, t: -1e9, on: null }; if (on) togglePick(on); else if (!more) stopPicking(); return }
     const twice = on === lastTap.on && at - lastTap.t < 380 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24
@@ -1550,6 +1619,7 @@ gestures(canvas, {
     if (on !== playing) play(null)
     if (!h) { if (twice) onEmpty('twice', { x, y }); return }
     if (!h.t) return enter(h.s)
+    if (buttonOn(h.t.o, h.t.doc, h.v)) return showPhotos(h.t.doc)
     const { t, s } = h, c = painter.contentOf(t.o), used = c.tap && (!c.waits || playing === on)
     if (used) {
       if (!nearEnough(s, t)) return
@@ -1606,10 +1676,10 @@ function keepInSight(): void {
   if (editing && onSheet.top === null) return placeEditor()
   if (fingers.size) return
   // what one has touched to finish may have sent it elsewhere
-  if (!editing && $('look').hidden) { const h = home, on = cam.still && !view.moving && !many; home = null; grownPanel = false; if (h && on && Math.hypot(h.x - cam.x, h.y - cam.y) * cam.k > 1) { cam.go(h); redraw() } return }
+  if (!editing && panel().hidden) { const h = home, on = cam.still && !view.moving && !many; home = null; grownPanel = false; if (h && on && Math.hypot(h.x - cam.x, h.y - cam.y) * cam.k > 1) { cam.go(h); redraw() } return }
   if (!cam.still || view.moving || (!editing && !grownPanel)) return
   grownPanel = false
-  const boxes = (editing ? [editing.id] : coloring || picked?.size ? aimed() : []).flatMap((id) => {
+  const boxes = (editing ? [editing.id] : lines.on ? [lines.on.id] : coloring || picked?.size ? aimed() : []).flatMap((id) => {
     const f = findThing(root, id), k = f ? undefined : findSpace(root, id)
     if (!f && !k) return []
     const { X, Y, R } = f ? f.s.table : k!, w = (f ? f.t.w * R : 2 * (k!.tile?.hw ?? R)) * cam.k, h = (f ? f.t.w * R * painter.ratio(f.t.o, f.t.wear) : 2 * (k!.tile?.hh ?? R)) * cam.k
@@ -1618,7 +1688,7 @@ function keepInSight(): void {
   }), air = 36, side = (k: 'x0' | 'x1' | 'y0' | 'y1', f: (...n: number[]) => number): number => f(...boxes.map((b) => b[k]))
   if (!boxes.length) return
   const x = side('x0', Math.min) - air / 2, y = side('y0', Math.min) - air / 2, w = side('x1', Math.max) + air / 2 - x, h = side('y1', Math.max) + air / 2 - y
-  const { L, T, W, H } = cam, p = $('look').getBoundingClientRect()
+  const { L, T, W, H } = cam, p = panel().getBoundingClientRect()
   // the panel of the looks may be only on one side
   if (!editing && (y + h <= p.top || x + w <= p.left || x >= p.right)) return
   const low = Math.min(T + H, editing ? onSheet.top! : p.top)
@@ -1653,6 +1723,115 @@ function written(value: string): void {
     void postcard(doc, id, fields)
   }
   redraw()
+}
+
+/** What is written on a day or in a list: `ui/lines.ts`. */
+const lines = linesSheet($('lines'), {
+  // several letters may come before the next frame
+  thing(id) { refresh(); return whole(id)?.o }, beside: env.beside, mine: env.mine, face: env.face,
+  people(id) { const s = findThing(root, id)?.s, me = env.mine(id)[0]; return !s || s.people < 2 ? [] : [me, ...[...s.who.keys()].filter((k) => k !== me)] },
+  together(all) { asOne(() => { for (const [id, fields] of all) { const f = whole(id); if (f) revise(f.doc, id, fields) } }) },
+  sealed(id) { const f = whole(id); return !f || store.sealed(f.doc) },
+  put(id, fields) { const f = whole(id); if (f) store.change(f.doc, id, fields) },
+  revise(id, fields) { const f = whole(id); if (f) revise(f.doc, id, fields) },
+  written(id, fields, before) { const f = whole(id); if (!f) return; if (Object.keys(fields).some((k) => !alike(f.o[k], fields[k]))) store.change(f.doc, id, fields); else store.done(f.doc); undoFields(f.doc, id, before, fields) },
+  full: () => cannot(words.noMoreLines),
+  known(f) { if (sure) f(); else void begun.then(f) },
+  moved() { painter.age++; if (lines.on) grownPanel = true; shelter(); redraw() },
+})
+/** The panel that is open at the bottom, or beside the map. */
+const panel = (): HTMLElement => (lines.on ? $('lines') : $('look'))
+function openLines(id: string, day: string, now: boolean): void { closeMenu(); closeLook(); hush(); play(null); press(null); lines.open(id, day, now) }
+
+/* ---------- what to do and what is coming, from every space: `map/outside.ts` and `ui/agenda.ts` ---------- */
+
+const OUTSIDE = 'spaces.outside', kept = new Kept(), readOnce = new Set<string>()
+if (!demo) try { kept.load(localStorage.getItem(OUTSIDE) ?? '{}') } catch { /* only a shortcut: it comes from the spaces */ }
+let gathering = 0, reading = 0, gathered: Promise<void> | null = null, caughtUp = false
+/** Only when nothing moves and nobody is touching: the map comes first. The closed ones wait longer, because whoever has just opened the app is about to do something. */
+function gatherSoon(): void {
+  clearTimeout(gathering); clearTimeout(reading)
+  gathering = window.setTimeout(() => { if (!scheduled && !fingers.size) void gather() }, caughtUp ? 80 : 0)
+  reading = window.setTimeout(() => { if (!scheduled && !fingers.size && !document.hidden) void readNext() }, 2000)
+}
+/** One that has never been asked is read once. When it has been, the map is drawn again: then it is asked, and the next one has its turn. */
+async function readNext(): Promise<void> {
+  const s = root.spaces.find((s) => !s.ready && !kept.has(s.doc) && !readOnce.has(s.doc) && !unreadable.has(s.doc))
+  if (!s) return
+  readOnce.add(s.doc); await store.load(s.doc).catch((e) => console.error(s.doc, e)); await gather(); await readNext()
+}
+/** Asks each document that is in memory what it has to say, if it has changed. */
+function gather(): Promise<void> { return (gathered ??= gatherAll().catch((e) => console.error(e)).finally(() => { gathered = null; caughtUp = true })) }
+async function gatherAll(): Promise<void> {
+  refresh()
+  const places = [root, ...root.spaces]; let news = kept.only(new Set(places.map((s) => s.doc)))
+  for (const s of places) {
+    if (!s.ready) continue
+    const from = [store.rev(s.doc), s.people, known(), self(s.doc), env.me].join(' ')
+    if (kept.from(s.doc) === from) continue
+    const l = await collect(s === root ? [root] : insideOf(s), async (type) => (contents.has(type) ? contents.ready(type) ?? await contents.get(type) : undefined), (c, o) => c.outside!(o, env), dayOfDate())
+    if (kept.set(s.doc, l, from)) news = true
+  }
+  if (news) drawn(OUTSIDE, () => kept.save())
+  agenda.paint()
+}
+function rows(): Row[] {
+  return [root, ...root.spaces].flatMap((s) => {
+    const l = kept.of(s.doc), me = [self(s.doc), env.me], locked = store.sealed(s.doc), alone = s.people < 2, places = new Map<string, { readonly name?: string; readonly color?: string }>()
+    // how it is called and which colour it has now, when it is known better than the last time
+    const now = (id: string) => { let p = places.get(id); if (!p) { const k = findSpace(root, id); places.set(id, p = !k || !(k.ready || k === s) ? {} : k === root ? { name: words.myMap, color: P.sheets[0]! } : { ...(k.name && { name: k.name }), color: colorOf(k) }) } return p }
+    return l.map((n) => ({ ...n, ...now(n.in), doc: s.doc, locked, ...forMe(n.it, me, alone, locked) }))
+  })
+}
+const agenda = agendaPanel($<HTMLButtonElement>('agenda'), $('agendaList'), {
+  rows, face: env.face, go: (r) => void goTo(r),
+  opened() { closeMenu(); closeLook(); closeInvite(); hush(); play(null); press(null); void (async () => { for (const d of new Set(rows().map((r) => r.doc))) await store.load(d).catch((e) => console.error(d, e)); await gather() })() },
+  async settle(r) {
+    try { await store.load(r.doc) } catch { return failed(words.cannotOpen(r.name)) }
+    if (!sure) await begun
+    refresh()
+    const f = whole(r.card), v = f && contents.ready(f.o.type)?.settle?.(f.o, r.it.id, env)
+    if (!v) return
+    revise(f.doc, r.card, v)
+    // the round that may be going on has already passed by here
+    await gathered; await gather()
+  },
+})
+/** The card one is on the way to: what has opened for it does not close because one changes place. */
+let goingTo: string | null = null
+async function goTo(r: Row): Promise<void> {
+  const next = (): Promise<unknown> => new Promise(requestAnimationFrame)
+  goingTo = r.card
+  try { await flyTo(r); while (!cam.still) await next(); await next() } finally { if (goingTo === r.card) goingTo = null }
+}
+/** Straight to that thing, wherever it is, near enough to read it; and for a moment it can be told from the others. */
+async function flyTo(r: Row): Promise<void> {
+  arrive(); home = null
+  try { await store.load(r.doc) } catch { return failed(words.cannotOpen(r.name)) }
+  refresh()
+  let f = findThing(root, r.card)
+  if (!f) { const s = findSpace(root, r.in); return s && enter(s) }
+  const c = await contents.get(f.t.o.type).catch(() => null), reveal = (): void => { const o = whole(r.card)?.o; if (o) c?.reveal?.(o, r.it.id, env); painter.age++; refresh() }
+  if (many) {
+    // first its pane grows, then one goes there: while it grows the map in it stands still
+    paneFor(f.s); refresh()
+    reveal(); if (many && grown !== view) layOut()
+    while (view.moving) { await new Promise(requestAnimationFrame); if (fingers.size) return }
+  } else reveal()
+  refresh(); f = findThing(root, r.card); if (!f) return
+  const { s, t } = f, { X, Y, R } = s.table, w = t.w * R, ratio = painter.ratio(t.o, t.wear), near = (a: Rect): number => Math.min(Math.min(440, a.w * 0.86) / w, a.h / (ratio * w))
+  // in the part of the screen that is left: if a sheet has opened, over it or beside it, wherever the card is bigger
+  const b = lines.on && !view.pane ? $('lines').getBoundingClientRect() : null, { W, H } = cam, high = bars.top + 8
+  const [a] = (view.pane ? [{ x: 0, y: 10, w: W, h: H - 20 }] : !b ? [{ x: 0, y: 105, w: W, h: H - 210 }] : [{ x: 0, y: high, w: W, h: b.top - high - 10 }, { x: 0, y: high, w: b.left - 10, h: H - high - 10 }]).sort((p, q) => near(q) - near(p)), k0 = near(a!)
+  // never from so far that the space is still closed; that of a pane never is
+  const k = s.parent && !(view.pane && s === view.base) ? Math.max(k0, cam.on(s).k) : k0
+  cam.go({ x: X + t.x * R - (a!.x + a!.w / 2 - W / 2) / k, y: Y + t.y * R - (a!.y + a!.h / 2 - H / 2) / k, k }); redraw()
+  flash(t.o.id)
+}
+let lit = 0
+function flash(id: string): void {
+  const n = ++lit, free = (): boolean => n === lit && !pressed && !!$('look').hidden
+  setTimeout(() => { if (!free()) return; painter.choose(id, calm()); redraw(); setTimeout(() => { if (free()) { painter.choose(null); redraw() } }, 1800) }, calm() ? 0 : 600)
 }
 
 /** A field for the name of a space: it is written while typing, and undone all at once. */
@@ -1702,7 +1881,7 @@ async function postcard(doc: string, id: string, fields: Record<string, Json>): 
   const p = await preview(url), there = () => { const o = store.object(doc, id); return o?.type === 'link' && o['url'] === url } // meanwhile it may have been undone, or taken elsewhere
   if (!p || !there()) return
   const more: Record<string, Json> = { text: p.title }
-  if (p.picture) try { const { blob, aspect } = await shrink(p.picture, 640); more['ref'] = await store.putFile(doc, blob); more['aspect'] = aspect } catch { /* the title is worth showing by itself */ }
+  if (p.picture && !asks(doc)) try { const { blob, aspect } = await shrink(p.picture, 640); more['ref'] = await store.putFile(doc, blob); more['aspect'] = aspect } catch { /* the title is worth showing by itself */ }
   if (!there()) return
   Object.assign(fields, more); store.change(doc, id, more); redraw()
   if (dumpOpen) paintDump()
@@ -1711,7 +1890,7 @@ async function postcard(doc: string, id: string, fields: Record<string, Json>): 
 const covered = new Set<Json | undefined>()
 /** The card of a file is already there: its cover comes when it is ready. Made once, by who adds it. `fields` grow with it, so that undoing takes away that too. */
 async function giveCover(doc: string, id: string, fields: Record<string, Json>, file: Blob): Promise<void> {
-  if (covered.has(fields['ref'])) return
+  if (covered.has(fields['ref']) || asks(doc)) return
   covered.add(fields['ref'])
   const there = () => { const o = store.object(doc, id); return !!o && o['ref'] === fields['ref'] && !o['cover'] } // meanwhile it may have been undone, taken elsewhere, or covered by somebody else
   const p = await cover(file, String(fields['name']))
@@ -1735,6 +1914,8 @@ function where(fields: Record<string, Json>, p: Point | null, scatter: boolean):
   const { x, y } = p ?? cam, s = painter.spaceAt(view.base, x, y), j = () => (scatter ? ((Math.random() - 0.5) * 70) / cam.k : 0)
   // its id comes later: a big file has a place before it has a card
   const o = { ...fields, id: '', type: String(fields['type']) } as Obj, at = spot(s, x + j(), y + j(), widthOf(o), o)
+  // a card one adds from the menu does not cover what is there
+  if (!p && !scatter && !s.spaces[0]?.tile && contents.has(o.type) && contents.ready(o.type)?.create) return { doc: s.doc, at: roomFor(s, at, o) }
   // among the tiles the middle of the screen may be on a border: nobody has chosen it, so it goes where there is room
   return { doc: s.doc, at: { ...at, ...((!p || scatter) && s.spaces[0]?.tile && beside(s, Number(at['w']))) } }
 }
@@ -1746,10 +1927,19 @@ function putAt(fields: Record<string, Json>, { doc, at }: Where): Added {
 }
 const add = (fields: Record<string, Json>, p: Point | null = null, scatter = false): Added => putAt(fields, where(fields, p, scatter))
 function addText(s: string, html: string, p: Point | null, scatter: boolean): void { const f = fromText(s, html), a = add(f, p, scatter); void postcard(a.doc, a.id, f) }
+/** Many arrive at once, and the photos are asked for once. */
+let batch: { readonly t: number; readonly l: (() => void)[] } = { t: -Infinity, l: [] }
+/** The document one adds to. */
+const docAt = (p: Point | null): string => { if (dumpOpen) return MAP; refresh(); const { x, y } = p ?? cam; return painter.spaceAt(view.base, x, y).doc }
 async function addFile(f: Blob, name: string, p: Point | null = null): Promise<void> {
   if (blocked(p)) return
-  refresh()
-  const at = p ?? { x: cam.x, y: cam.y }, doc = dumpOpen ? MAP : painter.spaceAt(view.base, at.x, at.y).doc
+  const doc = docAt(p), at = p ?? { x: cam.x, y: cam.y }
+  // a big one does not go among the photos: only its cover would, and it is not worth stopping for
+  if (asks(doc) && f.size <= 10e6) {
+    if (performance.now() - batch.t > 1000) batch = { t: performance.now(), l: [] }
+    const { l } = batch; l.push(() => void addFile(f, name, at))
+    return noPhotos(doc, () => { for (const add of l.splice(0)) add() })
+  }
   try {
     if ((f.type.startsWith('image/') && f.type !== 'image/svg+xml') || kindOf(name) === 'photo') {
       const { blob, aspect } = await shrink(f).catch(async () => { say(words.photoComing, undefined, undefined, { stay: true }); return shrink(await photo(f, name).finally(hush)) })
@@ -1774,7 +1964,7 @@ async function addBig(f: Blob, name: string, p: Point, scatter: boolean): Promis
     if (!way) return
     if (to.at['parent'] !== DUMP && !findSpace(root, String(to.at['parent']))) to = { doc: MAP, at: { parent: DUMP, z: Date.now() } } // the space is gone meanwhile
     const pic = await seen?.then((c) => c && shrink(c, 640)).catch(() => null)
-    putAt({ type: 'file', name, big: way, ...(pic && { cover: await store.putFile(to.doc, pic.blob), aspect: pic.aspect }) }, to); keepWith(store, way, to.doc)
+    putAt({ type: 'file', name, big: way, ...(pic && !asks(to.doc) && { cover: await store.putFile(to.doc, pic.blob), aspect: pic.aspect }) }, to); keepWith(store, way, to.doc)
   } catch (e) { farFailed(e) } finally { leaving.delete(name) }
 }
 async function paste(p: Point | null = null): Promise<void> {
@@ -1812,17 +2002,28 @@ addEventListener('drop', (e) => { e.preventDefault(); for (const f of e.dataTran
 const picker = $<HTMLInputElement>('file')
 let pickedAt: Point | null = null
 picker.onchange = () => { for (const f of picker.files ?? []) void addFile(f, f.name, pickedAt); picker.value = ''; pickedAt = null }
-const choosePhotos = (p: Point | null): void => { pickedAt = p; picker.click() }
+const choosePhotos = (p: Point | null): void => { const doc = docAt(p); if (asks(doc)) return showPhotos(doc); pickedAt = p; picker.click() }
 
 /* ---------- what can be put on the map: from the +, or from two taps right there ---------- */
 
 function write(p: Point | null): void { if (blocked(p)) return; const n = add({ type: 'note', text: '', color: anyPaper() }, p); edit(n.id, n.forget) }
 interface Entry { readonly id: string; readonly label: string; readonly full?: string; readonly icon: string; /** Where, or `null` for the middle of the screen. */ add(p: Point | null): void }
-async function addContent(id: string, p: Point | null): Promise<void> { try { const c = await contents.get(id); add({ type: id, ...c.create?.(env) }, p) } catch { cannot(words.needsNetwork) } }
+/** What has just been added is in sight, also when there was room only further on. */
+function bring(id: string): void {
+  const f = findThing(root, id)
+  if (!f) return
+  const { X, Y, R } = f.s.table, x = X + f.t.x * R, y = Y + f.t.y * R, w = (f.t.w * R * cam.k) / 2, h = w * painter.ratio(f.t.o)
+  if (cam.sx(x) - w < cam.L || cam.sx(x) + w > cam.L + cam.W || cam.sy(y) - h < cam.T || cam.sy(y) + h > cam.T + cam.H) cam.go({ x, y, k: cam.k })
+}
+function addContent(id: string, p: Point | null): void {
+  const put = (c: Content): void => { const a = add({ type: id, ...c.create?.(env) }, p); if (dumpOpen) return; refresh(); if (!p) bring(a.id); if (c.written) openLines(a.id, '', true) }, c = contents.ready(id)
+  // at once when it can be: the keyboard opens only inside the touch
+  if (c) put(c); else contents.get(id).then(put, () => cannot(words.needsNetwork))
+}
 /** In rows of three. The last ones are the nearest to the thumb. */
 const entries = (): Entry[] => [
   ...games.list().map((g) => ({ id: g.id, label: g.name?.() ?? g.id, icon: g.icon ?? icons.again, add: (p: Point | null) => { void games.get(g.id).then(redraw, () => {}); play(add({ type: 'game', game: g.id }, p).id) } })),
-  ...contents.list().filter((c) => using.menu.includes(c.id)).map((c) => ({ id: c.id, label: c.name?.() ?? c.id, icon: c.icon ?? icons.add, add: (p: Point | null) => void addContent(c.id, p) })),
+  ...contents.list().filter((c) => using.menu.includes(c.id)).map((c) => ({ id: c.id, label: c.name?.() ?? c.id, icon: c.icon ?? icons.add, add: (p: Point | null) => addContent(c.id, p) })),
   { id: 'paste', label: words.paste, icon: icons.paste, add: (p) => void paste(p) },
   { id: 'photo', label: words.photoOrFile, icon: icons.photo, add: choosePhotos },
   { id: 'draw', label: words.draw, icon: icons.draw, add: startDrawing },
@@ -1833,9 +2034,10 @@ const entries = (): Entry[] => [
 function openMenu(at: Point | null): void {
   if (blocked(at && { x: cam.wx(at.x), y: cam.wy(at.y) })) return
   press(null); closeLook(); hush()
+  for (const id of using.menu) contents.get(id).catch(() => { /* asked again when it is chosen */ })
   const p = at && { x: cam.wx(at.x), y: cam.wy(at.y) }, b = $('plus').getBoundingClientRect(), plus = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
   // from the + there is no "paste": it is right beside it, and does the same
-  showMenu(entries().filter((e) => at || e.id !== 'paste').map((e) => ({ label: e.label, icon: e.icon, ...(e.full && { full: e.full }), act: () => { closeMenu(); e.add(p); redraw() } })), at ?? { x: plus.x, y: screen.H }, at ?? plus, screen.W, screen.H)
+  showMenu(entries().filter((e) => at || e.id !== 'paste').map((e) => ({ label: e.id === 'photo' && asks(docAt(p)) ? words.showPhotos : e.label, icon: e.icon, ...(e.full && { full: e.full }), act: () => { closeMenu(); e.add(p); redraw() } })), at ?? { x: plus.x, y: screen.H }, at ?? plus, screen.W, screen.H)
   $('plus').setAttribute('aria-expanded', String(!at)); still = performance.now() + 260; redraw()
 }
 function closeMenu(): void { $('menu').hidden = true; $('plus').setAttribute('aria-expanded', 'false') }
@@ -2070,6 +2272,7 @@ $<HTMLInputElement>('photo').onchange = async (e) => {
   } catch { failed(words.cannotOpenFile) }
 }
 function closeLook(): void {
+  lines.close()
   if ($('look').hidden || strokes) return
   $('look').hidden = true; coloring = before = null; everything = look.changing = false
   painter.choose(pressed); markDump(); paintPen(); redraw(); $('dock').hidden = false; $('crayon').setAttribute('aria-expanded', 'false'); shelter()
@@ -2516,9 +2719,11 @@ $('guideLink').hidden = learning !== null
 // back from there, to the settings one had open: at once when the page was kept as it was, otherwise now that it is loaded again
 if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); $('me').click() }
 addEventListener('pageshow', (e) => { if (e.persisted && location.hash === '#settings') history.replaceState(null, '', location.pathname + location.search) })
+/** As it is written now, or as it was the last time it was seen. */
+const nameFor = (id: string): string | undefined => { const n = store.object(id, id)?.['name']; return typeof n === 'string' ? n : heads.get(id)?.name }
 async function startFar(): Promise<void> {
   const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite') ?? keptInvite(), link = hash.get('look')
-  const known = ties(store, (id) => watch.link(id))
+  const known = ties(store, (id) => watch.link(id), nameFor)
   // who practises has no storage to connect, not even a pretend one
   if (demo && learning === null) { far = await storages.get('pretend'); far.ties?.use(known) }
   if (!demo && storages.has(using.far)) {
@@ -2548,16 +2753,17 @@ function tellSync(): void {
   if (!store.syncState.busy) { void showAbout(settings); if (open) void showSizes(settings) }
 }
 store.typing = () => writing !== null
-store.onSync = () => { showFar(); tellSync() }
+store.onSync = () => { seeAsked(); showFar(); tellSync() }
+store.onWrote = (id, object, fields) => { if (company?.id === id) company.passing?.wrote(object, fields) }
 store.onSent = (id) => { if (company?.id === id) company.room?.news() }
 for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSync(); if (navigator.onLine) void store.sync() })
 
 /* ---------- who else is here, while we are in the same space ---------- */
 
 /** The shared space I am in, seen from the map: what is inside belongs to the same people. */
-interface Company { readonly id: string; readonly me: string; leave(): void; /** Where our hands are, if there is a server for them. */ room: Room | null; asked: boolean }
+interface Company { readonly id: string; readonly me: string; leave(): void; /** Where our hands are, if there is a server for them. */ room: Room | null; asked: boolean; /** What we do, told to each other at once. */ passing?: Passing }
 let company: Company | null = null
-function goAway(): void { company?.leave(); company?.room?.leave(); company = null; showCompany([]); guests.clear() }
+function goAway(): void { company?.passing?.stop(); company?.leave(); company?.room?.leave(); company = null; showCompany([]); guests.clear() }
 /** Who has written their name in a space and is not yet among its people has just come in: the storage is asked once who is there, without waiting for the round of everything. */
 const newcomers = new Set<string>()
 let greeted = ''
@@ -2588,11 +2794,20 @@ function meet(): void {
 function reach(): void {
   const c = company, far = store.far
   if (!c) return
-  if (many) { if (c.asked) { c.room?.leave(); c.room = null; c.asked = false; guests.clear() } return }
+  if (many) { if (c.asked) { c.passing?.stop(); c.room?.leave(); c.room = null; c.asked = false; guests.clear() } return }
   if (c.asked || !hands || !far?.pass) return
   c.asked = true
-  hands().then((h) => {
-    if (company === c && c.asked && !c.room) c.room = h.join({ pass: () => far.pass!(c.id), me: c.me, onHand(x) { if (company === c) guests.put(x) }, onGone: guests.drop, onNews() { if (company === c) void store.heard(c.id) }, onListeners(some) { if (some ? company === c : store.together === c.id) { store.together = some ? c.id : null; if (some) void store.meanwhile(c.id) } } })
+  Promise.all([hands(), import('./core/passing.ts')]).then(([h, { passing }]) => {
+    if (company !== c || !c.asked || c.room) return
+    const p = c.passing = passing({ store, space: c.id, me: c.me, say: (sealed) => c.room?.change(sealed) })
+    c.room = h.join({ pass: () => far.pass!(c.id), me: c.me, onHand(x) { if (company === c) guests.put(x) }, onGone: guests.drop, onNews() { if (company === c) void store.heard(c.id) }, onChange(sealed, person) { if (company === c) void p.came(sealed, person) },
+      onListeners(some, changes) {
+        if (!(some ? company === c : store.together === c.id)) return
+        store.together = some ? c.id : null
+        if (!some || !changes) p.stop()
+        // first what is there: the key may have been made by somebody else a moment ago
+        if (some) void store.meanwhile(c.id).then(() => { if (changes && company === c && store.together === c.id) p.start() })
+      } })
   }).catch(() => { /* an extra too */ })
 }
 /** A hand is told against the innermost space it is in, where its things lie: each screen may have it elsewhere. Only what is in the shared space counts, whatever the others say. */
@@ -2618,9 +2833,11 @@ function showCompany(ids: readonly string[]): void {
 
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (agenda.open) return agenda.close(true)
     if (inviting) return closeInvite()
     if (writing) return inline.blur()
     if (!$('settings').hidden) return closeSettings()
+    if (lines.on) return lines.escape()
     if (!$('look').hidden && !strokes) return finishLook()
     if (pressed) return press(null)
     if (dumpOpen) return closeDump()
@@ -2637,6 +2854,7 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undoLast() }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !dumpOpen && !held && !strokes) { e.preventDefault(); const s = current(); return startPicking(...s.things.map((t) => t.o.id), ...s.spaces.map((k) => k.id)) }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (picked) deleteMany([...picked]); else if (pressed) $('around').querySelector<HTMLElement>('[data-by-key]')?.click(); return }
+  if (startsWriting(e) && lines.on) return lines.write()
   if (startsWriting(e) && !held && !strokes && !shaping) { if (dumpOpen) return dumpText.focus(); closeMenu(); closeLook(); return write(underMouse()) }
   if (dumpOpen) return
   const m = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key]
@@ -2656,7 +2874,7 @@ if (!demo) store.notes = (() => { try { return localStorage } catch { return nul
 await store.open(MAP).catch(store.onError)
 if (unsaved) failed(words.cannotSave, true)
 // what was drawn here is of what was here
-if (!demo && !store.ids().size) try { for (const k of [HEADS, TILES, POSES]) localStorage.removeItem(k) } catch { /* there was nothing */ }
+if (!demo && !store.ids().size) try { for (const k of [HEADS, TILES, POSES, OUTSIDE]) localStorage.removeItem(k) } catch { /* there was nothing */ } finally { kept.only(new Set()) }
 // not waited for here: the map would be drawn before it is ready. Whoever comes in waits for it, at the door
 if (!demo) begun = whose.start((() => { try { return Object.keys(localStorage).some((k) => k === FAR || k.startsWith(`spaces.${using.far}.`)) } catch { return false } })()).then(async () => { account = await whose.account() }).catch(store.onError).finally(() => { sure = true })
 // spaces deleted last time: the moment for undoing is over
@@ -2678,10 +2896,12 @@ if (!demo && 'BroadcastChannel' in globalThis) {
   })
   store.onSaved = others.saved
 }
-document.addEventListener('visibilitychange', () => { if (outdated()) return void startAgain(); meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) { void watch.follow(); void comeBack() } })
+document.addEventListener('visibilitychange', () => { if (outdated()) return void startAgain(); meet(); void (document.hidden ? store.flush() : store.sync()); if (!document.hidden) { void watch.follow(); void comeBack(); /* it may be another day */ gatherSoon() } })
 addEventListener('pagehide', () => { if (emptied) return; savePoses(); goAway(); void store.flush() })
 addEventListener('resize', resize)
 resize()
+// what is known from the last time is there with the first frame
+agenda.paint()
 // the last one is for the pages of words: arriving when they open, it would move every line
 document.fonts.load('600 20px "Playpen Sans"').then(() => Promise.all(['600 20px Figtree', '400 20px Figtree'].map((f) => document.fonts.load(f)))).then(() => { forgetWraps(); painter.forget(); redraw() }, () => {})
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !demo) {
@@ -2699,9 +2919,9 @@ const state = () => {
   for (const s of all(root)) {
     const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, look: s.wear.id, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shows: painter.seen.get(s.id) ?? [], shut: s.shut, shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
-    for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, look: t.wear.id, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
+    for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; const p = painter.contentOf(t.o).picture?.(t.o); items.push({ id: t.o.id, in: path, type: t.o.type, ...(p && images.missing(t.doc, p.ref) && { lacks: asks(t.doc) ? 'asks' : 'lost' }), look: t.wear.id, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: here !== current() || views.some((v) => !v.cam.still) || painter.moving || goingOn() || performance.now() < still || row.moving || (many && grown !== view && !engaged()), held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: !caughtUp || here !== current() || views.some((v) => !v.cam.still) || painter.moving || goingOn() || performance.now() < still || row.moving || (many && grown !== view && !engaged()), held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; at: typeof at; panes: () => object[]; many: () => object; flush: () => Promise<void>; /** Only with `?speed`. */ times: () => object } } }
 /** Which space is touched there. */

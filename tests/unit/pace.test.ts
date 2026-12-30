@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { Clock, KEPT_DAYS, compact, newDoc, write, type Doc } from '../../src/core/document.ts'
 import { Store } from '../../src/core/store.ts'
-import type { Pace, StorageProvider } from '../../src/ports/storage.ts'
+import type { Pace, Person, StorageProvider } from '../../src/ports/storage.ts'
+import { passing, type Passing } from '../../src/core/passing.ts'
 import { memory } from '../../src/storage/memory.ts'
 import { drive } from '../../src/storage/drive/index.ts'
 import { CONFIG, FakeBrowser, FakeDrive } from './fake-drive.ts'
@@ -121,6 +122,9 @@ test('what it costs on Drive: a save, a look, a minute of doing nothing', async 
   const d = await device(s), id = '0123456789abcdef0123'
   d.change(id, 'n', { type: 'note', text: 'uno' }); await d.flush(); await d.sync()
   g.log.length = 0; d.change(id, 'n', { text: 'due' }); await d.flush()
+  assert.deepEqual(g.log.map((l) => l.split(' ')[0]), ['GET', 'PATCH'], 'without pictures there is one file only')
+  await s.putFile(id, 'x', new Blob(['x'])); await d.sync()
+  g.log.length = 0; d.change(id, 'n', { text: 'tre' }); await d.flush()
   assert.deepEqual(g.log.map((l) => l.split(' ')[0]), ['GET', 'GET', 'PATCH'])
   g.log.length = 0; await live(pass, d, id, 60_000)
   assert.ok(g.log.length <= 10 && g.log.every((l) => /files\/\w+$/.test(l)), g.log.join('\n'))
@@ -259,6 +263,25 @@ test('together: two people writing at the same moment both keep everything, also
   }
 })
 
+test('together: told to each other as well, late, twice or never, two people keep everything, and one saves for both only when it has to', async (t) => {
+  const pass = time(t)
+  for (let seed = 1; seed <= 12; seed++) {
+    const f = slow(seed), all: string[] = [], who = [{ id: 's' }, { id: 's' }].map((x, i) => ({ ...x, me: 'ab'[i]! })), d: Store[] = [], p: Passing[] = []
+    for (const w of who) { const s = new Store(memory(), new Clock(w.me)); s.onError = (e) => { throw e }; await s.open(); s.connect(f.s); void s.sync(); await pass(3_000); d.push(s) }
+    if (!d[0]!.has('s')) { d[0]!.change('s', 's', { type: 'space', name: 'x' }); await pass(8_000); void d[1]!.sync(); await pass(3_000) }
+    d.forEach((s, i) => {
+      s.together = 's'; const other = 1 - i
+      p.push(passing({ store: s, space: 's', me: who[i]!.me, say: (x) => { for (let n = f.random() < 0.2 ? 0 : f.random() < 0.2 ? 2 : 1; n > 0; n--) setTimeout(() => void p[other]!.came(x, who[i]!.me), f.random() * 900) } }))
+      s.onWrote = (_id, o, k) => p[i]!.wrote(o, k); s.onSent = (id) => { if (f.random() < 0.7) void d[other]!.heard(id) }; s.people = () => [{ id: 'a' }, { id: 'b' }] as unknown as readonly Person[]
+    })
+    p[0]!.start(); d[0]!.change('s', 's', { name: 'y' }); await pass(6_000); void d[1]!.heard('s'); await pass(4_000); p[1]!.start(); await pass(4_000)
+    for (let i = 0; i < 20; i++) for (const k of [0, 1]) if (f.random() < 0.6) { const text = `${who[k]!.me}${i}`; all.push(text); d[k]!.typing = () => i % 3 === 0; d[k]!.change('s', `n${text}`, { type: 'note', text }); await pass(Math.floor(f.random() * 6) * 100) }
+    for (let i = 0; i < 18; i++) { d.forEach((s) => void s.pulse('s')); await pass(5_000, 500) }
+    all.sort(); for (const [i, s] of d.entries()) { assert.deepEqual(texts(s.doc('s')), all, `${who[i]!.me}, ${seed}`); assert.equal(s.pending, false, `${who[i]!.me} has something left, ${seed}`) }
+    assert.deepEqual(texts((await f.m.read('s'))?.doc), all, `over there, ${seed}`)
+  }
+})
+
 test('together: whether somebody else has written is asked while one is still writing, and is not asked again', async (t) => {
   const pass = time(t), f = slow(1), d = new Store(memory(), new Clock('a')); await d.open(); d.connect(f.s); void d.sync(); await pass(2_000); d.together = 's'; d.typing = () => true
   d.change('s', 'n', { type: 'note', text: 'uno' }); await pass(4_000); f.log.length = 0
@@ -272,13 +295,13 @@ test('together: whether somebody else has written is asked while one is still wr
 
 test('drive: what is inside comes down while asking which version it is, and only when they are the same it is believed', async () => {
   const d = new FakeDrive(), b = new FakeBrowser(d, 'anna'), s = drive(CONFIG, b); await s.signIn(); await s.list()
-  const doc = newDoc('s'); write(doc, new Clock('a'), 'n', { type: 'note', text: 'uno' }); await s.write(doc); await s.read('s')
+  const doc = newDoc('s'); write(doc, new Clock('a'), 'n', { type: 'note', text: 'uno' }); await s.write(doc); await s.putFile('s', 'r', new Blob(['x'])); await s.read('s')
   const media = () => d.log.slice(from).filter((l) => /^GET \/drive\/v3\/files\/[^/]+$/.test(l)).length; let from = d.log.length
   assert.deepEqual(texts((await s.read('s'))!.doc), ['uno']); assert.equal(media(), 3, 'the two files and what is inside, once')
   // what is inside leaves Drive, then somebody writes, and only then Drive says which version it is
   const real = b.fetch.bind(b); let first = true, go: () => void = () => {}; const wrote = new Promise<void>((ok) => { go = ok })
   b.fetch = async (url, init) => {
-    if (new URL(url).searchParams.get('alt') === 'media' && first) { first = false; const r = await real(url, init); write(doc, new Clock('b'), 'n', { text: 'due' }); const file = [...d.files.values()].find((f) => f.name.endsWith('.json'))!; await real(`https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=media`, { ...init, method: 'PATCH', body: new Blob([JSON.stringify(doc)]) }); go(); return r }
+    if (new URL(url).searchParams.get('alt') === 'media' && first) { first = false; const r = await real(url, init); write(doc, new Clock('b'), 'n', { text: 'due' }); const file = [...d.files.values()].find((f) => f.appProperties['kind'] === 'doc')!; await real(`https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=media`, { ...init, method: 'PATCH', body: new Blob([JSON.stringify(doc)]) }); go(); return r }
     if (new URL(url).searchParams.get('alt') !== 'media') await wrote
     return real(url, init)
   }
@@ -328,4 +351,23 @@ test('together: when somebody is here again, what they did meanwhile is looked f
   const pass = time(t), f = slow(6), d = new Store(memory(), new Clock('a')); await d.open(); d.connect(f.s); d.change('s', 'n', { type: 'note', text: 'uno' }); await d.save(); void d.sync(); await pass(6_000)
   const other = structuredClone(d.doc('s')!); write(other, new Clock('b'), 'm', { type: 'note', text: 'due' }); await f.m.write(other); assert.deepEqual(texts(d.doc('s')), ['uno'])
   d.together = 's'; void d.meanwhile('s'); await pass(3_000); assert.deepEqual(texts(d.doc('s')), ['due', 'uno'].sort())
+})
+
+test('together: when the storage says that somebody has written, it is read, however little time has passed', async () => {
+  const m = memory(), far: StorageProvider = { ...m, pace: { ...PACE, together: { rest: 250, longest: 2_000, fresh: 60_000 } } }, one = await device(far), two = await device(far, 'b')
+  one.change('s', 'n', { type: 'note', text: 'uno' }); await one.flush(); await one.sync(); one.together = 's'
+  one.change('s', 'n', { text: 'due' }); await one.flush(); await two.sync(); two.change('s', 'm', { type: 'note', text: 'da un altro' }); await two.flush()
+  await one.sync(); assert.equal(one.object('s', 'm')?.['text'], 'da un altro')
+})
+
+test('together: the space where somebody is goes before my map, also with what is done meanwhile, and my map leaves all the same', async (t) => {
+  const pass = time(t), f = slow(7), d = new Store(memory(), new Clock('a')), order: string[] = [], put = f.s.write; f.s.write = (doc) => { order.push(doc.id); return put(doc) }
+  await d.open(); d.connect(f.s); void d.sync(); await pass(3_000); order.length = 0; d.together = 's'
+  // what has changed first was the map
+  d.change('map', 'pin', { type: 'pin', x: 1 }); d.change('other', 'n', { type: 'note', text: 'altrove' }); d.change('s', 'n', { type: 'note', text: 'uno' }); while (!order.length) await pass(50)
+  d.change('s', 'n', { text: 'due' }); await pass(12_000)
+  assert.deepEqual(order.slice(0, 2), ['s', 's'], order.join()); assert.deepEqual([...order.slice(2)].sort(), ['map', 'other']); assert.equal(d.pending, false)
+  // who never stops there does not keep the others waiting for ever
+  order.length = 0; d.change('map', 'pin', { x: 2 }); for (let i = 0; i < 60; i++) { d.change('s', 'n', { text: `${i}` }); await pass(150) }
+  assert.ok(order.includes('map'), order.join())
 })

@@ -25,7 +25,7 @@ async function twin(d: FakeDrive, user: string, id: string, to: string): Promise
 /** Anna's space, with Bruno in. */
 async function together(d = new FakeDrive()) {
   const anna = await seat(d, 'anna'), bruno = await seat(d, 'bruno'), id = newId(); await anna.write(say(id, 'vero')); const { link, page } = await anna.sharing.invite(id, 'Diario'), invite = code(link)
-  d.share(page.split('/').pop()!, 'bruno'); await bruno.sharing.accept(invite); return { d, anna, bruno, id, invite }
+  d.share(page.split('/').pop()!, 'bruno'); await bruno.sharing.accept(invite); await bruno.photos!.ask(id); return { d, anna, bruno, id, invite }
 }
 
 test('an invite to a file that says it is a space of mine is refused, and mine stays mine', async () => {
@@ -84,6 +84,7 @@ test('through Google’s page on iPhone it is refused the same way', async () =>
 
 test('nor with the right file and somebody else’s pictures', async () => {
   const { d, anna, bruno, id, invite } = await together(), fake = await twin(d, 'carla', id, 'bruno'), mixed = [...invite.split('.').slice(0, 2), fake.split('.')[2]].join('.')
+  d.grant(fake.split('.')[2]!, 'bruno') // chosen in some other way: from now on the app sees it
   await assert.rejects(bruno.sharing.accept(mixed), /altro file/); await bruno.putFile(id, newId(), new Blob(['foto segreta'])); noneOf(d, 'carla', 'foto segreta'); assert.equal((await anna.listFiles(id)).length, 1)
 })
 
@@ -141,4 +142,16 @@ test('as long as my map cannot be read, a space that is not certain is not touch
   let down = true; await s.open('map')
   s.connect({ ...far, list: async () => (await far.list()).map((e) => ({ ...e, ...(e.id === 'a' && { unsure: true }) })), read: async (id) => { asked.push(id); if (down && id === 'map') throw new Error('no'); return far.read(id) } })
   await s.sync(); assert.deepEqual(asked, ['map', 'b']); down = false; await s.sync(); assert.ok(asked.includes('a'))
+})
+
+test('who can write in a space cannot give their own file for its pictures', async () => {
+  const d = new FakeDrive(), anna = await seat(d, 'anna'), id = newId(); await anna.write(say(id, 'vero')); await anna.putFile(id, 'r', new Blob(['foto vera'])); const { link, page } = await anna.sharing.invite(id, 'Diario'), [, , real] = code(link).split('.'); d.share(page.split('/').pop()!, 'bruno')
+  const browser = new FakeBrowser(d, 'bruno'), bruno = drive(CONFIG, browser); await bruno.prepare(); await bruno.signIn(); await bruno.sharing.accept(code(link))
+  const theirs = (await twin(d, 'carla', id, 'bruno')).split('.')[2]!; file(d, 'anna').appProperties['mate'] = theirs; await bruno.list()
+  await assert.rejects(bruno.photos!.ask(id), /non ha le foto/); assert.equal(bruno.photos!.hidden(id), true); await bruno.list(); await assert.rejects(bruno.putFile(id, 'x', new Blob(['foto segreta']))); noneOf(d, 'carla', 'foto segreta')
+  // opened again, that file can be read by now, and it is still not taken for the pictures
+  const again = drive(CONFIG, browser); await again.prepare(); await again.signIn(); await again.list(); await again.read(id)
+  assert.equal(again.photos!.hidden(id), true); await assert.rejects(again.putFile(id, 'x', new Blob(['foto segreta']))); noneOf(d, 'carla', 'foto segreta')
+  // that one is known now: the right one is looked for in the folder
+  browser.choose = () => [real!]; assert.equal(await bruno.photos!.ask(id), true); assert.equal(await (await bruno.getFile(id, 'r'))!.text(), 'foto vera')
 })

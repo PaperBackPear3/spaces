@@ -45,6 +45,15 @@ export const note: Content = {
 const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return 'link' } }
 /** The picture of a postcard: as tall as it is, within reason, because the document may come from others. */
 const pictureOf = (o: Obj, ref: unknown): number => (str(ref) ? Math.min(1.2, Math.max(0.4, num(o['aspect'], 0.56))) * 0.9 + 0.05 : 0)
+/** In the place of a picture that has to be asked for. */
+function button(c: CanvasRenderingContext2D, env: Env, w: number, y: number): void {
+  const p = env.theme.palette, size = w * 0.105, h = size * 2.1
+  c.save(); c.font = `600 ${size}px ${env.theme.textFont}`; c.textAlign = 'center'; c.textBaseline = 'middle'
+  const W = Math.min(w * 0.86, c.measureText(words.showPhotos).width + size * 1.8)
+  c.fillStyle = p.paper; c.beginPath(); c.roundRect((w - W) / 2, y - h / 2, W, h, h / 2); c.fill()
+  c.fillStyle = p.ink; c.fillText(words.showPhotos, w / 2, y + size * 0.05, w * 0.8); c.restore()
+}
+const pictured = (o: Obj, ref: unknown) => (str(ref) ? { ref: str(ref), to: pictureOf(o, ref) } : null)
 function picture(c: CanvasRenderingContext2D, o: Obj, ref: string, w: number, H: number, env: Env): void {
   const im = env.image(o.id, ref, w), m = w * 0.05, W = w - 2 * m
   c.beginPath(); c.roundRect(m, m, W, H, w * env.theme.card.inner)
@@ -52,7 +61,7 @@ function picture(c: CanvasRenderingContext2D, o: Obj, ref: string, w: number, H:
     // it fills its place: what is too much is cut on both sides
     const k = Math.min(im.width / W, im.height / H), a = W * k, b = H * k
     c.save(); c.clip(); c.drawImage(im, (im.width - a) / 2, (im.height - b) / 2, a, b, m, m, W, H); c.restore()
-  } else { c.fillStyle = env.theme.palette.line; c.fill() }
+  } else { c.fillStyle = env.theme.palette.line; c.fill(); if (env.asks?.(o.id, ref)) button(c, env, w, m + H / 2) }
 }
 export const link: Content = {
   type: 'link',
@@ -65,6 +74,7 @@ export const link: Content = {
     lines(c, env, [site(str(o['url']))], w, 0.21, top + 0.155, 0.08, 0.1, p.muted, 400)
     lines(c, env, wrap(c, env, str(o['text']), 0.1, 0.76, 3), w, 0.09, top + 0.32, 0.1, 0.13)
   },
+  picture: (o) => pictured(o, o['ref']),
   choices(o, env) {
     const url = str(o['url'])
     // other people's documents may hold anything: only the web is opened
@@ -80,8 +90,9 @@ export const photo: Content = {
     const h = w * this.ratio(c, o, env), m = w * 0.05, im = env.image(o.id, str(o['ref']), w)
     card(c, env, w, h)
     c.beginPath(); c.roundRect(m, m, w - 2 * m, h - 2 * m, w * env.theme.card.inner)
-    if (im) { c.save(); c.clip(); c.drawImage(im, m, m, w - 2 * m, h - 2 * m); c.restore() } else { c.fillStyle = env.theme.palette.line; c.fill() }
+    if (im) { c.save(); c.clip(); c.drawImage(im, m, m, w - 2 * m, h - 2 * m); c.restore() } else { c.fillStyle = env.theme.palette.line; c.fill(); if (env.asks?.(o.id, str(o['ref']))) button(c, env, w, h / 2) }
   },
+  picture: (o) => (str(o['ref']) ? { ref: str(o['ref']), to: Infinity } : null),
   turns: true, quick: true,
   choices: (o, env) => [{ label: words.closer, icon: 'closer', onMap: true, act: () => env.closer(o.id) }, { label: words.saveFile, icon: 'save', act: () => env.save(o.id) }],
   describe: (o) => str(o['name']) || words.photo,
@@ -109,6 +120,7 @@ export const file: Content = {
     lines(c, env, [ending(name).slice(0, 4).toUpperCase()], w, 0.09, 0.33, 0.065, 0.1)
     lines(c, env, wrap(c, env, name, 0.09, 0.56, 3), w, 0.35, 0.18, 0.09, 0.12)
   },
+  picture: (o) => pictured(o, o['cover']),
   // what nobody here can read is only downloaded
   choices(o, env) {
     // one too big to be here is seen on the storage where it is

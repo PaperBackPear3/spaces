@@ -9,7 +9,8 @@ test('map: opening it shows only the spaces', { tag: '@layout' }, async ({ hands
   expect(s.spaces.filter((k) => !k.path.includes(' / ')).every((k) => k.open < 0.5), 'no space is already open').toBe(true)
   await hands.keyboardNeverOpened()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(await page.locator(BUTTONS).count(), 'visible buttons').toBeLessThanOrEqual(5)
+  // these and no others: one more has to be wanted, and written here
+  expect(await page.locator(BUTTONS).evaluateAll((l) => l.map((b) => b.id)), 'visible buttons').toEqual(['crayon', 'me', 'agenda', 'paste', 'plus', 'toDump'])
 })
 
 test('map: in and out with one tap', async ({ hands, page }) => {

@@ -34,6 +34,7 @@ export const games = new Registry<Game>('games').add(
 export const contents = new Registry<Content>('contents').add(
   ...[note, link, picture, file, drawing].map((c) => ({ id: c.type, load: async () => c })),
   { id: 'calendar', name: () => words.calendar, icon: '<rect x="4.500" y="6" width="15" height="13.500" rx="2.500"/><path d="M4.500 10.500h15M8.500 3.500V7M15.500 3.500V7"/>', load: async () => (await import('./content/calendar.ts')).default as Content },
+  { id: 'todo', name: () => words.todo, icon: '<circle cx="6" cy="7" r="2.500"/><path d="M12 7h8M12 17h8M3.500 17l2 2 3.500-4"/>', load: async () => (await import('./content/todo.ts')).default },
 )
 
 /** Always needed, so built in: one file less that may not arrive. */
@@ -102,4 +103,4 @@ export const hands = handsServer ? async (): Promise<Hands> => (await import('./
 export const languages = new Registry<Language>('languages').add(...[it, en].map((l) => ({ id: l.id, name: () => l.name, load: async () => l })))
 
 /** What is in use today; `language` is for browsers that speak none of ours; `far` is the storage to share with, when configured; `menu` lists the content types offered by the + button besides the built-in ones. */
-export const using = { theme: 'pastel', near: 'local', far: 'drive', menu: ['calendar'], language: 'en' }
+export const using = { theme: 'pastel', near: 'local', far: 'drive', menu: ['calendar', 'todo'], language: 'en' }

@@ -19,6 +19,7 @@ Where data lives. Each provider implements `ports/storage.ts`.
 | `version` | the version of one document, for little | every look asks for the whole list, and every save reads first |
 | `large` | it keeps files too big for a device, and has a page to see them | those are refused, and the app says the limit |
 | `ties` | a document is found by what is written on a file, which others may change | the storage itself knows which file is which |
+| `photos` | the photos and files of a document are opened to a person apart from it: whether they are still to be asked for, and asking for them | they are simply there, and the button does not exist |
 | `sharing`, `board` | that people can be let in, and see who is there | the buttons are not shown |
 | `signOut` | it can forget whose it is on this device | the app only stops using it, and empties the device all the same |
 | `door` | it has accounts: it tells an opaque id of who comes in, and asks nothing for them until the app says yes | there is only one account, always the same. **A storage with accounts must have it**, or what is of one ends up with another |

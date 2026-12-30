@@ -22,10 +22,10 @@ test('sharing: invite, come in, and see each other\'s changes', async ({ person,
   const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Vedi o togli persone su Drive'))])
   await expect(anna.button('Copia il link')).toBeVisible()
   await tab.waitForURL('https://drive.google.com/**'); await tab.close() // closed while still opening, the browser hangs now and then
-  const files = [...drive.files.values()], folder = files.find((f) => f.mimeType.includes('folder')), inside = files.filter((f) => f.parents.includes(folder.id))
+  const files = [...drive.files.values()], folder = files.find((f) => f.appProperties.kind === 'folder'), inside = files.filter((f) => f.parents.includes(folder.id))
   expect(inside.length, 'the document and its pack, nothing else').toBe(2)
   drive.share(folder.id, 'bea') // what Anna does in Drive's own page
-  const [json, pack] = [inside.find((f) => f.name.endsWith('.json')), inside.find((f) => f.name.endsWith('.pack'))]
+  const [json, pack] = [inside.find((f) => f.appProperties.kind === 'doc'), inside.find((f) => f.appProperties.kind === 'pack')]
 
   const bea = await person('bea', `#invite=drive.${json.id}.${pack.id}`)
   expect((await bea.state()).spaces).toEqual([])
@@ -128,9 +128,9 @@ async function share(anna, drive, name) {
   await anna.tap(await anna.space(name))
   await anna.tap(anna.button('Condividi'))
   const [tab] = await Promise.all([anna.page.context().waitForEvent('page'), anna.tap(anna.button('Vedi o togli persone su Drive'))]); await expect(anna.button('Copia il link')).toBeVisible(); await tab.waitForURL('https://drive.google.com/**'); await tab.close()
-  const files = [...drive.files.values()], folder = files.find((f) => f.mimeType.includes('folder')), inside = files.filter((f) => f.parents.includes(folder.id))
+  const files = [...drive.files.values()], folder = files.find((f) => f.appProperties.kind === 'folder' && f.name === name), inside = files.filter((f) => f.parents.includes(folder.id))
   drive.share(folder.id, 'bea')
-  return `#invite=drive.${inside.find((f) => f.name.endsWith('.json')).id}.${inside.find((f) => f.name.endsWith('.pack')).id}`
+  return `#invite=drive.${inside.find((f) => f.appProperties.kind === 'doc').id}.${inside.find((f) => f.appProperties.kind === 'pack').id}`
 }
 
 test('your spaces: without drive they are only here', async ({ person }) => {
@@ -187,7 +187,7 @@ test('invite by email: the folder is shared and the other comes in', async ({ pe
   const anna = await ownSpace(person); anna.count = 0
   await anna.tap(anna.button('Condividi')); await expect(email(anna)).toBeFocused(); await anna.page.keyboard.type('bea@example.com'); await anna.page.keyboard.press('Enter'); anna.within(1)
   await expect(anna.page.locator('#toast')).toContainText('Invito mandato a bea@example.com'); await expect(anna.page.locator('#invite')).toBeHidden()
-  const folder = [...drive.files.values()].find((f) => f.mimeType.includes('folder')); expect([...folder.shared]).toEqual([['bea', 'writer']])
+  const folder = [...drive.files.values()].find((f) => f.appProperties.kind === 'folder'); expect([...folder.shared]).toEqual([['bea', 'writer']])
   expect(drive.mails.length).toBe(1); expect(drive.mails[0].to).toBe('bea@example.com'); expect(drive.mails[0].text).toContain('"Orto"')
   expect(drive.mails[0].text, 'the link comes first').toMatch(/^https?:\/\/\S+#invite=\S+\n/); expect(drive.mails[0].text).toContain('Il pulsante di Drive mostra solo i file')
   const bea = await person('bea', new URL(/https?:\S+/.exec(drive.mails[0].text)[0]).hash)
@@ -197,7 +197,7 @@ test('invite by email: the folder is shared and the other comes in', async ({ pe
 
 test('invite by email: a wrong address is said at once', async ({ person, drive }) => {
   const anna = await ownSpace(person), text = anna.page.locator('#inviteText'); await anna.tap(anna.button('Condividi'))
-  await anna.page.keyboard.type('bea@'); await anna.tap(anna.button('Invita')); await expect(text).toHaveText('Questo indirizzo non sembra completo'); expect([...drive.files.values()].some((f) => f.mimeType.includes('folder'))).toBe(false)
+  await anna.page.keyboard.type('bea@'); await anna.tap(anna.button('Invita')); await expect(text).toHaveText('Questo indirizzo non sembra completo'); expect([...drive.files.values()].filter((f) => f.shared.size || f.description), 'nothing has been opened to anybody').toEqual([])
   await email(anna).fill('nobody@example.com'); await anna.tap(anna.button('Invita')); await expect(text).toContainText('Google non accetta questo indirizzo'); await expect(email(anna)).toHaveValue('nobody@example.com')
   await email(anna).fill('Anna@example.com'); await anna.tap(anna.button('Invita')); await expect(text).toContainText('Questo è il tuo account')
   await anna.page.keyboard.press('Escape'); await expect(anna.page.locator('#invite')).toBeHidden(); expect((await anna.state()).here).toBe('Orto'); expect(drive.mails).toEqual([])
@@ -206,7 +206,7 @@ test('invite by email: a wrong address is said at once', async ({ person, drive 
 test('invite by email: shared, but the mail did not leave', async ({ person, drive }) => {
   const anna = await ownSpace(person); await anna.tap(anna.button('Condividi')); await anna.page.keyboard.type('nomail@example.com'); await anna.tap(anna.button('Invita'))
   await expect(anna.page.locator('#toast')).toContainText('l\'email non è partita'); await expect(anna.button('Copia il link')).toBeVisible()
-  expect([...[...drive.files.values()].find((f) => f.mimeType.includes('folder')).shared.keys()]).toEqual(['nomail'])
+  expect([...[...drive.files.values()].find((f) => f.appProperties.kind === 'folder').shared.keys()]).toEqual(['nomail'])
 })
 
 test('invite by email: only who made the space invites', async ({ person, drive }) => {
@@ -234,7 +234,7 @@ const wrote = async (who, text) => { await who.tap(who.button('Aggiungi')); awai
 test('open link: who opens it sees the space, with no sign-in', async ({ person, drive }) => {
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); await anna.page.locator('#file').setInputFiles({ name: 'orto.png', mimeType: 'image/png', buffer: await anna.page.screenshot() }); await expect.poll(async () => (await anna.thing('orto.png'))?.in).toBe('Orto'); await sync(anna)
   const hash = await openLink(anna); expect(hash).toMatch(/^#look=drive\.\w+\.\w+$/); expect(anna.page.context().pages().length, 'Drive does not open').toBe(1)
-  expect([...[...drive.files.values()].find((f) => f.mimeType.includes('folder')).shared]).toEqual([['anyone', 'reader']])
+  expect([...[...drive.files.values()].find((f) => f.appProperties.kind === 'folder').shared]).toEqual([['anyone', 'reader']])
 
   const bea = await person('bea', hash), signed = []; bea.page.on('request', (r) => { if (r.url().includes('accounts.google')) signed.push(r.url()) })
   await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); bea.within(0); expect((await bea.thing('pomodori')).in).toBe('Orto'); await expect(bea.page.locator('#toast')).toContainText('Puoi guardare questo spazio')
@@ -247,7 +247,7 @@ test('open link: who opens it sees the space, with no sign-in', async ({ person,
 
 test('open link: looking changes nothing', async ({ person, drive }) => {
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea, toast = page.locator('#toast'); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
-  const all = async () => { const { items, spaces: [s] } = await bea.state(); return items.map((i) => [i.id, i.in, i.text, ...[i.w, i.x - s.x, i.y - s.y].map((v) => Math.round((v / s.r) * 100))]) }, before = await all(), json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json()
+  const all = async () => { const { items, spaces: [s] } = await bea.state(); return items.map((i) => [i.id, i.in, i.text, ...[i.w, i.x - s.x, i.y - s.y].map((v) => Math.round((v / s.r) * 100))]) }, before = await all(), json = () => [...drive.files.values()].filter((f) => f.appProperties.kind === 'doc').map((f) => f.rev).join(), rev = json()
   await expect(bea.button('Aggiungi')).toBeHidden(); await expect(page.locator('#paste')).toBeHidden(); await expect(bea.button('Condividi')).toBeHidden(); expect(await page.getByLabel('Nome dello spazio').getAttribute('readonly')).not.toBeNull()
   await bea.hold(await bea.emptySpot({ inside: true })); await expect(toast).toContainText('Qui puoi solo guardare'); expect((await bea.state()).spaces.length).toBe(1)
   await bea.hold(await bea.thing('pomodori')); expect(await page.locator('#around button:visible').allTextContents()).toEqual(['Copia']); await expect(page.locator('#shape')).toBeHidden(); await page.keyboard.press('Escape')
@@ -299,7 +299,7 @@ test('looks: looking changes nothing, in any look', async ({ person, drive }) =>
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
   // that her space is open is also on her map, which leaves a little later: it is not what is looked at here
   await sync(anna)
-  const all = async () => { const { items, spaces: [s] } = await bea.state(); return [s.path, s.colAll, ...items.map((i) => [i.id, i.in, i.text, ...[i.w, i.x - s.x, i.y - s.y].map((v) => Math.round((v / s.r) * 100))])] }, before = await all(), json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json()
+  const all = async () => { const { items, spaces: [s] } = await bea.state(); return [s.path, s.colAll, ...items.map((i) => [i.id, i.in, i.text, ...[i.w, i.x - s.x, i.y - s.y].map((v) => Math.round((v / s.r) * 100))])] }, before = await all(), json = () => [...drive.files.values()].filter((f) => f.appProperties.kind === 'doc').map((f) => f.rev).join(), rev = json()
   // the look is of my map: that one is mine to choose
   await bea.tap(page.locator('#exit')); const was = (await bea.state()).look; await bea.tap(page.locator('#crayon')); await bea.tap(bea.button('Ritagli')); await bea.tap(page.locator('#crayon')); expect((await bea.state()).look).not.toBe(was)
   await bea.tap(await bea.space('Orto')); await expect(bea.button('Aggiungi')).toBeHidden(); await expect(page.locator('#paste')).toBeHidden()
@@ -341,7 +341,7 @@ test('pins: they follow me on my other device', async ({ person }) => {
 test('pins: nobody else sees them', async ({ person, drive }) => {
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); await anna.tap(anna.page.locator('#exit')); await anna.hold(await anna.space('Orto')); await anna.tap(anna.button('Fissa')); await sync(anna); expect(await pinnedNames(anna)).toEqual(['Orto'])
   // only my map knows: what is given to others says nothing of it
-  const text = (f) => new TextDecoder().decode(f.content), docs = [...drive.files.values()].filter((f) => f.name.endsWith('.json')); expect(docs.filter((f) => text(f).includes('pin_')).length).toBe(1); expect(docs.filter((f) => text(f).includes('pomodori')).some((f) => text(f).includes('pin'))).toBe(false)
+  const text = (f) => new TextDecoder().decode(f.content), docs = [...drive.files.values()].filter((f) => f.appProperties.kind === 'doc'); expect(docs.filter((f) => text(f).includes('pin_')).length).toBe(1); expect(docs.filter((f) => text(f).includes('pomodori')).some((f) => text(f).includes('pin'))).toBe(false)
   await anna.tap(await anna.space('Orto')); const bea = await person('bea', await openLink(anna)); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); expect(await pinsOf(bea)).toEqual([])
 })
 
@@ -349,7 +349,7 @@ test('pins: a space to look at can be pinned, not changed', async ({ person, dri
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
   await bea.tap(page.locator('#pin')); expect(await pinnedNames(bea)).toEqual(['Orto']); await bea.tap(page.locator('#exit')); await named(bea, 'Mio'); if (!(await bea.state()).here) await bea.tap(await bea.space('Mio')); await wrote(bea, 'cipolle')
   await sync(anna) // where her folder is, she writes on her own map a moment later: that is not what is being looked for
-  const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), n = await bea.thing('cipolle'); await page.waitForTimeout(600)
+  const json = () => [...drive.files.values()].filter((f) => f.appProperties.kind === 'doc').map((f) => f.rev).join(), rev = json(), n = await bea.thing('cipolle'); await page.waitForTimeout(600)
   await bea.drag(n, [async () => { const [p] = await pinsOf(bea); return { x: p.x, y: p.y } }]); await expect(page.locator('#toast')).toContainText('Qui puoi solo guardare'); expect((await bea.thing('cipolle')).in).toBe('Mio'); await sync(bea); expect(json()).toBe(rev)
 })
 
@@ -358,7 +358,7 @@ test('together: a space to look at stays as it is', { tag: '@layout' }, async ({
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto')
   await bea.tap(page.locator('#pin')); await bea.tap(page.locator('#exit')); await named(bea, 'Mio'); if (!(await bea.state()).here) await bea.tap(await bea.space('Mio')); await wrote(bea, 'cipolle'); await bea.tap(page.locator('#pin'))
   await sync(anna) // where her folder is, she writes on her own map a moment later: that is not what is being looked for
-  const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(), rev = json(), panes = () => page.evaluate(() => window.spaces.panes()), pane = async (n) => (await panes()).find((p) => p.place === n), thing = async (n, text) => (await pane(n)).items.find((i) => i.text === text && i.in === n)
+  const json = () => [...drive.files.values()].filter((f) => f.appProperties.kind === 'doc').map((f) => f.rev).join(), rev = json(), panes = () => page.evaluate(() => window.spaces.panes()), pane = async (n) => (await panes()).find((p) => p.place === n), thing = async (n, text) => (await pane(n)).items.find((i) => i.text === text && i.in === n)
   await bea.tap((await page.evaluate(() => window.spaces.many())).all); expect((await panes()).map((p) => p.place).sort()).toEqual(['Mio', 'Orto']); await expect.poll(() => thing('Orto', 'pomodori')).toBeTruthy()
   // nothing goes in, nothing comes out, nothing moves
   const middle = async (n) => { const { box: b } = await pane(n); return { x: b.x + b.w / 2, y: b.y + b.h - 24 } }
@@ -408,7 +408,7 @@ test('here: taking it', async ({ person, drive }) => {
 
 test('here: a space to look at keeps its look', async ({ person, drive }) => {
   const anna = await ownSpace(person); await wrote(anna, 'pomodori'); await dress(anna, 'Ritagli'); await sync(anna); const bea = await person('bea', await openLink(anna)), { page } = bea; await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); expect(await lookOf(bea, 'Orto')).toContain('tempera')
-  const json = () => [...drive.files.values()].filter((f) => f.name.endsWith('.json')).map((f) => f.rev).join(); await sync(bea); const rev = json()
+  const json = () => [...drive.files.values()].filter((f) => f.appProperties.kind === 'doc').map((f) => f.rev).join(); await sync(bea); const rev = json()
   await bea.tap(pen(bea)); await expect(forWhom(bea)).toHaveText(['Solo per me', 'Fatto']); await expect(given(bea)).toHaveAttribute('aria-pressed', 'true'); await bea.tap(bea.button('Come intorno')); expect(await lookOf(bea, 'Orto')).toContain('crayon'); await bea.button('Quaderno').evaluate((b) => b.scrollIntoView({ inline: 'nearest' })); await bea.tap(bea.button('Quaderno')); expect(await lookOf(bea, 'Orto')).toContain('stripes'); await given(bea).evaluate((b) => b.scrollIntoView({ inline: 'nearest' })); await bea.tap(given(bea)); expect(await lookOf(bea, 'Orto')).toContain('tempera')
   await sync(bea); expect(json()).toBe(rev)
 })

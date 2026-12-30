@@ -49,3 +49,17 @@ test('news: they count like everything else one says', async () => {
   const r = room(), anna = r.come('anna')!, bea = r.come('bea')!; for (let i = 0; i < 500 && !anna.closed; i++) await r.table.hear(anna, '["news"]', 1)
   assert.ok(bea.heard.filter((h) => (h as string[])[0] === 'news').length <= 24); assert.notEqual(anna.closed, 0)
 })
+
+test('change: it is passed on as it is, with who says it, and only letters', async () => {
+  const r = room(), anna = r.come('anna')!, bea = r.come('bea')!, late = r.come('carlo', 0, 5)!, n = anna.heard.length
+  await r.table.hear(anna, '["change","aB-_9"]', 10); assert.deepEqual(bea.heard.at(-1), ['change', 'd0', 'aB-_9']); assert.equal(late.heard.filter((h) => (h as string[])[0] === 'change').length, 0); assert.ok(!anna.heard.slice(n).some((h) => (h as string[])[0] === 'change'))
+  for (const bad of ['["change","a b"]', '["change",""]', '["change","a","b"]', '["change","<b>"]', '["change","a"', `["change","${'a'.repeat(65_536)}"]`]) { const x = r.come('dario', 11)!, heard = bea.heard.length; await r.table.hear(x, bad, 11); assert.notEqual(x.closed, 0, bad.slice(0, 30)); assert.ok(!bea.heard.slice(heard).some((h) => (h as string[])[0] === 'change')) }
+  await r.table.hear(bea, '["change","aa"]', 301); assert.notEqual(bea.closed, 0, 'whose time is up says nothing'); assert.notEqual((anna.heard.at(-1) as string[])[0], 'change')
+})
+
+test('change: ten a second always pass, next to ten positions; more are dropped, and who insists is out', async () => {
+  const r = room(), anna = r.come('anna', 0, 1e9)!, bea = r.come('bea', 0, 1e9)!, seen = (k: string) => bea.heard.filter((h) => (h as string[])[0] === k).length
+  for (let i = 0; i < 1000; i++) { await r.table.hear(anna, '[0,0]', i / 10); await r.table.hear(anna, '["change","aa"]', i / 10) } assert.deepEqual([seen('at'), seen('change'), anna.closed], [1000, 1000, 0])
+  for (let i = 0; i < 100; i++) await r.table.hear(anna, `["change","${'a'.repeat(60_000)}"]`, 200); assert.ok(seen('change') - 1000 <= 4, 'nor too much at once')
+  for (let i = 0; i < 500 && !anna.closed; i++) await r.table.hear(anna, '["change","aa"]', 200); assert.notEqual(anna.closed, 0)
+})

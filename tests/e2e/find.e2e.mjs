@@ -16,7 +16,7 @@ const connected = async (who) => { await connect(who); await who.tap(who.button(
 test('invite: found from the empty map, with no link', async ({ person, drive }) => {
   await invited(person, drive); const bea = await person('bea'); await expect(onMap(bea), 'nothing before connecting').toBeHidden()
   await connected(bea); await expect(onMap(bea)).toHaveText(FIND); bea.count = 0
-  await bea.tap(onMap(bea)); await arrived(bea); bea.within(1); expect(await windows(bea)).toEqual([['Orto.json', 'Orto – immagini.pack'].sort()].map((l) => expect.arrayContaining(l)))
+  await bea.tap(onMap(bea)); await arrived(bea); bea.within(1); expect(await windows(bea)).toEqual([['Orto']])
   await expect(onMap(bea), 'no longer empty').toBeHidden(); await bea.keyboardClosed()
 })
 
@@ -26,18 +26,12 @@ test('invite: found from the settings, also before connecting', async ({ person,
   await expect.poll(async () => (await bea.state()).here).toBe('Orto'); await expect(bea.page.locator('#settings')).toBeHidden(); expect((await bea.state()).spaces.map((k) => k.path).sort()).toEqual(['Casa', 'Orto'])
 })
 
-test('invite: one file is enough to go on', async ({ person, drive }) => {
-  await invited(person, drive); const bea = await person('bea'); await connected(bea)
-  await bea.page.evaluate(() => { window.__tick = /\.pack$/; const real = window.__grant; window.__grant = async (ids) => { await real(ids); window.__tick = /./ } })
-  await bea.tap(onMap(bea)); await arrived(bea); expect((await windows(bea)).at(-1), 'the second window has only the other').toEqual(['Orto.json'])
-})
-
-test('invite: stopped halfway, one goes on from there', async ({ person, drive }) => {
-  await invited(person, drive); const bea = await person('bea'); await connected(bea)
-  await bea.page.evaluate(() => { window.__tick = /\.json$/ }); await bea.tap(onMap(bea)) // the second window has nothing that is ticked: it is closed
-  await expect(bea.page.locator('#toast')).toContainText('scegli tutti e due i file'); expect((await bea.state()).spaces).toEqual([])
+test('invite: nothing ticked, one goes on from there', async ({ person, drive }) => {
+  await invited(person, drive); const id = (kind) => [...drive.files.values()].find((f) => f.owner === 'anna' && f.appProperties.kind === kind && f.appProperties.doc !== 'map').id, bea = await person('bea', `#invite=drive.${id('doc')}.${id('pack')}`)
+  await bea.page.evaluate(() => { window.__tick = /nothing/ }); await bea.tap(bea.button('Entra'))
+  await expect(bea.page.locator('#toast')).toContainText('Non hai scelto il file'); expect((await bea.state()).spaces).toEqual([])
   await bea.page.evaluate(() => { window.__tick = /./; window.__windows = [] }); await expect(bea.button('Entra')).toBeVisible({ timeout: 6000 })
-  await bea.tap(bea.button('Entra')); await arrived(bea); expect(await windows(bea)).toEqual([['Orto – immagini.pack']])
+  await bea.tap(bea.button('Entra')); await arrived(bea); expect(await windows(bea)).toEqual([['Orto']])
 })
 
 test('invite: closing the window changes nothing', async ({ person, drive }) => {
@@ -47,7 +41,7 @@ test('invite: closing the window changes nothing', async ({ person, drive }) => 
 })
 
 test('invite: a file that is not of a space is refused', async ({ person, drive }) => {
-  await invited(person, drive); const f = [...drive.files.values()].find((x) => x.name === 'Orto.json')
+  await invited(person, drive); const f = [...drive.files.values()].find((x) => x.name === 'Orto' && x.appProperties.kind === 'doc')
   drive.files.set('recipe-0000001', { ...f, id: 'recipe-0000001', name: 'ricetta.json', owner: 'carla', parents: ['root-carla'], appProperties: {}, content: new TextEncoder().encode('{"torta":1}'), shared: new Map([['bea', 'reader']]), granted: new Set(['carla']) })
   const bea = await person('bea'); await connected(bea); await bea.page.evaluate(() => { window.__tick = /ricetta/ })
   await bea.tap(onMap(bea)); await expect(bea.page.locator('#toast')).toContainText('Questo file non è di uno spazio'); expect((await bea.state()).spaces).toEqual([]); await expect(onMap(bea)).toBeVisible()
@@ -69,7 +63,7 @@ test('invite: on an iPhone, through the page of the storage', async ({ person, d
 })
 
 test('invite: the folder says how to open the space', async ({ person, drive }) => {
-  await invited(person, drive); const folder = [...drive.files.values()].find((f) => f.mimeType.includes('folder'))
+  await invited(person, drive); const folder = [...drive.files.values()].find((f) => f.appProperties.kind === 'folder')
   expect(folder.description).toContain('Per aprire lo spazio "Orto": http'); const bea = await person('bea', new URL(/https?:\S+/.exec(folder.description)[0]).hash)
   await bea.tap(bea.button('Entra')); await arrived(bea)
 })

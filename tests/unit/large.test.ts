@@ -84,7 +84,7 @@ test('big files: a space shared before there were any tells its folder at the ne
 
 test('big files: added first and shared later, it gets into the folder', async () => {
   const d = new FakeDrive(), { s } = await seat(d, 'anna'), id = newId(); await s.write(space(id))
-  const way = await large(s).send(id, video(), 'mare.mp4'); assert.deepEqual(fileOf(d, way).parents, ['root-anna'])
+  const way = await large(s).send(id, video(), 'mare.mp4'); const own = folderOf(d, id); assert.deepEqual(fileOf(d, way).parents, [own.id]); assert.equal(own.shared.size, 0)
   await s.sharing.invite(id, 'Orto'); assert.deepEqual(fileOf(d, way).parents, [folderOf(d, id).id])
 })
 
@@ -99,7 +99,7 @@ async function inStore() {
 test('big files: they follow their document, and come back with it', async () => {
   const { d, s, id, way, f } = await inStore(), to = newId()
   s.change(to, to, { type: 'space', name: 'Altrove' }); s.change(to, 'v', { type: 'file', name: 'mare.mp4', big: way, parent: to }); s.remove(id, 'v'); keepWith(s, way, to); await s.flush()
-  assert.equal(f.appProperties['doc'], to); assert.deepEqual(f.parents, ['root-anna'], 'who is in the other space does not see it any more')
+  assert.equal(f.appProperties['doc'], to); assert.deepEqual(f.parents, [folderOf(d, to).id]); assert.equal(folderOf(d, to).shared.size, 0, 'who is in the other space does not see it any more')
   s.remove(to, 'v'); s.remove(id, 'v', false); keepWith(s, way, id); await s.flush(); assert.equal(f.appProperties['doc'], id); assert.deepEqual(f.parents, [folderOf(d, id).id])
   const before = d.log.length; s.change(id, 'n', { type: 'note', text: 'x' }); await s.flush(); assert.equal(d.log.slice(before).some((l) => l.includes(f.id)), false, 'nothing to ask when nothing moved')
 })
@@ -154,7 +154,7 @@ test('big files: one I threw away by hand stays in the bin', async () => {
 
 test('big files: a whole space moved takes them along, back again when undone, and after opening the app again', async () => {
   const { d, s, id, f, way } = await inStore(), was = f.parents, to = newId(), taken: string[] = []; s.people = () => []
-  s.change(to, to, { type: 'space', name: 'Altrove' }); await transplant(s, id, id, { id: to, doc: to }, { x: 0, y: 0, r: 1 }, taken); assert.deepEqual(taken, [way]); await s.flush(); assert.equal(f.appProperties['doc'], to); assert.deepEqual(f.parents, ['root-anna'])
+  s.change(to, to, { type: 'space', name: 'Altrove' }); await transplant(s, id, id, { id: to, doc: to }, { x: 0, y: 0, r: 1 }, taken); assert.deepEqual(taken, [way]); await s.flush(); assert.equal(f.appProperties['doc'], to); assert.deepEqual(f.parents, [folderOf(d, to).id]); assert.equal(folderOf(d, to).shared.size, 0)
   // undone: nothing has changed in the space it came from, and yet it goes back
   keepWith(s, way, id); await s.flush(); assert.equal(f.appProperties['doc'], id); assert.deepEqual(f.parents, was)
   // moved, and closed before Drive knew: the next visit ends it

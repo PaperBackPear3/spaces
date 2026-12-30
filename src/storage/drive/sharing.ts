@@ -1,7 +1,7 @@
-import type { Large, Sharing } from '../../ports/storage.ts'
+import type { Large, Sharing, StorageProvider } from '../../ports/storage.ts'
 import { words } from '../../core/words.ts'
 import { readToken, type Browser, type Picked } from './browser.ts'
-import { FOLDER_TYPE, JSON_TYPE, PACK_TYPE, PERSONAL, type Documents } from './documents.ts'
+import { JSON_TYPE, PACK_TYPE, PERSONAL, type Documents } from './documents.ts'
 import { DriveError, isGone, signInAgain } from './errors.ts'
 import { http as plain, type DriveFile, type Http } from './http.ts'
 import { SCOPE, type Session } from './session.ts'
@@ -26,13 +26,14 @@ export interface DriveSharing extends Sharing {
 /** Done, or one more tap is needed: call `sharing.accept(invite)` from it. */
 export type Returned = { readonly id: string } | { readonly invite: string }
 
-interface Pair { readonly doc: string; readonly pack: string }
+/** The second is where its pictures are. It is not needed to come in, but an app of before wants both, and so does whoever only looks. */
+interface Pair { readonly doc: string; readonly pack?: string | undefined }
 const parse = (invite: string): Pair | null => {
-  const m = /^drive\.([\w-]{10,})\.([\w-]{10,})$/.exec(invite)
-  return m ? { doc: m[1]!, pack: m[2]! } : null
+  const m = /^drive\.([\w-]{10,})(?:\.([\w-]{10,}))?$/.exec(invite)
+  return m ? { doc: m[1]!, pack: m[2] } : null
 }
 
-export function sharing(o: { browser: Browser; session: Session; http: Http; documents: Documents; large: Large; config: Config }): { sharing: DriveSharing; finishRedirect(): Promise<Returned | null> } {
+export function sharing(o: { browser: Browser; session: Session; http: Http; documents: Documents; large: Large; config: Config }): { sharing: DriveSharing; photos: NonNullable<StorageProvider['photos']>; finishRedirect(): Promise<Returned | null> } {
   const { browser, session, http, documents, large, config } = o
   const page = redirectPicker(browser, config.clientId, session)
   /** The invite whose files were just chosen in Google's page, when only the sign-in is missing. With `files` it is not known yet which space they are of. */
@@ -40,24 +41,28 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
 
   let coming: Parameters<NonNullable<Sharing['coming']>>[0] | undefined
 
-  /** Both files in a folder of their own: sharing it once shares them both, and nothing else. */
-  async function folderFor(id: string, name: string): Promise<{ page: string; link: string; folder: string }> {
+  /** Its files in a folder of their own: sharing it once shares them all, and nothing else. */
+  const folderFor = (id: string, name: string) => documents.turn(id, () => readyFor(id, name))
+  async function readyFor(id: string, name: string): Promise<{ page: string; link: string; folder: string }> {
     const g = await documents.lookup(id)
-    if (!g?.doc || !g.pack) throw new DriveError(words.notOnDriveYet)
-    if (!g.doc.ownedByMe || !g.pack.ownedByMe) throw new DriveError(words.onlyOwnerInvites)
-    const here = browser.location(), link = `${here.origin}${here.pathname}#invite=drive.${g.doc.id}.${g.pack.id}`, description = words.folderAbout(name, link)
+    if (!g?.doc) throw new DriveError(words.notOnDriveYet)
+    if (!g.doc.ownedByMe) throw new DriveError(words.onlyOwnerInvites)
+    // from now on the others may want to add a picture, and they could not make its file
+    const pictures = await documents.ensurePack(id, g, name), called = documents.names(id, name)
+    const here = browser.location(), link = `${here.origin}${here.pathname}#invite=drive.${g.doc.id}.${pictures.id}`, description = words.folderAbout(name, link)
     let folder = await documents.stat(g.folder)
-    if (!folder) {
-      folder = await http.create({ name, description, mimeType: FOLDER_TYPE, appProperties: { doc: id, kind: 'folder' } })
-      documents.put({ doc: id, kind: 'folder' }, folder)
+    if (!folder) { if (g.folder) documents.drop(id, g.folder.id); folder = await documents.folder(id, name) }
     // what a person has written there is theirs
-    } else if (!folder.description) await http.change(folder.id, { description })
+    const renamed = documents.rename(folder, id, name)
+    if (!folder.description || renamed) documents.put({ doc: id, kind: 'folder' }, await http.change(folder.id, { ...(!folder.description && { description }), ...renamed }))
     // from here on others may write in them, labels included
     documents.keep(id)
-    for (const [f, label] of [[g.doc, `${name}.json`], [g.pack, `${words.mapPictures(name)}.pack`]] as const) {
-      const appProperties = documents.hints(f, { ...g, folder })
-      if (f.parents?.includes(folder.id)) { if (appProperties) await http.change(f.id, { appProperties }); continue }
-      await http.change(f.id, { name: label, ...(appProperties && { appProperties }) }, { addParents: folder.id, ...(f.parents?.length && { removeParents: f.parents.join(',') }) })
+    for (const [f, kind] of [[g.doc, 'doc'], [pictures, 'pack']] as const) {
+      const appProperties = documents.hints(f, { ...g, pack: pictures, folder }), there = f.parents?.includes(folder.id)
+      // the names of before were not for people: whoever is let in looks for that of the space
+      if (there && !appProperties && !renamed && !/\.(json|pack)$/.test(f.name ?? '')) continue
+      if (there) { await http.change(f.id, { name: called[kind], ...(appProperties && { appProperties }) }); continue }
+      await http.change(f.id, { name: called[kind], ...(appProperties && { appProperties }) }, { addParents: folder.id, ...(f.parents?.length && { removeParents: f.parents.join(',') }) })
     }
     await large.hold(id, g.all.filter((f) => f.appProperties?.['kind'] === 'big').map((f) => `drive.${f.id}`))
     if (!folder.webViewLink) throw new DriveError(words.noSharingPage)
@@ -67,42 +72,55 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
   const see = async (id: string): Promise<DriveFile | null> => { try { return await http.get(id) } catch (e) { if (isGone(e)) return null; throw e } }
 
   /** Whose permission it is has been looked at before the window opens: what it lists is of that person. */
-  const pick = async (o: { ids: readonly string[] } | { types: readonly string[]; folder?: string | undefined }) => browser.pick({ ...('ids' in o ? { ids: o.ids } : { types: o.types, ...(o.folder && { folder: o.folder }) }), token: (await http.enter()).token, apiKey: config.apiKey, appId: config.appId })
-  const closed = async (p: Pair): Promise<string[]> => { const l = [p.doc, p.pack], f = await Promise.all(l.map(see)); return l.filter((_, i) => !f[i]) }
+  const pick = async (o: { ids: readonly string[] } | { types: readonly string[]; folder?: string | undefined }, title = words.chooseSpace) => browser.pick({ title, ...('ids' in o ? { ids: o.ids } : { types: o.types, ...(o.folder && { folder: o.folder }) }), token: (await http.enter()).token, apiKey: config.apiKey, appId: config.appId })
+  /** Still to be chosen: only the document, the pictures are asked for when there are some to see. */
+  const closed = async (p: Pair): Promise<string[]> => (await see(p.doc) ? [] : [p.doc])
 
-  /** From what was chosen to the invite it is of; or what is still to be chosen, when a file does not say which one is its other half: it was shared before they did. */
-  async function whole(picked: readonly Picked[]): Promise<{ invite: string } | { type: string; folder: string | undefined }> {
-    const of: Partial<Record<'doc' | 'pack', DriveFile & { in?: string | undefined }>> = {}
-    for (const x of picked) { const f = await see(x.id), kind = f && (await documents.what(f))?.kind; if (f && (kind === 'doc' || kind === 'pack')) of[kind] ??= { ...f, in: x.folder } }
-    const { doc, pack } = of, one = doc ?? pack
-    if (!one) throw new DriveError(words.notOfASpace)
-    // what is written is only where to look: whether they go together, and whose they are, is seen when coming in
-    const mate = one.appProperties?.['mate'], other = mate ?? (doc && pack)?.id, invite = other && (doc ? `drive.${doc.id}.${other}` : `drive.${other}.${one.id}`)
-    return invite && parse(invite) ? { invite } : { type: doc ? PACK_TYPE : JSON_TYPE, folder: one.appProperties?.['folder'] ?? one.in }
-  }
+  /** From what was chosen to the invite it is of. The pictures alone say which document they are of: what is written there is only where to look, `join` and `admit` decide. */
   async function complete(picked: readonly Picked[]): Promise<string> {
-    const first = await whole(picked)
-    if ('invite' in first) return first.invite
-    const more = browser.apple ? null : await pick({ types: [first.type], folder: first.folder }), both = more && await whole([...picked, ...more])
-    if (!both || !('invite' in both)) throw missing()
-    return both.invite
+    let other = ''
+    for (const x of picked) {
+      const f = await see(x.id), kind = f && (await documents.what(f))?.kind, mate = f?.appProperties?.['mate'], found = kind === 'doc' ? `drive.${x.id}${mate ? `.${mate}` : ''}` : kind === 'pack' && mate ? `drive.${mate}.${x.id}` : ''
+      if (kind === 'doc') return parse(found) ? found : `drive.${x.id}`
+      if (parse(found)) other = found
+    }
+    if (!other) throw new DriveError(words.notOfASpace)
+    return other
   }
 
-  /** Null when at least one of the two files is still closed to this app. */
+  /** Null when its file is still closed to this app. */
   async function join(p: Pair): Promise<{ id: string } | null> {
-    const [d, k] = await Promise.all([see(p.doc), see(p.pack)])
-    if (!d || !k) return null
+    const [d, k] = await Promise.all([see(p.doc), p.pack ? see(p.pack) : null])
+    if (!d) return null
     const there = await documents.content(d), { id } = there
     // a map received from somebody would mix with one's own
-    if (id === PERSONAL || (await documents.readIndex(k)).doc !== id) throw new DriveError(words.badInvite)
-    await documents.admit(id, d, k, coming && ((mine) => coming!(id, there, mine)))
+    if (id === PERSONAL || (k && (await documents.readIndex(k)).doc !== id)) throw new DriveError(words.badInvite)
+    await documents.admit(id, d, k ?? undefined, coming && ((mine) => coming!(id, there, mine)))
     return { id }
   }
 
   const anybody = viewer(plain(browser, { key: config.apiKey }))
   const missing = () => new DriveError(words.filesMissing)
 
+  /** What this space says of its pictures, for whoever has not chosen them. */
+  const wrong = new Set<string>()
+  const photos: NonNullable<StorageProvider['photos']> = {
+    hidden: documents.hidden,
+    async ask(id) {
+      if (!session.signedIn()) await session.signIn()
+      const d = documents.seen(id)?.doc, mate = d?.appProperties?.['mate'], one = mate && /^[\w-]{10,}$/.test(mate) && !wrong.has(mate) ? mate : undefined
+      if (!d || !documents.hidden(id)) return true
+      if (browser.apple) return page.open(one ? `drive.${d.id}.${one}` : `drive.${d.id}`, one ? [one] : null, PACK_TYPE)
+      const l = await pick(one ? { ids: [one] } : { types: [PACK_TYPE], folder: d.appProperties?.['folder'] }, words.choosePhotos)
+      if (!l?.length) return false
+      // the pictures of this space, and of who made it: whoever can write in it could name others
+      for (const { id: file } of l) { const f = await see(file); if (f && await documents.pictures(id, f)) return true; wrong.add(file) }
+      throw new DriveError(words.notThesePhotos)
+    },
+  }
+
   return {
+    photos,
     sharing: {
       invite(id, name) {
         if (id === PERSONAL) return Promise.reject(new DriveError(words.mapIsYours))
@@ -141,14 +159,14 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
       accept(invite) {
         const found = invite === chosen ? files : undefined, known = parse(invite), inside = session.signedIn()
         if (!known && !found) return Promise.reject(new DriveError(words.badInvite))
-        if (browser.apple && !inside && chosen !== invite) return page.open(invite, [known!.doc, known!.pack])
+        if (browser.apple && !inside && chosen !== invite) return page.open(invite, [known!.doc])
         return (inside ? Promise.resolve() : session.signIn()).then(async () => {
           chosen = ''; files = undefined
           const p = known ?? parse(await complete(found!))!
           // those already chosen are not asked for again: one goes on from there
           for (let left = await closed(p); left.length;) {
-            if (browser.apple) return page.open(`drive.${p.doc}.${p.pack}`, left)
-            if (!await pick({ ids: left })) throw left.length > 1 ? new DriveError(words.filesNotChosen) : missing()
+            if (browser.apple) return page.open(p.pack ? `drive.${p.doc}.${p.pack}` : `drive.${p.doc}`, left)
+            if (!await pick({ ids: left })) throw new DriveError(words.filesNotChosen)
             const now = await closed(p)
             if (now.length === left.length) throw missing()
             left = now
@@ -162,7 +180,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
       find() {
         // its page asks who one is as well
         if (browser.apple) return page.open('', null)
-        return (session.signedIn() ? Promise.resolve() : session.signIn()).then(async () => { const l = await pick({ types: [JSON_TYPE, PACK_TYPE] }); return l?.length ? complete(l) : null })
+        return (session.signedIn() ? Promise.resolve() : session.signIn()).then(async () => { const l = await pick({ types: [JSON_TYPE] }); return l?.length ? complete(l) : null })
       },
     },
 
@@ -174,9 +192,9 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
       else if (!await session.acceptCode(back.code!)) { files = back.invite ? undefined : back.picked; chosen = back.invite || `found.${crypto.randomUUID()}`; return { invite: chosen } }
       if (!back.invite && !back.picked.length) throw new DriveError(words.filesNotChosen)
       const invite = back.invite || await complete(back.picked), p = parse(invite)!, left = await closed(p)
-      if (left.length > 1) throw missing()
-      // one of the two is there: the next tap asks only for the other
-      return left.length ? { invite } : await join(p) ?? { invite }
+      // only the pictures, from a page opened by an app of before: the next tap asks for the space
+      if (left.length) { if (back.picked.length) return { invite }; throw missing() }
+      return await join(p) ?? { invite }
     },
   }
 }
@@ -190,13 +208,13 @@ const NOTE = 'spaces.drive.invite'
  */
 function redirectPicker(browser: Browser, clientId: string, { codes, choosing }: Pick<Session, 'codes' | 'choosing'>) {
   return {
-    /** `ids`: only these files. Without, all those of our types: this page cannot show only what others have shared. */
-    open(invite: string, ids: readonly string[] | null): Promise<never> {
+    /** `ids`: only these files. Without, all those of this type: this page cannot show only what others have shared. */
+    open(invite: string, ids: readonly string[] | null, type = JSON_TYPE): Promise<never> {
       const state = crypto.randomUUID(), here = browser.location()
       browser.notes.setItem(NOTE, JSON.stringify({ state, invite }))
       browser.leave(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
         client_id: clientId, redirect_uri: here.origin + here.pathname, response_type: codes() ? 'code' : 'token', scope: SCOPE, state,
-        prompt: choosing() ? 'select_account consent' : 'consent', trigger_onepick: 'true', allow_multiple: 'true', ...(ids ? { file_ids: ids.join(',') } : { mimetypes: `${JSON_TYPE},${PACK_TYPE}` }),
+        prompt: choosing() ? 'select_account consent' : 'consent', trigger_onepick: 'true', allow_multiple: 'true', ...(ids ? { file_ids: ids.join(',') } : { mimetypes: type }),
       })}`)
       return new Promise((_, no) => browser.onBack(() => no(new DriveError(words.filesNotChosen))))
     },

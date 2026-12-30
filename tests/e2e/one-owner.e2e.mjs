@@ -83,7 +83,7 @@ test('one owner: while nobody can tell who it is nothing is sent', async ({ pers
 async function carlaInvites(person, drive, baseURL) {
   const carla = await alone(person, baseURL, 'carla'), id = 'ef12cd34ef56a7b8c9d0'
   await put(carla, [doc('map', { [id]: { type: 'place', x: 0, y: 0, r: 140 } }), doc(id, { [id]: { type: 'space', name: 'Gita', color: '#ffe08a' }, g: note(id, 'zaino') })]); await connect(carla); await carla.tap(await carla.space('Gita')); const hash = await openLink(carla)
-  for (const f of drive.files.values()) if (f.owner === 'carla') { f.shared.delete('anyone'); if (f.mimeType.includes('folder')) drive.share(f.id, 'bea') }
+  for (const f of drive.files.values()) if (f.owner === 'carla') { f.shared.delete('anyone'); if (f.appProperties.kind === 'folder') drive.share(f.id, 'bea') }
   return hash.replace('#look=', '#invite=')
 }
 test('one owner: the same with an invite, which is still there afterwards', async ({ person, drive, baseURL }) => {
@@ -187,7 +187,7 @@ test('one owner: a tab that was left behind neither writes nor reads here', asyn
 
 test('one owner: a space that both really have stays as it is', async ({ person, drive, baseURL }) => {
   const anna = await alone(person, baseURL); await put(anna, lived()); await connect(anna); await anna.tap(await anna.space('Orto')); const hash = await openLink(anna); await rounds(anna)
-  for (const f of drive.files.values()) { f.shared.delete('anyone'); if (f.mimeType.includes('folder')) drive.share(f.id, 'bea') }
+  for (const f of drive.files.values()) { f.shared.delete('anyone'); if (f.appProperties.kind === 'folder') drive.share(f.id, 'bea') }
   const bea = await alone(person, baseURL, 'bea', hash.replace('#look=', '#invite=')); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto'); await writes(bea, 'zappa'); await rounds(bea); await bea.page.close()
   await rounds(anna); expect(words(drive, 'anna')).toContain('zappa'); await rounds(anna); await ended(anna); const hers = driveOf(drive, 'anna'), beas = driveOf(drive, 'bea')
   await reopens(anna, () => arrives(anna, 'bea')); await expect.poll(() => names(anna.page)).toEqual(['Orto']); await rounds(anna); expect(driveOf(drive, 'anna')).toEqual(hers); expect(driveOf(drive, 'bea')).toEqual(beas)

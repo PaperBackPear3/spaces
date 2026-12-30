@@ -15,6 +15,8 @@ export interface DriveProvider extends StorageProvider {
   prepare(): Promise<void>
   /** Call it once on load, before reading the address: ends an invite accepted in Google's page. `null` when there is none. */
   finishRedirect(): Promise<Returned | null>
+  /** Ends when what was loose is in its folder, as far as it goes now. It starts by itself: this is for whoever has to wait for it. */
+  tidy(): Promise<void>
 }
 
 /**
@@ -27,10 +29,11 @@ const PACE: Pace = { rest: 5_000, longest: 15_000, together: { rest: 250, longes
 /** While Drive asks to slow down: as if nobody else were there. */
 const { together: _, ...CALMER } = PACE
 
-export function drive(config: Config, browser: Browser = realBrowser()): DriveProvider {
+/** `sharedMoves`: only for the tests, `places.ts` says what it is. */
+export function drive(config: Config, browser: Browser = realBrowser(), sharedMoves?: boolean): DriveProvider {
   const s = session(browser, config.clientId, config.server ? keeper(browser, config.server) : undefined)
   const h = http(browser, s)
-  const d = documents(h), big = large(h, d)
+  const d = documents(h, sharedMoves === undefined ? {} : { sharedMoves }), big = large(h, d)
   const { list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes } = d
   return {
     id: 'drive', get pace() { return h.tired() ? CALMER : PACE },
@@ -39,7 +42,7 @@ export function drive(config: Config, browser: Browser = realBrowser()): DrivePr
     ...(config.server && { resume: s.resume }),
     list, version, read, write, remove, putFile, getFile, listFiles, board, account, sizes, used: () => d.used(),
     pass: async (id) => { const file = await d.fileOf(id); return { storage: 'drive', pass: { file, token: (await h.enter()).token } } },
-    large: big, ties: d.ties, door: h.door,
+    large: big, ties: d.ties, tidy: d.tidy, door: h.door,
     ...sharing({ browser, session: s, http: h, documents: d, large: big, config }),
   }
 }

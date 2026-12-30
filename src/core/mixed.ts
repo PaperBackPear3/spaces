@@ -1,5 +1,5 @@
 import { TIE } from './backup.ts'
-import { DELETED, type Doc, type Json, type Stamp } from './document.ts'
+import { DELETED, LOCK, type Doc, type Json, type Stamp } from './document.ts'
 
 /**
  * Two accounts that were mixed on one device, before it was written whose things are (`whose.ts`). The map of one went into the other's, with who they were:
@@ -33,11 +33,11 @@ export async function mend(map: Doc | undefined, account: string): Promise<Recor
   return fix
 }
 
-/** Something is in `a` that `b` does not have, or has older. What is gone from both does not count, nor how the others are called. */
+/** Something is in `a` that `b` does not have, or has older. What is gone from both does not count, nor how the others are called, nor the key they talk with. */
 export function onlyIn(a: Doc, b: Doc): boolean {
   return Object.entries(a.objects).some(([id, fields]) => {
     const there = b.objects[id]
-    if (id.startsWith('person_') || (fields[DELETED]?.[0] && (!there || there[DELETED]?.[0]))) return false
+    if (id === LOCK || id.startsWith('person_') || (fields[DELETED]?.[0] && (!there || there[DELETED]?.[0]))) return false
     return Object.entries(fields).some(([k, f]) => !there?.[k] || there[k][1] < f[1])
   })
 }

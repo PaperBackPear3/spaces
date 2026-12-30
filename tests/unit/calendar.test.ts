@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import './italian.ts'
 import calendar from '../../src/content/calendar.ts'
+import { mark } from '../../src/content/lines.ts'
 import { Clock, merge, newDoc, read, write, type Doc, type Json, type Obj } from '../../src/core/document.ts'
 import type { Env } from '../../src/ports/content.ts'
 
@@ -9,7 +10,7 @@ mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 15, 12) })
 
 const PALETTE = { ink: 'ink', muted: 'muted', paper: 'paper', line: 'line', players: ['first', 'second'], highlight: 'highlight', crayons: [], sheets: [] }
 const envOf = (me: string, change: Env['change'] = () => assert.fail('nothing should change'), before: string[] = []): Env =>
-  ({ me, mine: () => [me, ...before], change, theme: { palette: PALETTE, titleFont: 'sans-serif', textFont: 'sans-serif', card: { round: .06, inner: .025, shadow: 'shadow' } }, image: () => undefined, notify() {} }) as unknown as Env
+  ({ me, mine: () => [me, ...before], change, theme: { palette: PALETTE, titleFont: 'sans-serif', textFont: 'sans-serif', card: { round: .06, inner: .025, shadow: 'shadow' } }, image: () => undefined, notify() {}, beside: () => [], opened: () => null, face: () => undefined, open: () => assert.fail('nothing should open') }) as unknown as Env
 const calendarWith = (fields: Record<string, Json> = {}): Obj => ({ id: 'c', type: 'calendar', ...fields })
 
 /** The centre of a day of January 2027, which starts on a Friday. */
@@ -51,13 +52,19 @@ test('a new calendar shows the current month without storing it', () => {
   assert.equal(draw(calendarWith({ month: '2027-02' }), 300).strokes.includes('ink'), false)
 })
 
-test('one tap puts my mark, another removes it', () => {
+test('one tap opens the day, and changes nothing', () => {
   for (let d = 1; d <= 31; d++) {
-    const field = `d_2027-01-${String(d).padStart(2, '0')}_anna`
-    assert.deepEqual(tap(calendarWith(), u(d), v(d)), { [field]: true })
-    assert.deepEqual(tap(calendarWith({ [field]: true }), u(d), v(d)), { [field]: false })
-    assert.deepEqual(tap(calendarWith({ [field]: false }), u(d), v(d)), { [field]: true })
+    const opened: unknown[] = [], o = calendarWith()
+    assert.equal(calendar.tap(o, u(d), v(d), { ...envOf('anna'), open: (...a: unknown[]) => { opened.push(a) } } as Env), true)
+    assert.deepEqual(opened, [['c', `2027-01-${String(d).padStart(2, '0')}`]])
   }
+})
+
+test('my mark is put, and asked again it is taken away', () => {
+  const field = 'd_2027-01-05_anna'
+  assert.deepEqual(mark(calendarWith(), '2027-01-05', ['anna']), { [field]: true })
+  assert.deepEqual(mark(calendarWith({ [field]: true }), '2027-01-05', ['anna']), { [field]: false })
+  assert.deepEqual(mark(calendarWith({ [field]: false }), '2027-01-05', ['anna']), { [field]: true })
 })
 
 test('outside the days the calendar is picked up', () => {
@@ -85,7 +92,7 @@ test('two people marking at once do not erase each other', () => {
   const a = newDoc('s')
   write(a, new Clock('anna'), 'c', { type: 'calendar' })
   const b: Doc = structuredClone(a)
-  for (const [doc, me] of [[a, 'anna'], [b, 'bruno']] as const) write(doc, new Clock(me), 'c', tap(read(doc, 'c')!, u(5), v(5), me)!)
+  for (const [doc, me] of [[a, 'anna'], [b, 'bruno']] as const) write(doc, new Clock(me), 'c', mark(read(doc, 'c')!, '2027-01-05', [me]))
   merge(a, b)
   const o = read(a, 'c')!
   assert.equal(o['d_2027-01-05_anna'], true)
@@ -125,8 +132,8 @@ test('it draws at every size, with many people too, and is fast', () => {
   assert.ok(average < 1, `${average} ms`)
 })
 
-test('a mark left when I was known by another name is still mine: one tap takes it away, and leaves no second one', () => {
-  const o = calendarWith({ 'd_2027-01-20_old': true, 'd_2027-01-20_bea': true }); let f: Record<string, Json> = {}
-  calendar.tap(o, u(20), v(20), envOf('p-anna', (_, x) => { f = x }, ['old'])); assert.deepEqual(f, { 'd_2027-01-20_old': false })
-  calendar.tap(o, u(21), v(21), envOf('p-anna', (_, x) => { f = x }, ['old'])); assert.deepEqual(f, { 'd_2027-01-21_p-anna': true })
+test('a mark left when I was known by another name is still mine: asked again it is taken away, and leaves no second one', () => {
+  const o = calendarWith({ 'd_2027-01-20_old': true, 'd_2027-01-20_bea': true })
+  assert.deepEqual(mark(o, '2027-01-20', ['p-anna', 'old']), { 'd_2027-01-20_old': false })
+  assert.deepEqual(mark(o, '2027-01-21', ['p-anna', 'old']), { 'd_2027-01-21_p-anna': true })
 })

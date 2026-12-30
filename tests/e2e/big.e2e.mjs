@@ -10,7 +10,7 @@ const video = async (page, size = 20 * MB) => Buffer.concat([await webm(page), B
 const big = (drive) => [...drive.files.values()].filter((f) => f.appProperties.kind === 'big'), alive = (drive) => big(drive).filter((f) => !f.trashed)
 const here = (who) => who.page.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => ok(r.result) }), k = await new Promise((ok) => { const r = db.transaction('files').objectStore('files').getAllKeys(); r.onsuccess = () => ok(r.result) }); db.close(); return k.map(String) })
 const toast = (who) => who.page.locator('#toast'), quiet = (who) => expect(toast(who)).not.toHaveClass(/\bon\b/)
-const folderOf = (drive, name) => [...drive.files.values()].find((f) => f.name === name && f.mimeType.includes('folder'))
+const folderOf = (drive, name) => [...drive.files.values()].find((f) => f.name === name && f.appProperties.kind === 'folder')
 /** The page of the storage, opened in a tab of its own. */
 const opened = async (who, tap) => { const [tab] = await Promise.all([who.page.context().waitForEvent('page'), tap()]); await tab.waitForURL('https://drive.google.com/**'); const u = tab.url(); await tab.close(); return u }
 

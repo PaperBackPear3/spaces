@@ -19,6 +19,8 @@ const FAR = 8
 const FIRST = 2_000, LONGEST = 300_000
 /** The server is asked again for a ticket when this much of its time has gone by. */
 const PART = 0.8
+/** Longer than this the server takes it for nonsense. */
+const BIG = 65_000
 /** Connected for this long, a break is an accident and not a refusal. */
 const WELL = 30_000
 const PROTOCOL = 'spaces-hands-1', OPEN = 1
@@ -37,23 +39,23 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
     ...tools,
   }
 
-  async function ticket(pass: Pass): Promise<{ ticket: string; seconds: number; news: boolean } | 'off'> {
+  async function ticket(pass: Pass): Promise<{ ticket: string; seconds: number; news: boolean; changes: boolean } | 'off'> {
     const r = await ask(`${at}/hands/ticket`, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XmlHttpRequest' }, body: JSON.stringify(pass), signal: AbortSignal.timeout(15_000) })
-    const a = await r.json() as { ticket?: unknown; seconds?: unknown; news?: unknown; error?: unknown }
+    const a = await r.json() as { ticket?: unknown; seconds?: unknown; news?: unknown; changes?: unknown; error?: unknown }
     if (a.error === 'off') return 'off'
     if (!r.ok || typeof a.ticket !== 'string' || !num(a.seconds)) throw new Error('no ticket')
-    return { ticket: a.ticket, seconds: a.seconds, news: a.news === true }
+    return { ticket: a.ticket, seconds: a.seconds, news: a.news === true, changes: a.changes === true }
   }
 
   return {
-    join({ pass, me, onHand, onGone, onNews, onListeners }) {
+    join({ pass, me, onHand, onGone, onNews, onChange, onListeners }) {
       let left = false, failures = 0, line: ReturnType<Tools['socket']> | null = null
       /** Who else is here: device and person. My other devices are not others. */
       const others = new Map<string, string>()
       /** Every device that is here, mine too: news are for all of them. A server of before does not carry them, and then nobody listens. */
-      const listeners = new Set<string>()
-      let carries = false, some = false
-      const count = (): void => { const now = carries && listeners.size > 0; if (now !== some) { some = now; onListeners?.(now) } }
+      const listeners = new Map<string, string>()
+      let carries = false, changes = false, some = false
+      const count = (): void => { const now = carries && listeners.size > 0; if (now !== some) { some = now; onListeners?.(now, now && changes) } }
       let cancel = (): void => {}, stop = (): void => {}
       let hand: At | null = null, told: At | null = null, said = -Infinity, waiting = false
 
@@ -72,7 +74,7 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
       }
       const add = (device: unknown, person: unknown): void => {
         if (!id(device) || !id(person)) return
-        listeners.add(device); count()
+        listeners.set(device, person); count()
         if (person === me) return
         others.set(device, person)
         // who has just come does not know where I am
@@ -87,6 +89,8 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
         if (what === 'in') add(a, b)
         if (what === 'out' && id(a)) { listeners.delete(a); count(); if (others.delete(a)) onGone(a) }
         if (what === 'news') onNews?.()
+        // who it comes from is said by the server, from their ticket
+        if (what === 'change' && id(a) && typeof b === 'string' && b.length <= BIG && listeners.has(a)) onChange?.(b, listeners.get(a)!)
         if (what === 'at' && id(a) && others.has(a) && num(b) && num(c)) onHand({ id: a, person: others.get(a)!, x: b, y: c, ...(id(d) && { place: d }) })
       }
       function alone(): void { for (const o of others.keys()) onGone(o); others.clear(); listeners.clear(); count(); told = null }
@@ -94,7 +98,7 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
       async function come(): Promise<void> {
         const t = await ticket(await pass())
         if (left || t === 'off') return
-        carries = t.news
+        carries = t.news; changes = t.changes
         const l = socket(`${at.replace(/^http/, 'ws')}/hands/room`, [PROTOCOL, t.ticket]), since = now()
         line = l
         l.onmessage = (e) => { if (line === l) hear(e.data) }
@@ -118,6 +122,7 @@ export function throughServer(server: string, tools: Partial<Tools> = {}): Hands
       return {
         move(x, y, place) { hand = place ? [short(x), short(y), place] : [short(x), short(y)]; if (!left) soon() },
         news() { if (!left && some && line?.readyState === OPEN) line.send('["news"]') },
+        change(sealed) { if (!left && some && changes && sealed.length <= BIG && line?.readyState === OPEN) line.send(JSON.stringify(['change', sealed])) },
         leave() { if (left) return; left = true; cancel(); stop(); line?.close(); line = null; others.clear(); listeners.clear(); count() },
       }
     },

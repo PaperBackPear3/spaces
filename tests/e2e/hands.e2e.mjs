@@ -74,7 +74,7 @@ test('hands: nothing leaves while alone, hidden or only looking', async ({ perso
   const before = await sent(bea); await point(bea, await bea.emptySpot()); await bea.page.waitForTimeout(300); expect(await sent(bea)).toBe(before)
   // who has only the link asks the server nothing
   drive.share(folder, 'anyone', 'reader')
-  const pack = [...drive.files.values()].find((f) => f.name.endsWith('.pack') && f.parents.includes(folder)).id, asked = server.asked.length
+  const pack = [...drive.files.values()].find((f) => f.appProperties.kind === 'pack' && f.parents.includes(folder)).id, asked = server.asked.length
   const carlo = await person('carlo', `#look=drive.${doc}.${pack}`), calls = []
   carlo.page.on('request', (r) => { if (r.url().startsWith(server.url)) calls.push(r.url()) })
   await expect.poll(async () => (await carlo.state()).here).toBe('Vacanza'); await point(carlo, await on(carlo, 0.1, 0)); await carlo.page.waitForTimeout(500)

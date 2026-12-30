@@ -83,7 +83,7 @@ test('same: the colour of a note is chosen, not guessed', async ({ hands, page }
 
 test('twice: two taps on an empty spot open the menu there', async ({ hands, page }) => {
   await hands.enter('Vacanza'); const p = await hands.emptySpot({ inside: true }); await twice(hands, p); hands.within(2)
-  await expect(page.locator('#menu > *')).toHaveCount(9)
+  await expect(page.locator('#menu > *')).toHaveCount(10)
   await hands.tap(hands.button('Scrivi')); await page.keyboard.type('nata qui'); await page.getByLabel('Testo della nota').blur(); await hands.settle()
   const n = await hands.thing('nata qui'), s = await hands.space('Vacanza'); expect(n.in).toBe('Vacanza')
   // the view has moved to write: what counts is where it is inside the space
@@ -106,7 +106,7 @@ test('twice: the settings say what it does', async ({ hands, page }) => {
   await hands.tap(hands.button('Profilo e impostazioni')); await expect(chosen(page, 'twice')).toHaveText('Fammi scegliere'); await expect(chosen(page, 'longPress')).toHaveText('Nuovo spazio')
   await pickFor(hands, page, 'twice', 'Nuovo spazio'); hands.within(2)
   await expect(chosen(page, 'longPress'), 'the other one takes what this one no longer does').toHaveText('Fammi scegliere')
-  await hands.tap(hands.button('Chiudi le impostazioni')); await hands.hold(await hands.emptySpot()); await expect(page.locator('#menu > *')).toHaveCount(9)
+  await hands.tap(hands.button('Chiudi le impostazioni')); await hands.hold(await hands.emptySpot()); await expect(page.locator('#menu > *')).toHaveCount(10)
   await page.keyboard.press('Escape'); await twice(hands, await hands.emptySpot()); expect((await hands.state()).here).toBe('da nominare'); await hands.keyboardNeverOpened()
 })
 

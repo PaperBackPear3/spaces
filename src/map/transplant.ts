@@ -6,6 +6,9 @@ import { MAP } from './scene.ts'
 
 export interface Place { readonly x: number; readonly y: number; readonly r: number }
 
+/** Its pictures are there, and this person has not asked for them yet: moved without, they would be lost. */
+export class NotShown extends Error { readonly doc: string; constructor(doc: string) { super(`the pictures of ${doc} have not been asked for`); this.doc = doc } }
+
 /**
  * Copies a space, with everything inside, to another document: into the space `to`, or out on the map with a document of its own.
  * Everything gets a new id: going back and forth, the same one would find what it had left behind the time before.
@@ -27,7 +30,8 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
   for (const o of inside as (Obj & { ref?: Json; cover?: Json })[]) for (const k of ['ref', 'cover'] as const) {
     const ref = o[k]
     if (typeof ref !== 'string') continue
-    const b = await store.getFile(doc, ref).catch((e) => { if (anyhow) throw e; return null })
+    const b = await store.getFile(doc, ref).catch((e) => { if (anyhow) throw e; return null }), hidden = store.far?.photos?.hidden
+    if (!anyhow) for (const d of b ? [target] : [doc, target]) if (hidden?.(d)) throw new NotShown(d)
     if (!b && (anyhow || k === 'cover' || o.type === 'link')) continue // a link is a link, and a file a file, even without its picture
     if (!b) throw new Error(`${ref} is not here`)
     refs.set(ref, await store.putFile(target, b))

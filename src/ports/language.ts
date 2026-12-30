@@ -211,6 +211,38 @@ export interface Words {
   /** The days that suit the most people, at least one of both. */
   calendarBest(month: string, people: number, days: readonly number[]): string
 
+  /* what is written on a day, and what there is to do */
+  /** On a day: that I can, or that I will be there. */
+  readonly imIn: string
+  /** The kind of card, what a new one is called, and what a line is when it can be ticked. */
+  readonly todo: string
+  readonly listName: string
+  /** The sheet of a line: its words, its day, its people. */
+  readonly lineWords: string
+  readonly dueDay: string
+  readonly tomorrow: string
+  readonly otherDay: string
+  readonly noDay: string
+  readonly monthBefore: string
+  readonly nextMonth: string
+  readonly whoIsOn: string
+  readonly illDoIt: string
+  readonly noMoreLines: string
+  /** `left`: how many are not done yet; `first`: the words of a few of them. */
+  todoSaid(name: string, left: number, first: string): string
+  /** What to do and what is coming, from every space. */
+  readonly agenda: string
+  readonly closeAgenda: string
+  /** `n`: late, or for today, and still to do. */
+  agendaSaid(n: number): string
+  readonly late: string
+  readonly nextDays: string
+  readonly someday: string
+  /** Not only what is for me. */
+  readonly everybodys: string
+  readonly nothingToDo: string
+  yourTurnAt(game: string): string
+
   /* profile and settings */
   myColor(n: number): string
   readonly exampleOnly: string
@@ -355,11 +387,10 @@ export interface Words {
   readonly signInUnfinished: string
   readonly accessEnded: string
   readonly needsPermission: string
-  readonly chooseBoth: string
-  /** Only one of the two is still missing. */
-  readonly chooseOther: string
-  /** Among all that others have shared. */
-  readonly chooseShared: string
+  /** Titles of the storage's window: which space to come into, and where its photos are. */
+  readonly chooseSpace: string
+  readonly choosePhotos: string
+  readonly notThesePhotos: string
   readonly notOfASpace: string
   /** Written on the folder of a shared space, for who opens it there. */
   folderAbout(space: string, link: string): string
@@ -376,6 +407,8 @@ export interface Words {
   readonly spaceFileDamaged: string
   readonly picturesDamaged: string
   readonly picturesMissing: string
+  /** On the place of a photo that has to be asked for. As short as it can be: it is a button. */
+  readonly showPhotos: string
   readonly wrongSpace: string
   readonly notOnDriveYet: string
   readonly onlyOwnerInvites: string
@@ -399,9 +432,9 @@ export interface Example {
   readonly you: string
   readonly withMarco: { readonly name: string; readonly joke: string; readonly music: string; readonly records: string; readonly playlist: string; readonly films: string; readonly rule: string }
   readonly christmas: { readonly name: string; readonly handmade: string; readonly paper: string }
-  readonly holiday: { readonly name: string; readonly beach: string; readonly cream: string; readonly sleep: string; readonly house: string; readonly vote: string; readonly route: string; readonly day1: string; readonly day2: string }
-  readonly recipes: { readonly name: string; readonly pasta: string; readonly bread: string; readonly sweets: string; readonly tiramisu: string }
-  readonly city: { readonly name: string; readonly lamp: string }
+  readonly holiday: { readonly deposit: string; readonly ferry: string; readonly dinner: string; readonly name: string; readonly beach: string; readonly cream: string; readonly sleep: string; readonly house: string; readonly vote: string; readonly route: string; readonly day1: string; readonly day2: string }
+  readonly recipes: { readonly shopping: string; readonly flour: string; readonly cheese: string; readonly name: string; readonly pasta: string; readonly bread: string; readonly sweets: string; readonly tiramisu: string }
+  readonly city: { readonly book: string; readonly reread: string; readonly title: string; readonly reader: string; readonly name: string; readonly lamp: string }
   readonly mess: { readonly name: string; readonly lol: string; readonly bulbs: string }
   readonly dump: { readonly rain: string; readonly dentist: string }
 }

@@ -31,7 +31,7 @@ async function shared(d = new FakeDrive()) {
 }
 async function together(d = new FakeDrive()) {
   const x = await shared(d)
-  await x.bruno.s.sharing.accept(x.invite)
+  await x.bruno.s.sharing.accept(x.invite); assert.equal(await x.bruno.s.photos!.ask(x.id), true)
   return x
 }
 
@@ -67,7 +67,9 @@ for (const hideLabels of [false, true]) test(`an invited person sees nothing bef
   assert.equal(await bruno.s.read(id), null)
   assert.equal(await bruno.s.getFile(id, 'img'), null)
   assert.deepEqual(await bruno.s.sharing.accept(invite), { id })
-  assert.deepEqual(bruno.browser.picked.map((p) => p.ids!.length), [2])
+  assert.deepEqual(bruno.browser.picked.map((p) => p.ids), [[invite.split('.')[1]]], 'one thing to choose')
+  assert.equal(bruno.s.photos!.hidden(id), true); assert.equal(await bruno.s.getFile(id, 'img'), null)
+  assert.equal(await bruno.s.photos!.ask(id), true); assert.equal(bruno.s.photos!.hidden(id), false); assert.equal(bruno.browser.picked.length, 2)
   assert.deepEqual((await bruno.s.read(id))!.doc.id, id)
   assert.equal(await text(await bruno.s.getFile(id, 'img')), 'mare')
   assert.deepEqual((await bruno.s.list()).map((e) => e.id), [id])
@@ -78,17 +80,13 @@ for (const hideLabels of [false, true]) test(`an invited person sees nothing bef
   assert.equal(later.browser.picked.length, 0)
 })
 
-test('an invite needs both files, and says so', async () => {
-  const { bruno, id, invite } = await shared()
+test('an invite needs its file, and says so', async () => {
+  const { bruno, id, invite } = await shared(), [, doc] = invite.split('.')
   bruno.browser.choose = () => null
-  await assert.rejects(bruno.s.sharing.accept(invite), /Non hai scelto/)
-  // one alone is asked to be completed, with a window where only the other is left
-  bruno.browser.choose = (ids) => ids.length > 1 ? ids.slice(0, 1) : null
-  await assert.rejects(bruno.s.sharing.accept(invite), /tutti e due/)
-  const [doc, pack] = invite.split('.').slice(1); assert.deepEqual(bruno.browser.picked.at(-1)!.ids, [pack]); assert.deepEqual(await bruno.s.list(), [])
-  // stopped there, the next tap starts from there: what was chosen is not asked for again
+  await assert.rejects(bruno.s.sharing.accept(invite), /Non hai scelto/); assert.deepEqual(await bruno.s.list(), [])
+  bruno.browser.choose = () => []; await assert.rejects(bruno.s.sharing.accept(invite), /aspetta un minuto/)
   bruno.browser.picked.length = 0; bruno.browser.choose = (ids) => ids
-  assert.deepEqual(await bruno.s.sharing.accept(invite), { id }); assert.deepEqual(bruno.browser.picked.map((p) => p.ids), [[pack]]); assert.ok(doc)
+  assert.deepEqual(await bruno.s.sharing.accept(invite), { id }); assert.deepEqual(bruno.browser.picked.map((p) => p.ids), [[doc]])
   for (const bad of ['', 'drive.x', 'drive.aaaaaaaaaaaa.bbb/../ccccccc', 'other.aaaaaaaaaaaa.bbbbbbbbbbbb']) await assert.rejects(bruno.s.sharing.accept(bad), /non è valido/)
 })
 
@@ -108,7 +106,7 @@ test('inviting puts both files in one folder, once, and never opens them to ever
 
 test('the map stays personal', async () => {
   const d = new FakeDrive(), anna = await seat(d, 'anna'), bruno = await seat(d, 'bruno')
-  await bruno.s.write(note('map', 'di bruno')); await anna.s.write(note('map', 'di anna'))
+  await bruno.s.write(note('map', 'di bruno')); await bruno.s.putFile('map', 'i', new Blob(['x'])); await anna.s.write(note('map', 'di anna'))
   await assert.rejects(bruno.s.sharing.invite('map', 'x'), /solo tua/)
   assert.equal(bruno.browser.tabs.length, 0)
   // Bruno shares his by hand and sends a link made by hand
@@ -183,7 +181,7 @@ test('waits and tries again when Drive is busy, for as long as Drive asks', asyn
 test('a create whose answer got lost is not made twice', async () => {
   const d = new FakeDrive(), { s } = await seat(d, 'anna'), id = newId()
   for (let i = 0; i < 2; i++) d.next(/^POST \/upload/, async (url, init) => { await d.fetch(url, init); return new Response('', { status: 502 }) })
-  await s.write(note(id))
+  await s.write(note(id)); await s.putFile(id, 'r', new Blob(['x']))
   assert.deepEqual([kindOf(d, 'doc').length, kindOf(d, 'pack').length], [1, 1])
   assert.deepEqual((await s.list()).map((e) => e.id), [id])
 })
@@ -260,7 +258,7 @@ test('a reader with an old index never gets the wrong image', async () => {
   assert.equal(await text(await bruno.s.getFile(id, 'x')), 'xxxx')
   const p = kindOf(d, 'pack')[0]!, other = await seat(new FakeDrive(), 'anna')
   await other.s.putFile(id, 'y', new Blob(['yyyy'])); await other.s.putFile(id, 'x', new Blob(['xxxx'])); await other.s.putFile(id, 'z', new Blob(['z'.repeat(200)]))
-  p.content = [...other.browser.drive.files.values()][0]!.content; p.rev = 9999
+  p.content = kindOf(other.browser.drive, 'pack')[0]!.content; p.rev = 9999
   assert.equal(await text(await bruno.s.getFile(id, 'x')), 'xxxx')
   assert.equal(await bruno.s.getFile(id, 'img'), null)
 })
@@ -405,8 +403,7 @@ test('a link cannot bring in anything but a space', async () => {
   }
 })
 
-const TYPES = ['application/json', 'application/x-spaces-pack']
-const only = (d: FakeDrive, kind: string) => (ids: readonly string[]) => ids.filter((id) => d.files.get(id)!.appProperties['kind'] === kind)
+const TYPES = ['application/json'], PHOTOS = ['application/x-spaces-pack']
 /** As it was when it was shared by a version that did not write which file goes with which. */
 const before = (d: FakeDrive): void => { for (const f of d.files.values()) { delete f.appProperties['mate']; delete f.description } }
 
@@ -415,23 +412,14 @@ test('find: with no link, from what others have shared to the space', async () =
   await bruno.s.write(note(newId(), 'mio')) // one's own files are not in the list
   assert.equal(await bruno.s.sharing.find!(), invite)
   assert.deepEqual(bruno.browser.picked.map((p) => [p.ids, p.types, p.folder]), [[undefined, TYPES, undefined]])
-  assert.deepEqual(await bruno.s.sharing.accept(invite), { id }); assert.equal(bruno.browser.picked.length, 1, 'both chosen: nothing else is asked')
+  assert.deepEqual(await bruno.s.sharing.accept(invite), { id }); assert.equal(bruno.browser.picked.length, 1, 'chosen: nothing else is asked')
 })
 
-for (const kind of ['doc', 'pack']) test(`find: the ${kind} alone is enough to know the other`, async () => {
-  const { d, bruno, id, invite } = await shared(); bruno.browser.choose = only(d, kind)
-  assert.equal(await bruno.s.sharing.find!(), invite)
-  bruno.browser.choose = (ids) => ids; assert.deepEqual(await bruno.s.sharing.accept(invite), { id })
-  const other = kindOf(d, kind === 'doc' ? 'pack' : 'doc').find((f) => f.owner === 'anna' && invite.includes(f.id))!
-  assert.deepEqual(bruno.browser.picked.map((p) => p.ids), [undefined, [other.id]])
-})
-
-for (const hideLabels of [false, true]) for (const kind of ['doc', 'pack']) test(`find: shared before the files said it, the ${kind} alone opens the folder it is in${hideLabels ? ', also without labels' : ''}`, async () => {
-  const { d, bruno, id, invite } = await shared(Object.assign(new FakeDrive(), { hideLabels })); before(d); const folder = kindOf(d, 'folder')[0]!.id
-  const choose = only(d, kind); bruno.browser.choose = (ids) => ids.length > 1 ? choose(ids) : ids
-  assert.equal(await bruno.s.sharing.find!(), invite)
-  assert.deepEqual(bruno.browser.picked.map((p) => [p.types, p.folder]), [[TYPES, undefined], [[TYPES[kind === 'doc' ? 1 : 0]], folder]])
-  assert.deepEqual(await bruno.s.sharing.accept(invite), { id })
+for (const hideLabels of [false, true]) test(`find: shared before the files said it, the pictures are looked for ${hideLabels ? 'among all, without labels' : 'in the folder it is in'}`, async () => {
+  const { d, bruno, id, invite } = await shared(Object.assign(new FakeDrive(), { hideLabels })); before(d); const folder = kindOf(d, 'folder')[0]!.id, only = `drive.${invite.split('.')[1]}`
+  assert.equal(await bruno.s.sharing.find!(), only); assert.deepEqual(await bruno.s.sharing.accept(only), { id }); assert.equal(await bruno.s.photos!.ask(id), true)
+  assert.deepEqual(bruno.browser.picked.map((p) => [p.types, p.folder]), [[TYPES, undefined], [PHOTOS, hideLabels ? undefined : folder]])
+  assert.equal(await text(await bruno.s.getFile(id, 'img')), 'mare')
 })
 
 test('find: closing the window, or a file that is not ours, brings nothing in', async () => {
@@ -476,11 +464,18 @@ test('find: on iPhone, the page of Google lists files of ours and the way back l
   assert.deepEqual(await drive(CONFIG, phone).finishRedirect(), { id }); assert.equal(phone.picked.length, 0)
 })
 
-test('find: on iPhone, one file chosen, one more tap asks only for the other', async () => {
+test('find: on iPhone, one file chosen is enough, and the pictures are asked for the same way', async () => {
   const { d, id, invite } = await shared(), phone = iphone(d), [, doc, pack] = invite.split('.'); void drive(CONFIG, phone).sharing.find!().catch(() => {})
-  chose(d, phone, [doc!], 'token'); const s = drive(CONFIG, phone); assert.deepEqual(await s.finishRedirect(), { invite })
-  void s.sharing.accept(invite).catch(() => {}); await new Promise((r) => setTimeout(r, 20)); assert.equal(phone.left.length, 2); assert.equal(new URL(phone.left[1]!).searchParams.get('file_ids'), pack)
-  chose(d, phone, [pack!], 'token'); assert.deepEqual(await drive(CONFIG, phone).finishRedirect(), { id })
+  chose(d, phone, [doc!], 'token'); const s = drive(CONFIG, phone); assert.deepEqual(await s.finishRedirect(), { id }); assert.equal(s.photos!.hidden(id), true)
+  void s.photos!.ask(id).catch(() => {}); await new Promise((r) => setTimeout(r, 20)); assert.equal(phone.left.length, 2); assert.equal(new URL(phone.left[1]!).searchParams.get('file_ids'), pack)
+  chose(d, phone, [pack!], 'token'); const back = drive(CONFIG, phone); assert.deepEqual(await back.finishRedirect(), { id }); assert.equal(await text(await back.getFile(id, 'img')), 'mare')
+})
+
+test('find: on iPhone, only the pictures chosen in a page of before: one more tap asks for the space', async () => {
+  const { d, id, invite } = await shared(), phone = iphone(d), [, doc, pack] = invite.split('.'); void drive(CONFIG, phone).sharing.find!().catch(() => {})
+  chose(d, phone, [pack!], 'token'); const s = drive(CONFIG, phone); assert.deepEqual(await s.finishRedirect(), { invite })
+  void s.sharing.accept(invite).catch(() => {}); await new Promise((r) => setTimeout(r, 20)); assert.equal(new URL(phone.left[1]!).searchParams.get('file_ids'), doc)
+  chose(d, phone, [doc!], 'token'); const back = drive(CONFIG, phone); assert.deepEqual(await back.finishRedirect(), { id }); assert.equal(back.photos!.hidden(id), false)
 })
 
 test('find: on iPhone, when Google sends only a code, one more tap is enough', async () => {

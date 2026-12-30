@@ -6,6 +6,33 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.9.0', date: '2026-12-30',
+    notes: {
+      it: [
+        'Sul calendario ora si scrive: tocca un giorno e aggiungi una nota o una cosa da fare',
+        'Nuova scheda Da fare: un elenco da spuntare, con un giorno e chi lo fa. Quello che ha un giorno è anche sul calendario',
+        'Negli spazi condivisi, un tocco sul tuo cerchio e ci sei anche tu',
+        'Agenda: le cose da fare e i giorni di tutti i tuoi spazi, in un tocco. È sotto il profilo, e da lì si va dritti alla scheda',
+        '«Come funziona» ora si fa: una mappa per provare, un passo alla volta, con un dito che mostra dove toccare',
+        'Negli spazi condivisi quello che fanno gli altri si vede quasi subito',
+        'Su Drive i tuoi spazi stanno in una cartella sola, «spaces», ognuno nella sua. Quelli già condivisi restano dove sono',
+        'Chi è invitato sceglie una cosa sola, con il nome dello spazio',
+        'Negli spazi degli altri le foto si chiedono una volta: tocca «Mostra foto»',
+      ],
+      en: [
+        'You can write on the calendar: tap a day and add a note or something to do',
+        'A new To do card: a list to tick, with a day and who does it. What has a day is on the calendar too',
+        'In shared spaces, one tap on your circle and you are in as well',
+        'Agenda: what to do and what is coming, from all your spaces, in one tap. It is under your profile, and takes you straight to the card',
+        '“How it works” is now something you do: a map to practise on, one step at a time, with a finger that shows where to tap',
+        'In shared spaces, what the others do shows almost at once',
+        'On Drive your spaces are in one folder, “spaces”, each in its own. Those already shared stay where they are',
+        'Whoever is invited chooses one thing only, with the name of the space',
+        'In other people’s spaces photos are asked for once: tap “Show photos”',
+      ],
+    },
+  },
+  {
     version: '0.8.0', date: '2026-12-30',
     notes: {
       it: [

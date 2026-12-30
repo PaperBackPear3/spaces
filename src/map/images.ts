@@ -36,6 +36,8 @@ export class Images {
     if (p.wanted > p.width) this.#next()
     return p.bitmap
   }
+  /** It has been looked for, and it is not here. */
+  missing(doc: string, ref: string): boolean { return !!this.#all.get(`${doc}/${ref}`)?.failed }
   /** What could not be found may have arrived meanwhile. */
   retry(): void { for (const p of this.#all.values()) p.failed = false }
   /** Memory taken, in bytes. */
