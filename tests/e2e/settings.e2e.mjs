@@ -67,3 +67,11 @@ test('invite by email: in the example nothing leaves', async ({ hands, page }) =
   await hands.tap(await hands.space('Idee di Natale')); await hands.tap(hands.button('Condividi')); await page.keyboard.type('luisa@example.com'); await page.keyboard.press('Enter'); await expect(page.locator('#toast')).toContainText('non parte nessuna email')
   await expect.poll(async () => (await hands.space('Idee di Natale')).shared).toBe(true); await hands.tap(hands.button('Profilo e impostazioni')); await expect(page.locator('#yourSpaces li').filter({ hasText: 'Idee di Natale' })).toContainText('Condiviso con luisa'); expect(out).toEqual([])
 })
+
+test('settings: opened before the storage has loaded, they show it as soon as it is there', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'it-IT', serviceWorkers: 'block' }), page = await context.newPage(); let go; const held = new Promise((ok) => { go = ok })
+  await page.route('**/assets/drive-*.js', async (r) => { await held; await r.continue() })
+  await page.goto('/'); await page.waitForFunction(() => window.spaces); await page.getByRole('button', { name: 'Profilo e impostazioni' }).click()
+  const connect = page.locator('#settings').getByRole('button', { name: 'Collega Google Drive' }); await expect(page.locator('#settings')).toBeVisible(); await expect(connect).toHaveCount(0)
+  go(); await expect(connect).toBeVisible(); await context.close()
+})

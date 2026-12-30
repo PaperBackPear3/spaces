@@ -10,9 +10,10 @@ export interface Place { readonly x: number; readonly y: number; readonly r: num
  * Copies a space, with everything inside, to another document: into the space `to`, or out on the map with a document of its own.
  * Everything gets a new id: going back and forth, the same one would find what it had left behind the time before.
  * The original is not touched. It fails, having changed nothing, when a file is not on this device and cannot be fetched, or is big and of somebody else.
+ * `anyhow`: better without a picture that is nowhere any more than not at all.
  * Returns the id of the copy. `taken` gets the big files that went along: undoing, they have to be kept again with where they were.
  */
-export async function transplant(store: Store, doc: string, id: string, to: { readonly id: string; readonly doc: string } | null, at: Place, taken: string[] = []): Promise<string> {
+export async function transplant(store: Store, doc: string, id: string, to: { readonly id: string; readonly doc: string } | null, at: Place, taken: string[] = [], anyhow = false): Promise<string> {
   const d = await store.load(doc), space = d && read(d, id)
   if (!d || !space) throw new Error(`${id} is not here`)
   const children = new Map<string, Obj[]>()
@@ -22,12 +23,12 @@ export async function transplant(store: Store, doc: string, id: string, to: { re
 
   const root = ids.get(id)!, target = to?.doc ?? root, refs = new Map<string, string>()
   const big: string[] = []
-  for (const o of inside) if (await canTake(store, doc, o['big'])) big.push(o['big'] as string)
+  for (const o of inside) if (await canTake(store, doc, o['big']) && (!anyhow || await store.far?.large?.mine(o['big'] as string))) big.push(o['big'] as string)
   for (const o of inside as (Obj & { ref?: Json; cover?: Json })[]) for (const k of ['ref', 'cover'] as const) {
     const ref = o[k]
     if (typeof ref !== 'string') continue
-    const b = await store.getFile(doc, ref).catch(() => null)
-    if (!b && (k === 'cover' || o.type === 'link')) continue // a link is a link, and a file a file, even without its picture
+    const b = await store.getFile(doc, ref).catch((e) => { if (anyhow) throw e; return null })
+    if (!b && (anyhow || k === 'cover' || o.type === 'link')) continue // a link is a link, and a file a file, even without its picture
     if (!b) throw new Error(`${ref} is not here`)
     refs.set(ref, await store.putFile(target, b))
   }

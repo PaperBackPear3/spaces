@@ -1,6 +1,6 @@
 {
   "name": "spaces",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -12,6 +12,7 @@
     "build": "tsc && vite build",
     "test": "node --test 'tests/unit/*.test.ts'",
     "e2e": "playwright test",
+    "before": "node scripts/before.mjs",
     "deliver": "node scripts/deliver.mjs",
     "measure": "node scripts/measure.mjs",
     "card": "node scripts/card.mjs",

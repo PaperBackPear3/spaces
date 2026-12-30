@@ -1,4 +1,5 @@
 import type { Pace, Person, StorageProvider, Version } from '../ports/storage.ts'
+import { without } from './mixed.ts'
 import { DELETED, compact, merge, newDoc, newId, read, write, type Clock, type Doc, type Json, type Obj } from './document.ts'
 
 const NOTE = 'spaces.known.', STAMP = /^[0-9a-z]{9}-[0-9a-z]{4,}-/
@@ -61,6 +62,13 @@ export class Store {
 
   /** Only looked at, through somebody's link: never changed here, never sent to my far storage. Its files come from `outside`. */
   sealed: (id: string) => boolean = () => false
+  /**
+   * When I came into somebody's document of which I already had a copy of my own (`Sharing.coming`). What I had written before then, and they do not have, stays out of theirs:
+   * from every device and every tab, also those that still have the old copy in memory.
+   */
+  since: (id: string) => string | undefined = () => undefined
+  /** To be done before that, once: mine is put aside. `there` is theirs. Afterwards `since` answers. */
+  apart: (id: string, there: Doc) => Promise<void> = async () => {}
   outside: (id: string, ref: string) => Promise<Blob | null> = async () => null
   onSealed: () => void = () => {}
   /** This device has been emptied, from here or from another tab: what is in memory must not go back on it. */
@@ -373,9 +381,14 @@ export class Store {
     const far = s === this.far
     if (far) await this.load(id)
     // nobody has written there since the last time: what is there is already here, and does not have to come down again
-    const base = far ? this.#base.get(id) : undefined, still = !changed && base && s.version && await s.version(id) === base.version ? base : undefined
+    let since = far ? this.since(id) : undefined
+    const base = far && since === undefined ? this.#base.get(id) : undefined, still = !changed && base && s.version && await s.version(id) === base.version ? base : undefined
     const r = still ? null : await s.read(id)
-    const news = r ? this.#absorb(r.doc) : false
+    // the one I had may have more than there is here
+    if (far && r?.theirs && r.own && since === undefined) { this.#absorb(await r.own()); await this.apart(id, r.doc); since = this.since(id) }
+    const old = this.#docs.get(id), less = !!(r?.theirs && since !== undefined && old && without(old, r.doc, since))
+    if (less) this.#touch(id)
+    const news = (r ? this.#absorb(r.doc) : false) || less
     const mine = this.#docs.get(id)
     if (!mine) return news
     // here first: if sending fails, what has just arrived is already safe

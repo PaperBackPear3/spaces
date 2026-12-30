@@ -197,6 +197,8 @@ export default {
     linkClosed: 'Questo link è stato chiuso, oppure è incompleto',
     nowLooking: 'Puoi guardare questo spazio: resta sulla tua mappa',
     alreadyYours: 'Questo spazio è già sulla tua mappa',
+    keptMine: 'Quello che avevi scritto solo tu è in una copia tua, che gli altri non vedono',
+    myCopy: (name) => `${name} (la mia copia)`,
     onlyLook: 'Qui puoi solo guardare. Per modificare chiedi un invito',
     lookedAt: 'Solo da guardare',
     lookedClosed: 'Il link è stato chiuso: resta l\'ultima copia',

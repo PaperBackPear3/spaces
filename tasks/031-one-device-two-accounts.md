@@ -24,7 +24,22 @@ Alla prima apertura si scrive una volta sola di chi è quello che c'è:
 
 **Quanto costa a chi torna con il suo account:** niente, se la mappa dice che è sua. Altrimenti, se era tutto sincronizzato, la mappa si svuota e si riempie da Drive. Se in più c'è qualcosa di non mandato, non può entrare finché non lo toglie: prima può scaricare una copia, e rimetterla dopo.
 
+## Gli account già mescolati
+
+Dopo la 0.7.0 sul Drive di Bea ci sono copie sue degli spazi di Anna, e una mappa che dice anche di chi sono i file di Anna, il nome, il colore e l'identificatore di Anna.
+
+- **L'invito vero.** Bea entra nello spazio di Anna anche se ne ha una copia: lo permettono quegli appunti, che restano. Prima di entrare, quello che c'è solo nella sua copia va in uno spazio nuovo, solo suo, con tutto il resto intorno. Se non c'è niente di solo suo, non si crea niente. Il file vecchio resta sul suo Drive.
+- **Mai verso Anna.** Sulla mappa di Bea è scritto quando è entrata (`apart_…`). Quello che è stato scritto prima, e che da Anna non c'è, non parte da nessun dispositivo e da nessuna scheda. Quello che Bea scrive in quello spazio su un altro dispositivo dopo essere entrata, ma prima che quel dispositivo lo sappia, invece parte.
+- **Chi è chi.** È mescolata solo una mappa che nomina il file della mappa di un altro: non succede a nessun altro. Il primo che si era collegato su quel dispositivo resta com'è, con i suoi segni e le sue partite. L'altro prende un identificatore nuovo, lo stesso su tutti i suoi dispositivi. Nome e colore si tolgono se erano stati scritti prima che arrivasse: il nome torna quello dell'account. Se non si può dire di chi sono, restano, e la persona li riscrive.
+- **Quanto costa.** I segni sul calendario e i posti nelle partite che la seconda persona aveva fatto con l'identificatore dell'altra restano dell'altra: sono scritti uguali, e nessuno li può distinguere.
+
 ## Criteri
+
+- [ ] Già mescolati: l'invito vero funziona, quello che si scrive dopo arriva, quello privato di prima no, e resta → `mixed: the real invite works, and only what is written from then on reaches the other`
+- [ ] Già mescolati: ognuno vede la mano dell'altro con il nome giusto → `mixed: each sees the hand of the other with the right name`
+- [ ] Neanche da un'altra scheda o da un altro dispositivo → `mixed: nor from another tab or another device, which still have the copy of before`
+- [ ] Neanche su un dispositivo nuovo, o quando i file vecchi non ci sono più → `mixed: also on a device where there was nothing yet, and with the old files thrown away`
+- [ ] Chi non è mai stato mescolato non cambia in niente → `mixed: who was never mixed stays as they are`
 
 - [ ] La porta: niente si chiede con un permesso prima di sapere di chi è e di avere avuto il sì, una volta per permesso → `door: nothing is asked for an account before it has been let in`, `door: another permission is asked again, wherever it comes from`, `door: when nobody can tell who it is nothing goes on, and it is asked again`, `door: while it is being decided everything waits`
 - [ ] Le regole, una per una → `whose: …`
@@ -57,6 +72,7 @@ Alla prima apertura si scrive una volta sola di chi è quello che c'è:
 
 ## Fuori
 
+- **Ripulire da soli i Drive già mescolati.** Non si può dire che cosa la persona vuole tenere: elimina lei gli spazi che non vuole.
 - **Più account insieme sullo stesso dispositivo.** Uno alla volta.
 - **Nascondere le cose a chi usa il dispositivo prima che si esca.** Non si può: è scritto in `docs/privacy.md`.
 

@@ -6,6 +6,23 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.7.2', date: '2026-12-30',
+    notes: {
+      it: [
+        'Nello stesso spazio, quello che fa l\'altra persona compare in pochi secondi',
+        'Le partite in due non si bloccano più: tocca sempre a uno solo',
+        'I giochi hanno il tasto Gioca: toccarli per spostarli non fa più una mossa',
+        'Se due account si erano mescolati, ognuno torna con il suo nome, e quello che avevi scritto solo tu resta in una copia tua',
+      ],
+      en: [
+        'In the same space, what the other person does shows up in a few seconds',
+        'Games for two no longer get stuck: it is always somebody\'s turn',
+        'Games have a Play button: touching one to move it no longer makes a move',
+        'If two accounts had been mixed, each has their own name again, and what only you had written stays in a copy of yours',
+      ],
+    },
+  },
+  {
     version: '0.7.1', date: '2026-12-30',
     notes: {
       it: [

@@ -24,6 +24,8 @@ Chi non collega niente e non incolla link non manda niente a nessuno: spazi, not
 
 **Se si collega un altro account.** A Google si chiede prima di tutto chi è, e fino alla risposta non parte e non arriva nient'altro. Le cose di prima non vanno mai sul suo Drive, e le sue non vanno su quello di prima.
 
+**Se due account si erano già mescolati.** Entrando in uno spazio dell'altro, quello che c'era scritto solo nella propria copia non gli arriva: resta in uno spazio a parte. L'identificatore nuovo che si prende (nei calendari e nelle partite degli spazi condivisi) è calcolato dal numero con cui Google identifica la persona, e chi è in quegli spazi vede già quel numero.
+
 **Il limite.** Chi usa il dispositivo prima che si esca vede tutto, anche se il permesso è finito, e può scaricarne una copia. Su un computer di altri bisogna uscire. Una copia già scaricata, e quello che è stato copiato negli appunti, restano dove sono. "Tutto era già su Drive" vuol dire che c'era quando è stato mandato: se poi qualcuno l'ha cancellato da lì, il dispositivo non può saperlo senza il permesso di quell'account.
 
 Non ci sono statistiche, pubblicità o strumenti che seguono le persone. I dispositivi non si collegano mai tra loro.

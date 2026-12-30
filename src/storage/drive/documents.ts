@@ -209,7 +209,14 @@ export function documents(http: Http) {
      * The files of an invite, for a document that may be here already. The same ones as before are always welcome. Others only when the ones
      * I had are gone and these are of the same person, or whoever makes a file with the name of one of my spaces would get what I write in it.
      */
-    async admit(id: string, d: DriveFile, p: DriveFile): Promise<void> {
+    async admit(id: string, d: DriveFile, p: DriveFile, coming?: (mine: boolean) => Promise<void>): Promise<void> {
+      if (coming) {
+        await mine(); await refresh()
+        const g = known.get(id)
+        // what it does may bring my map, and with it what the files are: they are looked at again below
+        const own = !!g?.all.some((f) => f.ownedByMe && g.kinds.get(f.id) === 'doc')
+        if (own || g?.doc?.id !== d.id) await coming(own)
+      }
       const no = () => new DriveError(words.otherCopy, { final: true })
       await mine(); await refresh()
       const g = known.get(id), td = ties.get(d.id), tp = ties.get(p.id), link = ties.link(id)
@@ -254,14 +261,14 @@ export function documents(http: Http) {
 
     async version(id: string): Promise<Version | null> { const g = await lookup(id); return g?.doc ? version(g) : null },
 
-    async read(id: string): Promise<{ doc: Doc; version: Version } | null> {
+    async read(id: string): Promise<{ doc: Doc; version: Version; theirs?: boolean; own?: () => Promise<Doc> } | null> {
       const g = await lookup(id)
       if (!g?.doc) return null
       // taken before the content: if somebody writes in between, the next look finds a newer version
       const v = version(g)
-      const doc = await content(g.doc)
+      const doc = await content(g.doc), own = oldest(g.all.filter((f) => f.ownedByMe && g.kinds.get(f.id) === 'doc'))
       if (doc.id !== id) throw new DriveError(words.wrongSpace)
-      return { doc, version: v }
+      return { doc, version: v, ...(!g.doc.ownedByMe && { theirs: true, ...(own && { own: () => content(own) }) }) }
     },
 
     write: (doc: Doc): Promise<Version> => inTurn(doc.id, async () => {
@@ -314,6 +321,9 @@ export function documents(http: Http) {
           if (b) return b
         } catch (e) { if (!(e instanceof DriveError && e.status === 416)) throw e }
       }
+      // one of mine that is no longer used (`read`): its pictures are still wanted, to put it aside
+      const g = current(id)
+      if (g?.pack && !g.pack.ownedByMe) for (const p of g.all) if (p.ownedByMe && g.kinds.get(p.id) === 'pack') { const at = pack.place(await readIndex(p), ref), b = at && await pack.open(await http.download(p.id, at.from, at.to), ref, at); if (b) return b }
       return null
     },
 

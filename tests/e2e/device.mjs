@@ -9,6 +9,8 @@ export const out = (who) => who.button('Esci dall’account'), lose = (who) => w
 export const SYNCED = 'Tutto sincronizzato, ora'
 /** The published site: there is no server. */
 export const alone = (person, baseURL, user = 'anna', hash = '') => person(user, hash, { baseURL })
+/** The app is closed, and what it keeps can still be reached: a file of the same site. An address that does not exist would not do, the server answers it with the app. */
+export async function closes(who) { await who.page.goto('/licenses.txt'); expect(await who.page.locator('canvas, script').count()).toBe(0) }
 /** The page is opened again by itself because of what `f` does. */
 export async function reopens(who, f) { await Promise.all([who.page.waitForEvent('load'), f()]); await who.settle() }
 export const leave = (who) => reopens(who, () => who.tap(out(who)))

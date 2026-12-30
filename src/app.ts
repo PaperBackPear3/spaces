@@ -6,7 +6,7 @@ import { contents, cover, games, hands, languages, live, looks, photo, preview, 
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
 import { forgetWraps } from './content/paper.ts'
-import { Clock, DELETED, newId, read, type Json, type Obj } from './core/document.ts'
+import { Clock, DELETED, newId, read, type Doc, type Json, type Obj } from './core/document.ts'
 import { kindOf } from './core/kinds.ts'
 import { clamp } from './core/math.ts'
 import { Store } from './core/store.ts'
@@ -49,6 +49,7 @@ import { asOne, undoLast, undoable } from './ui/undo.ts'
 import { writer } from './ui/writer.ts'
 import { avatar, openSettings, showAbout, showSizes, showSync, type Gesture, type SettingsHost } from './ui/settings.ts'
 import { Watch } from './core/watch.ts'
+import { mend, onlyIn } from './core/mixed.ts'
 import { NOBODY, NotYours, Whose, half, unfinished } from './core/whose.ts'
 import { $, button, cannot, crayonButton, failed, fillPage, hush, say, sheetButton, typing } from './ui/dom.ts'
 
@@ -2083,6 +2084,9 @@ let far: StorageProvider | null = null
 const watch = new Watch(store, MAP, () => far?.sharing)
 store.onSealed = () => cannot(words.onlyLook)
 store.belongs = (doc, way) => belongs(store, doc, way)
+/** When I came into somebody's space having a copy of my own: it is on my map, so all my devices know it. */
+const APART = 'apart_'
+store.since = (id) => { const at = id === MAP ? undefined : store.object(MAP, APART + id)?.['at']; return typeof at === 'string' ? at : undefined }
 /** It is written here that we are connected: if it goes away, somebody has signed out. */
 let noted = false
 /** The other tabs of this app, in this browser. */
@@ -2109,7 +2113,15 @@ async function connected(): Promise<void> {
   if (store.far !== far) store.connect(far)
   showFar(); if (!$('settings').hidden) openSettings(settings)
   await store.sync(); firstRound = true; showFar(); void watch.follow() // those only looked at come from their links: my map, just arrived, may have brought some
-  await takeName(); void introduce(); images.retry(); redraw()
+  await mended(); await takeName(); void introduce(); images.retry(); redraw()
+}
+/** The last round has read it. What has changed here since does not count. */
+const seen = (id: string): boolean => store.syncState.error === null || store.aligned(id)
+/** After the first round too: who had been mixed with another account is themselves again, before the others see them. */
+async function mended(): Promise<void> {
+  if (!account || !seen(MAP)) return
+  const fix = await mend(store.doc(MAP), account)
+  if (Object.keys(fix).length) { change(MAP, 'me', fix); avatar(settings) }
 }
 /** After the first round: my map, from another device, may already have the name I chose. */
 async function takeName(): Promise<void> {
@@ -2277,7 +2289,35 @@ async function join(id: string): Promise<void> {
     if (!store.has(id)) await store.sync()
   }
   refresh(); const s = findSpace(root, id); if (s) enter(s)
+  if (asideOf === id) { asideOf = ''; say(words.keptMine) }
 }
+/** Of which space a copy has just been put aside, to be said on coming in. */
+let asideOf = '', entering = false
+/**
+ * I come into somebody's space, and I already have one that says it is the same: from two accounts mixed on one device, or because I was in it before.
+ * What only I have written goes in a space of mine, whole, and never into theirs without my knowing. If there is nothing like that, there is nothing to keep.
+ */
+async function coming(id: string, there: Doc, mine: boolean): Promise<void> {
+  // mine as it is over there, and my map, which says what it is
+  if (mine) { await (store.far === far ? store.sync() : connected()); if (!seen(MAP) || !store.has(id)) throw store.syncState.error ?? new Error(words.cannotOpenInvite) }
+  await setAside(id, there)
+}
+async function setAside(id: string, there: Doc): Promise<void> {
+  const own = store.sealed(id) ? undefined : await store.load(id)
+  if (!own) return
+  // from what is written, not from what is drawn: the space may have just come, and nobody has seen it yet. One that has been thrown away is not brought back
+  const s = read(own, id), place = store.object(MAP, id), thrown = !!store.doc(MAP)?.objects[id]?.[DELETED]?.[0]
+  if (s && !thrown && onlyIn(own, there)) {
+    stale = true; refresh()
+    const n = (k: string, or: number) => (typeof place?.[k] === 'number' ? place[k] : or), copy = await transplant(store, id, id, null, freeSpot(root, n('x', 0), n('y', 0), n('r', 150)), [], true)
+    store.change(copy, copy, { name: words.myCopy(String(s['name'] || words.unnamed)) }); asideOf = id
+    // not on the way in: then it is said there
+    if (!entering) say(words.keptMine)
+  }
+  change(MAP, APART + id, { type: 'apart', at: store.clock.tick() })
+  await store.save()
+}
+store.apart = setAside
 /** Somebody sent the link of a space of theirs. It opens by itself: there is nothing to sign and nothing to choose. */
 async function looked(link: string): Promise<void> {
   if (!far?.sharing) return cannot(words.cannotOpenInvite)
@@ -2299,7 +2339,7 @@ function invited(invite: string, keep = true): void {
   if (!far?.sharing) return cannot(words.cannotOpenInvite)
   ready(); say(words.invited, words.enter, () => comeIn(invite, keep), { stay: true })
 }
-const comeIn = (invite: string, keep = true): void => { if (keep) keepInvite(invite); far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e: Error & { final?: boolean }) => { if (e instanceof NotYours) return; keepInvite(null); if (e.final) { cannot(e.message, true); showFar() } else { farFailed(e); setTimeout(() => invited(invite, keep), 4000) } }) }
+const comeIn = (invite: string, keep = true): void => { if (keep) keepInvite(invite); entering = true; far!.sharing!.accept(invite).then((r) => join(r.id)).catch((e: Error & { final?: boolean }) => { if (e instanceof NotYours) return; keepInvite(null); if (e.final) { cannot(e.message, true); showFar() } else { farFailed(e); setTimeout(() => invited(invite, keep), 4000) } }).finally(() => { entering = false }) }
 /** Invited, and with no link at hand. `find` first, with nothing before it: its window opens only straight from the tap. */
 function findShared(): void {
   far!.sharing!.find!().then((invite) => { if (invite) { closeSettings(); hush(); comeIn(invite) } return !!invite }, (e) => { farFailed(e); return false })
@@ -2312,7 +2352,9 @@ async function startFar(): Promise<void> {
   const known = ties(store, (id) => watch.link(id))
   if (demo) { far = await storages.get('pretend'); far.ties?.use(known) }
   if (!demo && storages.has(using.far)) {
-    far = await storages.get(using.far); far.ties?.use(known); far.door?.guard(atTheDoor)
+    far = await storages.get(using.far); far.ties?.use(known); far.door?.guard(atTheDoor); far.sharing?.coming?.(coming)
+    // whoever was quicker, and has opened the profile already, finds it there too
+    if (!$('settings').hidden) openSettings(settings)
     if (halfway !== null) await cleaned(halfway)
     const back = await far.finishRedirect?.().catch((e) => { if (!(e instanceof NotYours)) keepInvite(null); throw e })
     if (back) return 'id' in back ? join(back.id) : invited(back.invite, back.invite === invite)

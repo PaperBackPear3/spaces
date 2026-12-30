@@ -197,6 +197,8 @@ export default {
     linkClosed: 'This link has been closed, or is incomplete',
     nowLooking: 'You can look at this space: it stays on your map',
     alreadyYours: 'This space is already on your map',
+    keptMine: 'What only you had written is in a copy of yours, which the others don’t see',
+    myCopy: (name) => `${name} (my copy)`,
     onlyLook: 'Here you can only look. To change things ask for an invite',
     lookedAt: 'Only to look at',
     lookedClosed: 'The link has been closed: the last copy stays',

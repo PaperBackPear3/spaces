@@ -1,6 +1,6 @@
 // Signing out, which leaves the device clean. The storage is the fake one: what must never change over there is looked at byte by byte.
 import { mkdir } from 'node:fs/promises'
-import { ANNAS, ORTO, SYNCED, account, alone, arrives, docs, drive as driveOf, ended, everything, file, join, kept, label, leave, line, lived, lose, out, put, reopens, said, second, words, writes } from './device.mjs'
+import { ANNAS, ORTO, SYNCED, account, alone, arrives, closes, docs, drive as driveOf, ended, everything, file, join, kept, label, leave, line, lived, lose, out, put, reopens, said, second, words, writes } from './device.mjs'
 import { openLink } from './people.mjs'
 import { connect, expect, hourLater, openSettings, sync, test } from './served.mjs'
 
@@ -158,7 +158,7 @@ test('leaving: what another tab was writing is not lost', async ({ person, baseU
 test('leaving: closed halfway, it ends at the next opening', async ({ person, drive }) => {
   const anna = await person('anna'); await put(anna, lived()); await connect(anna); await sync(anna); const over = both(drive)
   // the documents have gone, and the page is closed before the rest: names in the notes, the permission, the key
-  await anna.page.goto('/licenze-che-non-ci-sono'); await label(anna.page, { text: 'half nobody', turn: 1 })
+  await closes(anna); await label(anna.page, { text: 'half nobody', turn: 1 })
   await anna.page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => { const db = r.result, t = db.transaction('docs', 'readwrite'); t.objectStore('docs').clear(); t.oncomplete = () => { db.close(); ok() } } }))
   expect(await everything(anna.page)).toMatch(/Orto[^]*key/)
   await anna.page.goto('/'); await anna.settle(); await expect.poll(() => label(anna.page)).toBe('nobody'); const now = await everything(anna.page); expect(now).not.toMatch(ANNAS); expect(now).not.toMatch(/ya29|key|known/)

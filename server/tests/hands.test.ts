@@ -73,7 +73,9 @@ test('made up: who I am is what the storage says, whatever I write', async () =>
 
 test('made up: a ticket written by oneself, changed, of the other part or too old is worth nothing', async () => {
   const t = await ticket('bea'), [k, iv, c] = t.split('.') as [string, string, string]
-  for (const bad of ['', 'x', `${k}.${iv}.${c.slice(0, -2)}AA`, `${k}.${iv.slice(0, -2)}AA.${c}`, `B.${iv}.${c}`]) await assert.rejects(enter(bad || 'none'), bad)
+  // the first letter, not the last ones: those may carry nothing, or be the same already
+  const other = (x: string): string => (x[0] === 'A' ? 'B' : 'A') + x.slice(1)
+  for (const bad of ['', 'x', `${k}.${iv}.${other(c)}`, `${k}.${other(iv)}.${c}`, `B.${iv}.${c}`]) await assert.rejects(enter(bad || 'none'), bad)
   await assert.rejects(enter(t, { protocols: ['spaces-hands-1'] })); await assert.rejects(enter(t, { protocols: ['another', t] })); await assert.rejects(enter(t, { path: '/hands/other' }))
   await assert.rejects(enter(t, { origin: 'https://evil.example' }))
   const ok = await enter(t); ok.w.close()

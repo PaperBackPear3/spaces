@@ -199,6 +199,11 @@ Un permesso che finisce da solo non toglie niente. Un invito aperto prima si rit
 - ✓ [one owner: two tabs, one with each account] [one owner: what is being written when another account arrives is not lost] [one owner: a tab that was left behind neither writes nor reads here]
 - ✓ [one owner: a device left by 0.7.0 knows its own person, and no other] [one owner: where two accounts were already mixed nobody is let in without a choice]
 
+**Se due account erano già mescolati.** Le copie che uno ha degli spazi dell'altro restano sue, e le elimina quando vuole. L'invito vero a uno di quegli spazi funziona: si entra in quello dell'altro, e da lì si scrive insieme. Quello che c'era scritto solo nella propria copia non arriva mai all'altro: resta in uno spazio a parte, "(la mia copia)". Nome, colore e segni di chi era arrivato dopo tornano suoi.
+
+- ✓ [mixed: the real invite works, and only what is written from then on reaches the other] [mixed: each sees the hand of the other with the right name]
+- ✓ [mixed: nor from another tab or another device, which still have the copy of before] [mixed: also on a device where there was nothing yet, and with the old files thrown away]
+
 - ✓ [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger] [your spaces: size, people and sync of each one]
 
 **Colori.** Un tocco applica subito, e la barra resta aperta per provarne un altro. Un tocco sulla mappa la chiude. **Disegno.** Il dito disegna, due dita muovono la mappa, Fatto conclude.

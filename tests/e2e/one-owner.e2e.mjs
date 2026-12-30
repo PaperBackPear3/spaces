@@ -1,6 +1,6 @@
 // One browser, two accounts. What is of one must never reach the other: both Drives are looked at byte by byte, and the device word by word.
 import { mkdir } from 'node:fs/promises'
-import { ANNAS, BEAS, ORTO, SYNCED, TANA, account, alone, arrives, back, beaHas, docs, drive as driveOf, drop, ended, everything, join, kept, label, leave, line, lived, names, note, put, reopens, said, second, toast, words, writes } from './device.mjs'
+import { ANNAS, BEAS, ORTO, SYNCED, TANA, account, alone, arrives, back, beaHas, closes, docs, drive as driveOf, drop, ended, everything, join, kept, label, leave, line, lived, names, note, put, reopens, said, second, toast, words, writes } from './device.mjs'
 import { openLink } from './people.mjs'
 import { doc } from './saved.mjs'
 import { connect, expect, hourLater, openSettings, sync, test } from './served.mjs'
@@ -230,7 +230,7 @@ test('one owner: where two accounts were already mixed nobody is let in without 
 test('one owner: closed halfway, it ends at the next opening', async ({ person, drive, baseURL }) => {
   await beaHas(person, baseURL); const anna = await annaWasHere(person, baseURL), hers = driveOf(drive, 'anna'), t = drive.token('bea')
   // the documents have gone, the names of Anna's spaces are still in the notes, and Bea's permission is here
-  await anna.page.goto('/licenze-che-non-ci-sono'); await label(anna.page, { text: 'half drive:p-bea', turn: 1 })
+  await closes(anna); await label(anna.page, { text: 'half drive:p-bea', turn: 1 })
   await anna.page.evaluate(([v, now]) => new Promise((ok) => { localStorage.setItem('spaces.drive.session', JSON.stringify([v, now + 3_600_000])); const r = indexedDB.open('spaces'); r.onsuccess = () => { const db = r.result, t = db.transaction('docs', 'readwrite'); t.objectStore('docs').clear(); t.oncomplete = () => { db.close(); ok() } } }), [t.value, Date.now()])
   expect(await everything(anna.page)).toMatch(/Orto/); await anna.page.goto('/'); await anna.settle(); await expect.poll(() => names(anna.page)).toEqual(['Tana']); await rounds(anna)
   const now = await everything(anna.page); expect(now).not.toMatch(ANNAS); expect(now).not.toContain(`known.${ORTO}`); expect(await label(anna.page)).toBe('drive:p-bea'); expect(driveOf(drive, 'anna')).toEqual(hers); apart(drive)

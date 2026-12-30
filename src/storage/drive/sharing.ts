@@ -38,6 +38,8 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
   /** The invite whose files were just chosen in Google's page, when only the sign-in is missing. With `files` it is not known yet which space they are of. */
   let chosen = '', files: readonly Picked[] | undefined
 
+  let coming: Parameters<NonNullable<Sharing['coming']>>[0] | undefined
+
   /** Both files in a folder of their own: sharing it once shares them both, and nothing else. */
   async function folderFor(id: string, name: string): Promise<{ page: string; link: string; folder: string }> {
     const g = await documents.lookup(id)
@@ -90,10 +92,10 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
   async function join(p: Pair): Promise<{ id: string } | null> {
     const [d, k] = await Promise.all([see(p.doc), see(p.pack)])
     if (!d || !k) return null
-    const { id } = await documents.content(d)
+    const there = await documents.content(d), { id } = there
     // a map received from somebody would mix with one's own
     if (id === PERSONAL || (await documents.readIndex(k)).doc !== id) throw new DriveError(words.badInvite)
-    await documents.admit(id, d, k)
+    await documents.admit(id, d, k, coming && ((mine) => coming!(id, there, mine)))
     return { id }
   }
 
@@ -123,6 +125,7 @@ export function sharing(o: { browser: Browser; session: Session; http: Http; doc
         // the two files as well: somebody may have opened them one by one, in Drive's page
         for (const f of [g?.folder, g?.doc, g?.pack]) for (const p of f ? (await http.get(f.id)).permissions ?? [] : []) if (p.type === 'anyone') try { await http.unshare(f!.id, p.id) } catch (e) { if (!isGone(e)) throw e }
       },
+      coming(f) { coming = f },
       watch: anybody.watch, watchFile: anybody.watchFile,
 
       async add(id, name, email, text) {

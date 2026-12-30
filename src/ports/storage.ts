@@ -68,7 +68,8 @@ export interface StorageProvider {
   /** Only which documents there are: for storages where knowing the versions means reading everything. */
   ids?(): Promise<string[]>
   /** `null` when the document does not exist. */
-  read(id: string): Promise<{ doc: Doc; version: Version } | null>
+  /** `theirs`: it is of somebody else, who has let me in. `own`: and I have another, of my own, that says it is the same one and is no longer used: here is what is in it. */
+  read(id: string): Promise<{ doc: Doc; version: Version; theirs?: boolean; own?: () => Promise<Doc> } | null>
   /** Replaces the whole document. The caller has already merged the last version read. */
   write(doc: Doc): Promise<Version>
   /** Removing something that is not there is not an error. */
@@ -164,6 +165,11 @@ export interface Sharing {
    * Gives the invite for `accept`, or `null` when nothing was chosen. Only where the app cannot see by itself what others share: without it there is no button.
    */
   find?(): Promise<string | null>
+  /**
+   * `f` is waited for before an invite makes a document of somebody else mine to open, unless I am already in that one. `there` is theirs as it is now.
+   * `mine`: over there I have another of my own that says it is the same one, and from then on theirs is used. When `f` fails, one does not come in.
+   */
+  coming?(f: (id: string, there: Doc, mine: boolean) => Promise<void>): void
   /** Called from a tap. Whoever received a link comes in: afterwards `read(id)` works. */
   /** An error with `final` means that trying again changes nothing: the invite is not offered again. */
   accept(invite: string): Promise<{ id: string }>

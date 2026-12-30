@@ -241,6 +241,9 @@ export interface Words {
   readonly linkClosed: string
   readonly nowLooking: string
   readonly alreadyYours: string
+  /** I had a space of my own that says it is the same as the one I have just come into. */
+  readonly keptMine: string
+  myCopy(name: string): string
   /** Why nothing happens in a space one can only look at. */
   readonly onlyLook: string
   /* in the list of spaces */

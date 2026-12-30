@@ -4,6 +4,13 @@
 
 [In English](#whats-new) · [apri l'app](https://paperbackpear3.github.io/spaces/)
 
+## 0.7.2 · 2026-12-30
+
+- Nello stesso spazio, quello che fa l'altra persona compare in pochi secondi
+- Le partite in due non si bloccano più: tocca sempre a uno solo
+- I giochi hanno il tasto Gioca: toccarli per spostarli non fa più una mossa
+- Se due account si erano mescolati, ognuno torna con il suo nome, e quello che avevi scritto solo tu resta in una copia tua
+
 ## 0.7.1 · 2026-12-30
 
 - Se su un dispositivo si collega un altro account, gli spazi di prima non finiscono più nel suo Drive
@@ -85,6 +92,13 @@
 ---
 
 # What's new
+
+## 0.7.2 · 2026-12-30
+
+- In the same space, what the other person does shows up in a few seconds
+- Games for two no longer get stuck: it is always somebody's turn
+- Games have a Play button: touching one to move it no longer makes a move
+- If two accounts had been mixed, each has their own name again, and what only you had written stays in a copy of yours
 
 ## 0.7.1 · 2026-12-30
 
