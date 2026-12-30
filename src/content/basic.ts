@@ -82,7 +82,7 @@ export const photo: Content = {
     c.beginPath(); c.roundRect(m, m, w - 2 * m, h - 2 * m, w * env.theme.card.inner)
     if (im) { c.save(); c.clip(); c.drawImage(im, m, m, w - 2 * m, h - 2 * m); c.restore() } else { c.fillStyle = env.theme.palette.line; c.fill() }
   },
-  turns: true,
+  turns: true, quick: true,
   choices: (o, env) => [{ label: words.closer, icon: 'closer', onMap: true, act: () => env.closer(o.id) }, { label: words.saveFile, icon: 'save', act: () => env.save(o.id) }],
   describe: (o) => str(o['name']) || words.photo,
 }

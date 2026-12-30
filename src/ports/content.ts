@@ -65,6 +65,8 @@ export interface Content {
   choices?(o: Obj, env: Env): Choice[]
   /** It can be turned, not only made bigger: for pictures, where there is nothing to read or to touch. */
   readonly turns?: boolean
+  /** As quick to draw as a picture of it, because that is what it is: no other is kept for when the map moves. */
+  readonly quick?: boolean
   /** What a screen reader says. */
   describe(o: Obj): string
 }

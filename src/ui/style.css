@@ -182,6 +182,8 @@ body:has(#look:not([hidden])) #undo { bottom: calc(var(--over, 150px) + var(--b)
 #invite .buttons { gap: 8px }
 #inviteLink, #inviteClose, #inviteDrive { box-shadow: none; background: #efeaf8 }
 #toast { position: fixed; left: 50%; bottom: calc(90px + var(--high, 0px) + var(--b)); transform: translateX(-50%); width: max-content; max-width: min(86vw, 420px); background: var(--ink); color: #fff; border-radius: 26px; padding: 10px 16px; font-size: 15px; display: flex; gap: 14px; align-items: center; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; pointer-events: none } /* what is under it can still be touched */
+/* only with `?speed` in the address */
+#speed { position: fixed; left: 14px; top: calc(76px + var(--t)); max-width: calc(100vw - 28px); min-height: 44px; padding: 8px 14px; border-radius: 18px; font: 600 13px/1.4 var(--text); text-align: left; white-space: pre-line; background: #fffffff2; color: var(--ink) }
 /* only while developing: which copy this is */
 #copy { position: fixed; left: 14px; bottom: 0; font: 11px/14px var(--text, sans-serif); color: var(--soft); pointer-events: none }
 #toast.up { bottom: auto; top: calc(76px + var(--t)) }

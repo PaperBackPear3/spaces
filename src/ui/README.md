@@ -10,6 +10,8 @@ The few buttons and panels that float over the map: helpers (`dom.ts`), profile 
 
 `writer.ts` is where one writes on the map. With a mouse it is over the note itself. With a finger it is a sheet on top of the keyboard, because on a phone the keyboard takes half of the screen and a note can be anywhere, small or slanted: writing there is always the same place and the same size, and the map does not have to come to the field. The sheet is of the paper of what is being written, which is outlined on the map. It follows `visualViewport`, counted from the top: at the bottom some browsers count the keyboard and some do not. A keyboard says it is there only once it is up, so the sheet remembers how tall it was and waits for it there.
 
+`speed.ts` is the small reading of how fast the map moves, only with `?speed` in the address and loaded only then. It stays on the screen: nothing is kept and nothing is sent. A tap goes from the way the map is drawn now to the way it was drawn before, so a person can feel the difference on their own phone.
+
 **The same rules for everything on screen.** Hold or right click: what can be done, four at most (five for a space that can be shared), the main one first and Delete last. Two taps: the main one. Drag: move. Throw: delete. Handle: bigger. A new kind of thing only says its own choices; the rest comes by itself.
 
 **Three shapes.** Round is something to do, a pill is words or a place to write them, a rounded square is a sheet or a panel. What is chosen is outlined in coral, on the map and in the dump.

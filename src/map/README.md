@@ -17,6 +17,7 @@ The infinite map.
 - `big.ts`: which document each of my big files is with, written on my map, where nobody else writes. A card may come from anybody, so by itself it moves nothing of mine.
 - `ties.ts`: which far file is which space, written on my map for the same reason. It goes with me on every device; a restored copy does not bring it, because it may come from somebody else.
 - `transplant.ts`: copies a space with everything inside to another document, when it is dragged in or out of another one.
+- `stills.ts`: pictures of names, cards and crayon, shown in their place only while the view moves, within a memory budget.
 - `images.ts`: pictures as big as they are seen, within a memory budget, each one of its document: the same reference elsewhere is another picture; and making them lighter before they travel.
 
 **Why this way.** Existing canvas libraries are made for flat whiteboards, while here spaces live inside spaces and open while zooming; they also weigh from 100 to 700 KB, and some need a licence. What we need is a few hundred lines of Canvas 2D, supported everywhere.
@@ -51,8 +52,10 @@ It redraws only when something changed, so a still map costs no battery. What is
 
 **Each on its own.** What fails while being drawn becomes a small "broken" card that can still be moved or deleted, and it is not tried again until it changes. A space that cannot be read stays closed on the map. `scene.ts` checks sizes and colours, because other people's documents may hold anything.
 
-**Kept: how each name fits.** Measuring every name at every frame was half of our time on a crowded map. It is forgotten when a font arrives.
+**Kept: how each name fits.** Measuring every name at every frame was half of our time on a crowded map. It is forgotten when a font arrives. While zooming it is measured once and multiplied, because the size changes at every frame.
 
-**Not cached: the look of the spaces.** Keeping them as bitmaps was considered; with a graphics card the frames are already on time without it, and it would cost memory.
+**Stills: only while moving.** The browser makes letters again for every size it has not seen, and while zooming every name has a new size at every frame, with its halo too. It does so after our code, so our own time looked short while the whole frame was not: with a processor five times slower, 11 ms on eight spaces and 18 on forty, where a 120 Hz screen gives 8.3. So while the view moves, names, cards and the crayon of the free spaces are drawn from a picture made once, and made again only when it is shown much bigger or smaller, a few milliseconds a frame. As soon as it stops everything is drawn as it is: what one looks at is never a picture. They are got ready in the quiet moments, they are let go when the page is hidden, and they take 24 MB at most. Photos have none, because they are pictures already; tiles have none for their paper, because they are as big as the screen and drawing them costs less.
 
-`npm run measure` gives the time per frame: if our code stays under 6 ms but frames still take more than 16 on real phones, the next step is WebGL (PixiJS), and only `painter.ts` and the themes would change.
+**A flight that goes nowhere is not a flight.** Letting go of a tile that is already in its place starts none: names would stay soft for as long as it lasts.
+
+`npm run measure` gives the time per frame, ours and whole. If the whole stays under 8 ms and a real phone is still late, what is left is its graphics card: the next step is WebGL (PixiJS), and only `painter.ts` and the themes would change. `?speed` in the address says the same on the phone itself.

@@ -70,6 +70,10 @@ export default {
     yourData: 'Your data',
     app: 'App',
     noteText: 'Text of the note',
+    speedHow: 'Move the map for a few seconds',
+    speedStills: 'Lighter while moving (tap to change)',
+    speedPlain: 'As before (tap to change)',
+    speed: (pace, late, longest, ours, whole, worst) => `Screen: ${pace} a second. Late: ${late} in 100, longest ${longest} ms\nEach: ${ours} ms ours, ${whole} in all, worst ${worst}`,
 
     unnamed: 'unnamed',
     leaveSpace: (name) => `Leave ${name}`,

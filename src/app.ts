@@ -198,15 +198,29 @@ let dirty = false, scheduled = false, D = 1
 function redraw(): void { dirty = true; if (!scheduled) { scheduled = true; requestAnimationFrame(frame) } }
 function frame(t: number): void {
   scheduled = false
+  const from = performance.now()
   for (const v of views) if (v.step(performance.now()) || v.cam.step(t)) dirty = true
   if (!many && views.length > 1 && !view.moving) { views = [view]; view.place = null }
   if (carrying) hover(t)
   if (goingOn()) dirty = true
-  if (dirty) { dirty = false; paint(); guests.follow() }
+  if (dirty) { dirty = false; paint(); guests.follow(); gauge?.(t, from, painter.moving || (plain && inMotion())) }
   // what is in a pane has changed: once the hand is still, all of it is seen again
   if (many && !engaged() && !returning) for (const v of views) if (!v.moving && !v.tiles.moving) v.cam.back()
   if (goingOn() || carrying || views.some((v) => !v.cam.still)) { scheduled = true; requestAnimationFrame(frame) }
+  // drawn from pictures because the view was moving: a moment after the last push, as it is
+  else { clearTimeout(quiet); quiet = window.setTimeout(painter.moving ? redraw : prepare, PUSH) }
 }
+/** What will be needed at the first frame of the next movement, a little at a time and only while nothing happens. */
+function prepare(): void { if (!scheduled && !document.hidden && painter.stills.prepare()) quiet = window.setTimeout(prepare, 16) }
+addEventListener('visibilitychange', () => { if (document.hidden) painter.stills.clear() })
+/** Fingers or a wheel have moved the view: for how long it counts as moving, and when it was. */
+const PUSH = 90
+let pushed = -Infinity, quiet = 0
+const inMotion = (): boolean => performance.now() - pushed < PUSH || views.some((v) => v.moving || !v.cam.still)
+/** Only with `?speed` in the address: how fast it goes, and the map drawn without stills, to compare. */
+let gauge: ReturnType<typeof import('./ui/speed.ts')['speed']> | undefined, plain = false
+if (new URLSearchParams(location.search).has('speed')) void import('./ui/speed.ts').then(({ speed }) => { gauge = speed((on) => { plain = on; redraw() }) })
+const push = (): void => { pushed = performance.now(); redraw() }
 
 /** Something is moving by itself. */
 const goingOn = (): boolean => flying.length > 0 || painter.popping || !!returning || opening.on || views.some((v) => v.moving || v.tiles.moving)
@@ -217,6 +231,7 @@ function refresh(): void {
   view.stale = false
   const { x, y, k } = cam.aim, look = looks.of(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(view.base, x, y, k)
   if (look !== theme) { theme = look; dress() }
+  painter.age++
   root = view.root = build(store, P.crayons, heads); wear(root, theme, (s) => (minded(s) ? looks.of(s.dress) : null))
   keepHeads()
   if (sizing) { const s = findSpace(root, sizing.id); if (s) { if (sizing.size) s.size = sizing.size; else { s.r = sizing.r; place(s) } } }
@@ -264,6 +279,9 @@ function revise(doc: string, id: string, fields: Record<string, Json>, before: V
 function paint(): void {
   if (untidy) { untidy = false; canvas.width = canvas.width }
   images.frame()
+  // tiles that slide change shape at every frame: there is no picture of them that would do
+  painter.moving = !plain && inMotion() && !views.some((v) => v.tiles.moving)
+  painter.resting = !painter.moving && !goingOn() && !carrying
   try { compose() } catch (e) { untidy = true; console.error(e) }
 }
 function compose(): void {
@@ -329,7 +347,7 @@ let first = true
 function resize(): void {
   const w = innerWidth, h = innerHeight
   if (!w || !h) return
-  arrive()
+  arrive(); pushed = -Infinity
   screen.W = w; screen.H = h; D = Math.min(devicePixelRatio || 1, 2)
   if (many || views.length > 1) return resizeMany()
   refresh()
@@ -1403,9 +1421,9 @@ function settleOn(dx: number, dy: number): void {
     return goIn(next ?? s)
   }
   // closer, but not across two of them
-  { const w = g?.hw ?? cam.W / 2, h = g?.hh ?? cam.H / 2, x = Math.max(0, w - cam.W / 2 / cam.k), y = Math.max(0, h - cam.H / 2 / cam.k); cam.go({ x: clamp(cam.x, s.X - x, s.X + x), y: clamp(cam.y, s.Y - y, s.Y + y), k: cam.k }); redraw() }
+  { const w = g?.hw ?? cam.W / 2, h = g?.hh ?? cam.H / 2, x = Math.max(0, w - cam.W / 2 / cam.k), y = Math.max(0, h - cam.H / 2 / cam.k); const to = { x: clamp(cam.x, s.X - x, s.X + x), y: clamp(cam.y, s.Y - y, s.Y + y), k: cam.k }; if (!cam.still || Math.hypot(to.x - cam.x, to.y - cam.y) * cam.k > 0.5) cam.go(to); redraw() }
 }
-const zoomAt = (f: number, x: number, y: number): void => { home = null; arrive(); closeMenu(); if (many && !fingers.size) { const v = paneAt(x, y); if (!v) return; if (v !== view) { press(null); turnTo(v) } } cam.zoom(f, x, y); redraw() }
+const zoomAt = (f: number, x: number, y: number): void => { home = null; arrive(); closeMenu(); if (many && !fingers.size) { const v = paneAt(x, y); if (!v) return; if (v !== view) { press(null); turnTo(v) } } cam.zoom(f, x, y); push() }
 const idle: Grip = { move() {}, drop() {}, cancel() {} }
 
 gestures(canvas, {
@@ -1453,10 +1471,10 @@ gestures(canvas, {
     if (h) press(h.t?.o.id ?? h.s.id); else openMenu({ x, y })
   },
   hover(x, y) { pointer = { x, y, mouse: true }; if (held) redraw() },
-  pan(dx, dy) { closeMenu(); home = null; const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); redraw() },
+  pan(dx, dy) { closeMenu(); home = null; const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); push() },
   twist() { return pressed ? reshape(pressed) : null },
   glide(x, y) { if (fills()) return; cam.glide(x, y); redraw() },
-  rest: settleOn,
+  rest(dx, dy) { pushed = -Infinity; if (painter.moving) redraw(); settleOn(dx, dy) },
   zoom: zoomAt,
   tap(x, y) {
     if (held) return dropAt(x, y)
@@ -2293,7 +2311,7 @@ const state = () => {
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, look: s.wear.id, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shows: painter.seen.get(s.id) ?? [], shut: s.shut, shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
     for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: views.some((v) => !v.cam.still) || goingOn() || performance.now() < still || row.moving || (many && grown !== view && !engaged()), held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: views.some((v) => !v.cam.still) || painter.moving || goingOn() || performance.now() < still || row.moving || (many && grown !== view && !engaged()), held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; at: typeof at; panes: () => object[]; many: () => object; flush: () => Promise<void> } } }
 /** Which space is touched there. */

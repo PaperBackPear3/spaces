@@ -70,6 +70,10 @@ export default {
     yourData: 'I tuoi dati',
     app: 'App',
     noteText: 'Testo della nota',
+    speedHow: 'Muovi la mappa per qualche secondo',
+    speedStills: 'Più leggera mentre si muove (tocca per cambiare)',
+    speedPlain: 'Come prima (tocca per cambiare)',
+    speed: (pace, late, longest, ours, whole, worst) => `Schermo: ${pace} al secondo. In ritardo: ${late} su 100, attesa più lunga ${longest} ms\nOgnuna: ${ours} ms nostri, ${whole} in tutto, le peggiori ${worst}`,
 
     unnamed: 'da nominare',
     leaveSpace: (name) => `Esci da ${name}`,

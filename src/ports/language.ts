@@ -92,6 +92,13 @@ export interface Words {
   readonly app: string
   readonly noteText: string
 
+  /* how fast it goes, only with `?speed` in the address */
+  readonly speedHow: string
+  readonly speedStills: string
+  readonly speedPlain: string
+  /** Frames a second the screen can show, how many in a hundred came late, the longest wait, and the milliseconds of each: ours, all of it, and all of it in the worst ones. */
+  speed(pace: number, late: number, longest: number, ours: string, whole: string, worst: string): string
+
   /* spaces */
   /** The name of a space nobody has named yet. */
   readonly unnamed: string

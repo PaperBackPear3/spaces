@@ -2,7 +2,7 @@
 
 - `serve.mjs`: builds and serves the app as people get it, from the disk or from any commit. Used by the browser tests.
 - `deliver.mjs`: tries a task, compares it with the version before, writes a report with pictures.
-- `measure.mjs`: time per frame on a small and on a large map, with a slowed-down processor.
+- `measure.mjs`: time per frame on a small and on a large map, with a slowed-down processor. It counts our code and, from the browser's own trace, the whole frame: letters are made after our code has finished, and looking only at our code once hid what made the map jerky.
 - `bench.mjs`: opening, entering, going out, writing, on a map full of photos, drawings and games. `--chrome` uses the graphics card. `REF=<commit>` measures an older version.
 - `artifact.mjs`: the demo as a few files, for the preview on Claude.
 - `card.mjs`: the picture that chats show for a link to the app, taken from the real map. Run it when the look changes.
