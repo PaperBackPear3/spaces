@@ -20,14 +20,14 @@ Provato il 30 dicembre 2026 con due persone e un Drive finto.
 
 ## Regole
 
-Decise il 30 dicembre 2026, tranne dove è scritto "da confermare".
+Decise il 30 dicembre 2026.
 
 - **Dentro:** come oggi, ma l'app dice chi lo vedrà, con "Annulla".
 - **Fuori, una cosa creata da me:** scelgo io se farne una copia o toglierla agli altri. Trascinandola fuori arriva la copia, che non fa perdere niente a nessuno, e il messaggio ha il bottone per toglierla anche agli altri.
 - **Fuori, una cosa creata da un'altra persona:** solo la copia.
 - **Spazi, note, foto, disegni e file** seguono la stessa regola.
 - **Condiviso dentro un altro condiviso:** resta com'è, perché le persone sono diverse.
-- **Eliminare da dentro** (da confermare): solo chi ha creato la cosa, e chi ha creato lo spazio. Altrimenti la regola si aggira eliminando. Modificare resta di tutti.
+- **Eliminare da dentro:** solo chi ha creato la cosa, e chi ha creato lo spazio. Modificare resta di tutti.
 
 ## Chi ha creato una cosa
 
@@ -38,7 +38,8 @@ Decise il 30 dicembre 2026, tranne dove è scritto "da confermare".
 ## Perché non un database, adesso
 
 - I contenuti resterebbero su Drive, quindi chi è invitato dovrebbe comunque avere accesso a quei file e sceglierli una volta.
-- L'app non funzionerebbe più senza il nostro server, e noi terremmo i dati delle persone: copie di sicurezza, cancellazioni, responsabilità.
+- L'app non funzionerebbe più senza il nostro server, e noi terremmo chi è in quale spazio e cosa può fare, anche con i contenuti su Drive: copie di sicurezza, cancellazioni, responsabilità.
+- Il codice va tenuto pronto a cambiare idea: [035](035-ready-to-change-our-mind.md).
 - Si riapre la questione se servono permessi diversi per persona, spazi aperti a sconosciuti, oppure la chat.
 
 ## Criteri
@@ -49,6 +50,7 @@ Decise il 30 dicembre 2026, tranne dove è scritto "da confermare".
 - [ ] Una cosa creata da me si può togliere anche agli altri con un tocco in più, e si può annullare → `in and out: mine can be taken from everybody`
 - [ ] Per una cosa di un altro quel bottone non c'è → `in and out: of somebody else only a copy`
 - [ ] Una cosa senza autore la toglie solo chi ha creato lo spazio → `in and out: without an author only the owner of the space`
+- [ ] Dentro uno spazio condiviso elimina solo chi ha creato la cosa o lo spazio; agli altri il bottone non c'è, nemmeno con la tastiera, il lancio o più cose insieme → `in and out: only who made it deletes it`
 - [ ] Quello che si cambia nella copia non arriva agli altri → `in and out: the copy goes its own way`
 - [ ] Più cose insieme, mie e di altri, seguono la stessa regola → `in and out: many at once`
 
