@@ -1,6 +1,6 @@
 # languages
 
-Everything the app says: `it.ts` and `en.ts`. Each implements `ports/language.ts`. `example.it.ts` and `example.en.ts` hold what is written in the example map, loaded only by who opens it, or the page that shows how the app works (`ui/guide.ts`), whose pictures have the same names.
+Everything the app says: `it.ts` and `en.ts`. Each implements `ports/language.ts`. `example.it.ts` and `example.en.ts` hold what is written in the example map, loaded only by who opens it, or the map one practises on (`storage/practice.ts`), which takes a name and a note from there.
 
 **Why this way.** No text for people is written in the code. Whoever has to say something reads `words.something` from `core/words.ts` at the moment of showing it, so the language changes at once, without a reload. A text that changes with a number or a name is a function: each language puts it where its grammar wants. `ports/language.ts` lists every text, so the compiler says which ones are missing: a translation library would only find out while running. Both languages are built in, about 3 KB each once compressed, because changing language must work offline.
 

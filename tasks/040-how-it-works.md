@@ -1,5 +1,7 @@
 # 040 Come funziona
 
+> Sostituita dalla [042](042-how-it-works-by-doing.md): la pagina di disegni non c'è più, al suo posto c'è una mappa per provare. Restano il tasto sulla mappa vuota e quello nelle impostazioni.
+
 ## Perché
 
 Chi apre spaces per la prima volta vede una pagina bianca e quattro tasti. Niente dice che tenendo premuto nasce uno spazio, che il + ci mette dentro le cose, che lanciandole via si eliminano. Serve una pagina piccola che lo faccia vedere: per ogni schermata un disegnino che si muove, con un dito che va dove si tocca e quello che succede dopo, e sotto una riga che lo dice.

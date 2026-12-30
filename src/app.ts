@@ -2,7 +2,7 @@ import '@fontsource/playpen-sans/latin-600.css'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
-import { contents, cover, games, hands, languages, live, looks, photo, preview, show, storages, themes, using } from './composition.ts'
+import { contents, cover, games, hands, languages, live, looks, photo, practice, preview, show, storages, themes, using } from './composition.ts'
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
 import { forgetWraps } from './content/paper.ts'
@@ -55,7 +55,10 @@ import { $, button, cannot, crayonButton, failed, fillPage, hush, say, sheetButt
 
 /* ---------- what the app is made of ---------- */
 
-const demo = new URLSearchParams(location.search).has('demo') || 'demo' in document.documentElement.dataset // the preview is a page that can only be the demo
+/** The step to begin with, when this page is the map to practise on (`?learn`): how the app works, by doing it. Otherwise `null`. */
+const learning = ((asked) => (asked.has('learn') ? Number(asked.get('learn')) || 0 : null))(new URLSearchParams(location.search))
+// that map too is an example: in memory, with nothing of the device read or written
+const demo = learning !== null || new URLSearchParams(location.search).has('demo') || 'demo' in document.documentElement.dataset // the preview is a page that can only be the demo
 const DEVICE = 'spaces.device'
 /** The far storage in use. */
 const FAR = 'spaces.far'
@@ -69,7 +72,7 @@ speak(await languages.get(choose([...(chosen ? [chosen] : []), ...navigator.lang
 fillPage()
 /** Without the device storage (private windows, a full disk) the app still works, until it is closed. */
 let unsaved = false
-const nearest = async (): Promise<StorageProvider> => { try { const s = await storages.get(demo ? 'demo' : using.near); await s.signIn(); return s } catch (e) { console.error(e); unsaved = true; return storages.get('memory') } }
+const nearest = async (): Promise<StorageProvider> => { try { const s = await (learning !== null ? practice(learning) : storages.get(demo ? 'demo' : using.near)); await s.signIn(); return s } catch (e) { console.error(e); unsaved = true; return storages.get('memory') } }
 /** What this app keeps outside the documents. `label` is whose they are now: of an account that is already coming in, its permission stays. */
 function wipe(label: string): void {
   const storage = label.includes(':') ? label.slice(0, label.indexOf(':')) : '', stays = (k: string): boolean => k === DEVICE || k === INVITE || (!!storage && k.startsWith(`spaces.${storage}.`))
@@ -2494,20 +2497,30 @@ function findShared(): void {
 }
 $('findShared').onclick = findShared
 /** How to begin, on a map with nothing on it. With a storage that was connected here it waits for the first round, as the button above: the spaces may be about to arrive. */
-function offerGuide(): void { $('guideOpen').hidden = !firstRound && (() => { try { return !!localStorage.getItem(FAR) } catch { return false } })() }
-/** How it works: a page of small pictures, read only by who asks for it. Its spaces have the names of the example map and the look everybody starts with. */
+function offerGuide(): void { $('guideOpen').hidden = learning !== null || !firstRound && (() => { try { return !!localStorage.getItem(FAR) } catch { return false } })() }
+/**
+ * How it works, by doing: the app itself on a map to practise on, with one thing to do at a time (`ui/tutorial.ts`). It is a page of its own, as the example map is.
+ * What was being written here is saved first; and who comes back finds the settings open, if that is where it was asked for.
+ */
 async function openGuide(): Promise<void> {
-  closeMenu(); closeInvite(); press(null); hush()
-  // only the fetching can fail for want of a network: what breaks in the page itself must be seen
-  const got = await Promise.all([import('./ui/guide.ts'), language.example()]).catch(() => null)
-  if (!got) return failed(words.openNeedsNetwork)
-  got[0].guide({ theme: looks.of(usual), example: got[1], demo, looks: themes.list().map((t) => (c: CanvasRenderingContext2D, size: number) => looks.portrait(c, themes.ready(t.id)!, size)), storage: !demo && far?.sharing ? storages.list().find((s) => s.id === far!.id)?.name?.() ?? far.id : null })
+  closeMenu(); closeInvite(); press(null); hush(); putDown()
+  await store.flush().catch(() => {})
+  if (!$('settings').hidden) history.replaceState(null, '', '#settings')
+  const asked = new URLSearchParams(location.search)
+  asked.set('learn', '0'); asked.set('back', '')
+  location.assign(`?${asked}`)
 }
 $('guideOpen').onclick = $('guideLink').onclick = () => void openGuide()
+// who is practising is already there
+$('guideLink').hidden = learning !== null
+// back from there, to the settings one had open: at once when the page was kept as it was, otherwise now that it is loaded again
+if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); $('me').click() }
+addEventListener('pageshow', (e) => { if (e.persisted && location.hash === '#settings') history.replaceState(null, '', location.pathname + location.search) })
 async function startFar(): Promise<void> {
   const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite') ?? keptInvite(), link = hash.get('look')
   const known = ties(store, (id) => watch.link(id))
-  if (demo) { far = await storages.get('pretend'); far.ties?.use(known) }
+  // who practises has no storage to connect, not even a pretend one
+  if (demo && learning === null) { far = await storages.get('pretend'); far.ties?.use(known) }
   if (!demo && storages.has(using.far)) {
     far = await storages.get(using.far); far.ties?.use(known); far.door?.guard(atTheDoor); far.sharing?.coming?.(coming)
     // whoever was quicker, and has opened the profile already, finds it there too
@@ -2696,6 +2709,9 @@ const at = (x: number, y: number): string => { const X = cam.wx(x), Y = cam.wy(y
 /** The same, for each of the panes. */
 const panes = () => { const used = view; return views.map((v) => within(v, () => ({ ...state(), place: v.place && (findSpace(v.root, v.place)?.name ?? ''), on: v === used, box: v.box, end: v.end, whole: cam.whole && { ...cam.whole } }))) }
 window.spaces = { state, at, panes, many: () => ({ many, all: row.all, titles: views.map((v) => { const b = titles.box(v); return b && { x: b.x, y: b.y, w: b.width, h: b.height } }), place: where0 }), flush: () => store.flush(), times: () => times() }
+
+// the things to do come over the map, and only look at it
+if (learning !== null) void import('./ui/tutorial.ts').then(({ tutorial }) => tutorial({ state, enter() { refresh(); const s = root.spaces[0]; if (s) enter(s) }, crayons: () => P.crayons.map((c) => theme.tint(c)), storage: storages.has(using.far) ? storages.list().find((s) => s.id === using.far)?.name?.() ?? using.far : null }, learning))
 
 // several copies can be open at once: while developing, each says which one it is
 if (import.meta.env.DEV) { const v = document.createElement('div'); v.id = 'copy'; v.textContent = `${__VERSION__} dev`; document.body.append(v) }

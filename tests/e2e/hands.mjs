@@ -131,6 +131,6 @@ const make = (path) => async ({ page, hasTouch }, use) => {
   expect(problems, 'no errors, dialogs or requests to the outside').toEqual([])
 }
 
-/** `hands` start on the demo map, `fresh` on the real app opened for the first time. */
-export const test = base.extend({ hands: make('/?demo'), fresh: make('/') })
+/** `hands` start on the demo map, `fresh` on the real app opened for the first time, `learner` on the map to practise on. */
+export const test = base.extend({ hands: make('/?demo'), fresh: make('/'), learner: make('/?learn') })
 export { expect }

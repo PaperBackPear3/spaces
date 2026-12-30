@@ -1,0 +1,59 @@
+/* how it works, by doing: the one thing to do, where one is, and the way on, back and out. Under the title and the corner, over the map */
+#learn { position: fixed; left: 50%; top: calc(72px + var(--t)); translate: -50%; width: min(430px, calc(100vw - 28px)); display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 10px 18px; border-radius: 26px; background: #fffffff5; box-shadow: 0 4px 22px var(--shadow) }
+#learn p { margin: 0; flex: 1; font: 600 18px/1.25 var(--title) }
+/* on a sheet, as the buttons of an invitation are */
+#learn button { box-shadow: none; background: #efeaf8; min-height: 44px; flex: none }
+#learn .ico { width: 44px; height: 44px }
+#learn .hot { background: var(--hot) }
+/* the way back keeps its place also where there is none, so nothing moves from one step to the next */
+#learn .row:last-child { margin-left: -8px }
+#learn span { flex: 1; display: flex; justify-content: center; gap: 8px }
+#learn i { width: 9px; height: 9px; border-radius: 50%; background: #e2dcf2 }
+#learn i.on { background: var(--ink) }
+#learn i.now { background: #ff9b86; scale: 1.3 }
+/* the dot of a thing just done fills with a small bounce */
+#learn i.just { animation: learn-pop .5s cubic-bezier(.3, 1.6, .5, 1) }
+@keyframes learn-pop { from { scale: .4 } }
+
+/* the finger of who shows how: where a touch would land, over the map and its buttons. It takes none */
+#learnFinger { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: translate .4s ease, opacity .25s }
+#learnFinger.away { opacity: 0 }
+#learnFinger i { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50% }
+#learnFinger i:first-child { border: 3px solid #ff9b86; opacity: 0 }
+#learnFinger i:last-child { background: #ff9b8673; box-shadow: inset 0 0 0 3px #ff9b86, 0 0 0 2.5px #ffffffd9 }
+/* a tap is a quick one; held, it stays down and its ring goes on widening */
+#learnFinger.tap i:last-child { animation: learn-tap 1.7s ease-in-out infinite }
+#learnFinger.tap i:first-child { animation: learn-ring 1.7s ease-out infinite }
+#learnFinger.hold i:last-child { animation: learn-hold 2.6s ease-in-out infinite }
+#learnFinger.hold i:first-child { animation: learn-wide 2.6s ease-out infinite }
+@keyframes learn-tap { 0%, 30%, 60%, 100% { scale: 1 } 40%, 50% { scale: .72 } }
+@keyframes learn-ring { 0%, 40% { opacity: 0; scale: .8 } 42% { opacity: .9; scale: .8 } 75%, 100% { opacity: 0; scale: 2.1 } }
+@keyframes learn-hold { 0%, 12%, 78%, 100% { scale: 1 } 20%, 70% { scale: .72 } }
+@keyframes learn-wide { 0%, 20% { opacity: 0; scale: .8 } 22% { opacity: .9; scale: .8 } 70% { opacity: .5; scale: 2.3 } 78%, 100% { opacity: 0; scale: 2.3 } }
+/* carried: down, across to the other place, and up again. Thrown: down, and away fast, past the edge */
+#learnFinger b { position: absolute; left: 0; top: 0 }
+#learnFinger.drag b { animation: learn-carry 3s ease-in-out infinite }
+#learnFinger.throw b { animation: learn-fling 2.6s cubic-bezier(.7, 0, 1, .5) infinite }
+#learnFinger.drag i:last-child { animation: learn-grip 3s ease-in-out infinite }
+#learnFinger.throw i:last-child { animation: learn-grip 2.6s ease-in-out infinite }
+/* shown and not done: only there, breathing */
+#learnFinger.here i:last-child { animation: learn-here 2s ease-in-out infinite }
+@keyframes learn-carry { 0%, 30% { translate: 0 0; opacity: 1 } 66%, 84% { translate: var(--dx) var(--dy); opacity: 1 } 94%, 100% { translate: var(--dx) var(--dy); opacity: 0 } }
+@keyframes learn-fling { 0%, 44% { translate: 0 0; opacity: 1 } 62% { translate: calc(var(--dx) * 1.5) calc(var(--dy) * 1.5); opacity: 1 } 64%, 100% { translate: calc(var(--dx) * 1.5) calc(var(--dy) * 1.5); opacity: 0 } }
+@keyframes learn-grip { 0%, 6%, 76%, 100% { scale: 1 } 12%, 70% { scale: .72 } }
+@keyframes learn-here { 0%, 100% { scale: 1 } 50% { scale: 1.14 } }
+/* where it is carried or thrown to: a place to see only when the finger does not go there itself */
+#learnFinger u { display: none; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 3px dashed #ff9b86; translate: var(--dx) var(--dy) }
+
+/* the little joy of a thing done: specks of crayon, for less than a second. Nothing can be touched on them */
+#learnJoy { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none }
+#learnJoy i { position: absolute; left: -4px; top: -4px; border-radius: 50%; opacity: 0; box-shadow: 0 0 0 1.5px #ffffffd9 }
+
+/* for who asked for less motion the finger stays where one touches, with its ring around, and the dot just fills */
+@media (prefers-reduced-motion: reduce) {
+  #learnFinger { transition: none }
+  #learnFinger b, #learnFinger i { animation: none !important }
+  #learnFinger i:first-child { opacity: .6; scale: 1.5 }
+  #learnFinger:is(.drag, .throw) u { display: block }
+  #learn i.just { animation: none }
+}

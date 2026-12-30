@@ -44,6 +44,9 @@ export const storages = new Registry<StorageProvider>('storages').add(
   { id: 'demo', load: async () => (await import('./storage/demo.ts')).demo(await language.example()) },
 )
 
+/** The map to practise on, for who learns how the app works by doing it: as the steps before that one would have left it. In memory, and of nobody. */
+export const practice = async (step: number): Promise<StorageProvider> => (await import('./storage/practice.ts')).practice(await language.example(), step)
+
 // public by design: Google ties them to the address of the site. Without them the app works, only on the device
 const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId, VITE_SIGN_IN_SERVER: server, VITE_HANDS_SERVER: handsServer } = import.meta.env
 if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google Drive', load: async () => (await import('./storage/drive/index.ts')).drive({ clientId, apiKey, appId, server }) })

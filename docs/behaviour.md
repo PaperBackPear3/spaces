@@ -123,11 +123,11 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 | **Condividi** | Un campo per l'email: Invio manda l'invito, per modificare. "Copia il link" lascia solo guardare | "Chiudi il link", se è aperto |
 | **Profilo** | Impostazioni | |
 | **Entra in uno spazio condiviso**, sulla mappa vuota di chi è collegato, e nelle impostazioni | Si scelgono i file dello spazio tra quelli condivisi da altri, e si entra | |
-| **Come funziona**, sulla mappa vuota, in mezzo, e nelle impostazioni | Apre la pagina che fa vedere come si usa l'app | |
+| **Come funziona**, sulla mappa vuota, in mezzo, e nelle impostazioni | Apre la mappa per provare, dove si impara facendo: una pagina sua, come la mappa di esempio | |
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
 - L'invito si chiude con Fatto, toccando la mappa, con Esc o toccando di nuovo Condividi [invite by email: a wrong address is said at once]
-- ✓ "Come funziona" non si apre da sola. Sta sulla mappa finché è vuota, appena sopra "Entra in uno spazio condiviso", e nessuno dei due si sposta quando arriva l'altro. Con un archivio collegato aspetta il primo giro, come quello [guide: on an empty map it is one tap away] [guide: the button is only on an empty map] [guide: always in the settings] [guide: with a storage connected it waits for the first round]
+- ✓ "Come funziona" non si apre da sola. Sta sulla mappa finché è vuota, appena sopra "Entra in uno spazio condiviso", e nessuno dei due si sposta quando arriva l'altro. Con un archivio collegato aspetta il primo giro, come quello [learn: one tap from the empty map and from the settings] [learn: the button is only on an empty map] [learn: with a storage connected the button waits for the first round]
 - Chi è invitato entra anche senza il link [invite: found from the empty map, with no link] [invite: found from the settings, also before connecting]. Con un file solo si prosegue, e chi si ferma a metà riprende da lì [invite: one file is enough to go on] [invite: stopped halfway, one goes on from there]
 - Un invito a un altro file per uno spazio che si ha già viene rifiutato: lo si dice, non cambia niente e non viene riproposto [invite: to another file for a space I am in, it is refused and nothing changes]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
@@ -165,16 +165,24 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 **Come funziona**
 
-Una scheda per ogni schermata: un disegno piccolo in cui un dito va dove si tocca e lo schermo risponde, un titolo, una o due frasi. I disegni non si toccano: si guardano.
+Una mappa per provare, in memoria: è l'app vera, ma della mappa di chi la usa non legge e non scrive niente. Sotto il titolo una riga dice una cosa da fare, e un dito mostra dove. Quando la cosa è fatta c'è un piccolo segno di gioia, e arriva la prossima.
 
 | Gesto | Cosa fa |
 |---|---|
-| Un tocco sulla X, o Esc | La chiude: sotto tutto è com'era |
-| Un tocco su "Mappa di esempio", in fondo | Porta alla mappa di esempio. Lì non c'è |
+| Fare la cosa che dice la riga | Succede davvero, il suo pallino si riempie e arriva il passo dopo |
+| Fare altro | Quello che fa sempre. Il dito mostra di nuovo cosa c'era da fare; se la scena non c'è più, torna da sola |
+| **Avanti**, o la freccia indietro | Il passo dopo, o quello prima, con la sua scena già fatta |
+| Un tocco sulla X; Esc, quando non c'è altro da chiudere; il tasto Indietro del telefono | Esce: si torna dove si era, anche nelle impostazioni |
+| **Fatto**, all'ultimo passo | Esce |
 
-- ✓ [guide: a card for each screen, with what it does] [guide: in each picture a finger taps and something happens] [guide: in the language in use] [guide: keeping and sharing only where a storage can be connected]
-- ✓ Con "riduci movimento" ogni disegno è fermo sul momento del tocco [guide: nothing moves for who asked for less motion]
-- ✓ [guide: one tap and it is gone] [guide: from there to the example map] [guide: the map behind feels nothing] [guide: it fits every screen] [guide: loaded only when opened]
+I passi: creare uno spazio, dargli un nome, uscire e rientrare, una nota con il +, spostarla, lanciarla via e riprenderla con Annulla, colorare con la matita. Dove si può collegare un archivio, l'ultimo mostra dove si fa, senza farlo.
+
+- ✓ [learn: a map to practise on, and nothing of it is kept] [learn: my own map is as I left it] [learn: loaded only when opened, and it works offline]
+- ✓ [learn: one thing to do, in one line] [learn: a finger shows where, and never takes a touch] [learn: done by hand, the next one comes] [learn: next and back always find the right scene] [learn: doing something else breaks nothing] [learn: following the finger goes all the way]
+- ✓ [learn: making a space] [learn: giving it a name] [learn: going out and in] [learn: adding a note] [learn: moving it] [learn: throwing it away, and undo] [learn: colouring with the pencil] [learn: keeping and sharing are shown only where a storage can be connected]
+- ✓ Il segno di gioia c'è solo per quello che si è fatto davvero, mai con Avanti; non prende i tocchi e dura meno di un secondo [learn: a little joy for a thing really done] [learn: no joy for going on without doing, and more of it at the end]
+- ✓ [learn: the X, Esc and Back leave] [learn: leaving goes back where one was]
+- ✓ [learn: it fits every screen] [learn: in the language in use] [learn: nothing moves for who asked for less motion] [learn: with a keyboard, and said aloud]
 
 **File aperto**
 

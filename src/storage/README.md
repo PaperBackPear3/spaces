@@ -5,6 +5,7 @@ Where data lives. Each provider implements `ports/storage.ts`.
 - `local.ts`: IndexedDB, on the device. Always in use.
 - `memory.ts`: forgets everything. For tests.
 - `demo.ts`: an invented map on top of `memory`, opened with `?demo`.
+- `practice.ts`: the map one practises on to learn how the app works (`?learn`), on top of `memory`: as each step of `ui/tutorial.ts` finds it.
 - `pretend.ts`: a far storage that is not there, so that the example map can show how connecting, syncing and room used look.
 - `drive/`: Google Drive, optional. `viewer.ts` reads spaces open to whoever has the link: it uses the key of the site, not an account, so opening such a link asks Google for those files even when Drive is not connected. It happens only on a device that has opened one.
 

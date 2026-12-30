@@ -311,26 +311,22 @@ export interface Words {
   readonly install: string
   readonly exampleMap: string
   readonly backToMyMap: string
-  /* how it works: a page of small pictures, each with a title of a few words and one or two short sentences */
+  /* how it works, by doing: one thing to do at a time on a map to practise on. Each is one line of a few words, right with a finger and with a mouse */
   readonly howItWorks: string
   readonly closeGuide: string
-  readonly guideNew: string
-  readonly guideNewHow: string
-  readonly guideEnter: string
-  readonly guideEnterHow: string
-  readonly guideAdd: string
-  readonly guideAddHow: string
-  readonly guideMove: string
-  readonly guideMoveHow: string
-  readonly guideDump: string
-  readonly guideDumpHow: string
-  readonly guideLook: string
-  readonly guideLookHow: string
-  readonly guideYou: string
-  readonly guideYouHow: string
-  /** Only where a storage can be connected: `storage` is its name. */
-  readonly guideShare: string
-  guideShareHow(storage: string): string
+  readonly learnNew: string
+  readonly learnName: string
+  readonly learnOut: string
+  readonly learnNote: string
+  readonly learnMove: string
+  readonly learnThrow: string
+  readonly learnColor: string
+  /** Shown and not done, only where a storage can be connected: `storage` is its name. It may take two lines. */
+  learnKeep(storage: string): string
+  /** The way on and back, and where one is: "step 2 of 7". */
+  readonly learnNext: string
+  readonly learnBack: string
+  learnStep(n: number, of: number): string
   readonly newIn: (version: string) => string
   readonly sourceCode: string
   readonly otherLicences: string

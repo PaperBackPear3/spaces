@@ -18,7 +18,7 @@ const picture = (label: string, inner: string, pressed: boolean, onTap: () => vo
 }
 const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#cccccc')
 /** A crayon of that colour, in a square of a hundred around its middle. */
-export const crayon = (color: string): string => `<g transform="rotate(17)" fill="${hex(color)}"><path d="M-9-30Q0-48 9-30z"/><rect x="-15" y="-31" width="30" height="74" rx="6"/><path d="M-15-20h30v5h-30zM-15 30h30v5h-30zM-9-30Q0-48 9-30z" fill="#443f5c" opacity=".16"/><rect x="-9" y="-12" width="5" height="38" fill="#fff" opacity=".45"/></g>`
+const crayon = (color: string): string => `<g transform="rotate(17)" fill="${hex(color)}"><path d="M-9-30Q0-48 9-30z"/><rect x="-15" y="-31" width="30" height="74" rx="6"/><path d="M-15-20h30v5h-30zM-15 30h30v5h-30zM-9-30Q0-48 9-30z" fill="#443f5c" opacity=".16"/><rect x="-9" y="-12" width="5" height="38" fill="#fff" opacity=".45"/></g>`
 export const crayonButton = (label: string, color: string, pressed: boolean, onTap: () => void): HTMLButtonElement => picture(label, crayon(color), pressed, onTap)
 export const sheetButton = (label: string, color: string, pressed: boolean, onTap: () => void): HTMLButtonElement =>
   picture(label, `<rect x="-31" y="-39" width="62" height="78" rx="7" fill="${hex(color)}" stroke="#443f5c" stroke-opacity=".25" stroke-width="2.5"/>`, pressed, onTap)

@@ -30,7 +30,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
 | Profilo, copia di sicurezza, uso senza rete                          | Notifiche                                            |
 | Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
-| "Come funziona": pochi disegni che mostrano dove toccare e cosa succede | Una guida passo passo sulla mappa vera             |
+| "Come funziona": una mappa per provare, un passo alla volta, con un dito che mostra dove toccare |                             |
 | PDF, Word, Excel, foto dell'iPhone, zip, audio e video si aprono senza uscire | PowerPoint                                 |
 | Condivisione con Google Drive                                        | I file oltre 10 MB, provati solo con un Drive finto  |
 | Con [un piccolo server](docs/server.md), facoltativo: Drive resta collegato e si vedono le mani degli altri, **provato solo con un Google finto** | Chat |
