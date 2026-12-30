@@ -168,7 +168,7 @@ test('tiles: a full map can still be added to', { tag: '@layout' }, async ({ han
 
 test('tiles: the gap counts as empty', { tag: '@layout' }, async ({ hands, page }) => {
   await wear(hands, 'Quaderno'); const a = await hands.space(MINE), g = gapOn(page.viewportSize()), gap = { x: a.x + a.w / 2 + g / 2 > page.viewportSize().width - 20 ? a.x - a.w / 2 - g / 2 : a.x + a.w / 2 + g / 2, y: a.y }, before = (await names(hands)).length
-  await hands.tap(gap); expect((await hands.state()).here).toBe(''); await hands.page.waitForTimeout(400); await hands.tap(gap); await hands.tap(gap); await expect(page.locator('#menu > *').first()).toBeVisible(); await page.keyboard.press('Escape')
+  await hands.tap(gap); expect((await hands.state()).here).toBe(''); await hands.page.waitForTimeout(400); await hands.twice(gap); await expect(page.locator('#menu > *').first()).toBeVisible(); await page.keyboard.press('Escape')
   await hands.hold(gap); expect((await hands.state()).here).toBe('da nominare'); await hands.tap(page.locator('#exit')); expect((await names(hands)).length).toBe(before + 1)
 })
 

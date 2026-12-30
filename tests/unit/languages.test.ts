@@ -17,7 +17,7 @@ for (const l of LANGUAGES) {
     for (const k of asked) assert.equal(typeof (l.words as unknown as Record<string, unknown>)[k], 'string', k)
     for (const [k, v] of Object.entries(l.words)) if (typeof v === 'string') assert.ok(v.trim(), k)
     // each button of a look says something of its own, also from one row to the next
-    const names = [...Object.values(l.words.ingredients).flatMap((p) => Object.values(p)), l.words.pastel, l.words.cutouts, l.words.myLook, l.words.changeIt, l.words.anyLook]
+    const names = [...Object.values(l.words.ingredients).flatMap((p) => Object.values(p)), l.words.pastel, l.words.cutouts, l.words.myLook, l.words.edit, l.words.anyLook]
     assert.ok(names.every((n) => n.trim())); assert.equal(new Set(names).size, names.length)
   })
 

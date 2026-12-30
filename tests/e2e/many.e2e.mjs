@@ -123,7 +123,7 @@ test('many: going back from inside the new space leads out of it', async ({ hand
 test('many: let go of the choice', async ({ hands, page }) => {
   const { a } = await two(hands)
   await hands.tap(await hands.emptySpot({ inside: true })); expect((await hands.state()).picked).toEqual([]); await expect(page.locator('#many')).toBeHidden()
-  await hands.hold((await hands.state()).items.find((i) => i.id === a)); await hands.tap(hands.button('Scegli altre')); await hands.tap(hands.button('Lascia perdere la scelta')); expect((await hands.state()).picked).toEqual([])
+  await hands.hold((await hands.state()).items.find((i) => i.id === a)); await hands.tap(hands.button('Scegli altre')); await hands.tap(hands.button('Fatto')); expect((await hands.state()).picked).toEqual([])
   await hands.hold((await hands.state()).items.find((i) => i.id === a)); await hands.tap(hands.button('Scegli altre')); await page.keyboard.press('Escape'); expect((await hands.state()).picked).toEqual([]); expect((await hands.state()).here).toBe('Vacanza')
 })
 

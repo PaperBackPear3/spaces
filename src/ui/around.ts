@@ -8,8 +8,10 @@ export interface Action {
   /** The inside of an svg, from `icons.ts` or from who provides the action. */
   readonly icon: string
   readonly href?: string
-  /** It takes something away: it is red. */
+  /** It deletes: it is red, and nothing else is. */
   readonly danger?: boolean
+  /** What the Delete key does. */
+  readonly byKey?: boolean
   act(): void
 }
 export interface Point { readonly x: number; readonly y: number }
@@ -66,6 +68,7 @@ function fill(box: HTMLElement, actions: readonly Action[]): void {
     b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${a.icon}</svg><span></span>` // only our own shapes
     b.querySelector('span')!.textContent = a.label
     if (a.full) b.setAttribute('aria-label', a.full)
+    b.toggleAttribute('data-by-key', !!a.byKey)
     b.style.setProperty('--i', String(i))
     b.onclick = () => a.act()
     return b

@@ -34,15 +34,28 @@ export function trips(marks, pause = 1_000) {
     return { ...a, first: one && one.at - a.from, last: end && end.at - a.to, ...(end?.hidden && { hidden: true }), ...(whole && { wait: write - a.to, write: sent - write, word: heard - sent, read: end.at - heard }) }
   })
 }
+/** For each window, when it was not hearing the other at once and why: `alone`, `out` of the space, or covered by something. */
+export function quiet(marks) {
+  const now = new Map(), all = [], end = Math.max(...marks.map((m) => m.at))
+  for (const m of [...marks].sort((a, b) => a.at - b.at)) if (['live', 'alone', 'out'].includes(m.what)) {
+    const was = now.get(m.me); if (was) { was.for = m.at - was.at; now.delete(m.me) }
+    if (m.what !== 'live' || m.hidden) { const q = { by: m.me, at: m.at, why: m.hidden ? 'covered' : m.what, for: end - m.at }; now.set(m.me, q); all.push(q) }
+  }
+  return all
+}
 const s = (ms) => ms === undefined ? '-' : (ms / 1000).toFixed(1), median = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)]
 
-export function told(list) {
-  const who = [...new Set(list.map((t) => t.by))], name = (id) => String.fromCharCode(65 + who.indexOf(id)), row = (c) => c.map((x, i) => String(x).padEnd([9, 4, 10, 30, 8, 7, 7, 7, 7, 7, 7][i])).join('').trimEnd()
+export function told(list, still = []) {
+  const who = [...new Set([...list, ...still].map((t) => t.by))], name = (id) => String.fromCharCode(65 + who.indexOf(id)), row = (c) => c.map((x, i) => String(x).padEnd([9, 4, 10, 30, 8, 7, 7, 7, 7, 7, 7][i])).join('').trimEnd()
   const kinds = Map.groupBy(list.filter((t) => t.last !== undefined && !t.hidden && !t.untold), (t) => t.kind)
   return [
     row(['when', 'by', 'object', 'what', 'changes', 'first', 'last', 'wait', 'write', 'word', 'read']),
     ...list.map((t) => row([new Date(t.from).toTimeString().slice(0, 8), name(t.by), t.id.slice(0, 8), t.kind + (t.hidden ? ' (hidden)' : t.untold ? ' (not live)' : ''), t.changes, s(t.first), s(t.last), s(t.wait), s(t.write), s(t.word), s(t.read)])),
     '', ...[...kinds].map(([k, l]) => `${k}: ${l.length}, in the middle ${s(median(l.map((t) => t.last)))} s, at most ${s(Math.max(...l.map((t) => t.last)))} s`), `never seen on the other side: ${list.filter((t) => t.last === undefined).length} of ${list.length}`,
+    ...(still.length ? ['', 'not hearing the other at once:', ...still.map((q) => `${new Date(q.at).toTimeString().slice(0, 8)} ${name(q.by)}  ${q.why} for ${s(q.for)} s`)] : []),
   ].join('\n')
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(told(trips(readFileSync(process.argv[2] ?? '.deliveries/trail.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)))))
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const marks = readFileSync(process.argv[2] ?? '.deliveries/trail.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  console.log(told(trips(marks), quiet(marks)))
+}

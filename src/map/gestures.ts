@@ -11,7 +11,8 @@ export interface Handlers {
   hover(x: number, y: number): void
   /** The right button of a mouse. */
   menu(x: number, y: number): void
-  tap(x: number, y: number): void
+  /** `at`: when the finger was there, which on a busy page is before now. */
+  tap(x: number, y: number, at: number): void
   pan(dx: number, dy: number): void
   glide(vx: number, vy: number): void
   /** The fingers that moved the map, or brought it nearer, have gone. `dx` and `dy` are how far they took it. */
@@ -77,7 +78,7 @@ export function gestures(el: HTMLElement, on: Handlers): void {
     const ok = e.type === 'pointerup', g = grip
     grip = null
     if (g) { if (ok) g.drop(e.clientX, e.clientY, e.timeStamp); else g.cancel() }
-    else if (ok && !multi) { if (moved <= SLOP) on.tap(e.clientX, e.clientY); else { if (speed && performance.now() - speed.t < 60) on.glide(speed.x, speed.y); on.rest(far.x, far.y) } } else on.rest(0, 0)
+    else if (ok && !multi) { if (moved <= SLOP) on.tap(e.clientX, e.clientY, e.timeStamp); else { if (speed && performance.now() - speed.t < 60) on.glide(speed.x, speed.y); on.rest(far.x, far.y) } } else on.rest(0, 0)
   }
   el.addEventListener('pointerup', end)
   el.addEventListener('pointercancel', end)

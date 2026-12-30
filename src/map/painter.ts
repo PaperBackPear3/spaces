@@ -34,7 +34,7 @@ export class Painter {
   cam: Camera
   readonly env: Env
   readonly #contentOf: (o: Obj) => Content
-  /** What the place where something is looks like: of what is nowhere on the map, the look of the map itself. */
+  /** What something looks like: its own look, or that of the place where it is. Of what is nowhere on the map, the look of the map itself. */
   wearOf: (o: Obj) => Theme = () => this.env.theme
   /** The same as `env`, for each look there is on the map. */
   readonly #envs = new WeakMap<Theme, Env>()
@@ -180,7 +180,7 @@ export class Painter {
     for (let i = s.things.length - 1; i >= 0; i--) {
       // the point is turned back as much as the thing is turned
       if (this.hidden.has(s.things[i]!.o.id)) continue
-      const t = s.things[i]!, { X, Y, R } = s.table, w = t.w * R, h = this.ratio(t.o, s.wear), a = -turned(t.o), dx = (x - (X + t.x * R)) / w, dy = (y - (Y + t.y * R)) / w
+      const t = s.things[i]!, { X, Y, R } = s.table, w = t.w * R, h = this.ratio(t.o, t.wear), a = -turned(t.o), dx = (x - (X + t.x * R)) / w, dy = (y - (Y + t.y * R)) / w
       const u = dx * Math.cos(a) - dy * Math.sin(a) + 0.5, v = dx * Math.sin(a) + dy * Math.cos(a) + h / 2
       if (u >= 0 && u <= 1 && v >= 0 && v <= h) return { s, t, u, v }
     }
@@ -209,7 +209,7 @@ export class Painter {
   }
   /** A space as a circle as wide as `d`: its colour and the biggest things in it, or its first letter when there is nothing to show. */
   round(s: Space, d: number): void {
-    const { c } = this, theme = s.wear, r = d / 2, l = s.shut ? [] : biggest(s.ready ? s : s.brief ?? { things: [], spaces: [] }, 2, (o) => this.ratio(o, theme))
+    const { c } = this, theme = s.wear, r = d / 2, l = s.shut ? [] : biggest(s.ready ? s : s.brief ?? { things: [], spaces: [] }, 2, (o, t) => this.ratio(o, t))
     this.#font = ''; this.#base = c.getTransform(); c.clearRect(0, 0, d, d); c.save(); c.beginPath(); c.arc(r, r, r, 0, 7); c.clip()
     c.globalAlpha = 1; theme.space(c, s.seed, colorOf(s), { x: r, y: r, r: d, rx: d, ry: d, open: 0 }, s.out)
     if (l.length) this.#glimpse(s, l, { x: r * 0.36, y: r * 0.36, w: r * 1.28, h: r * 1.28 }, 1, 0)
@@ -263,7 +263,7 @@ export class Painter {
     if (!s.wear.inside || s.shut) return []
     const n = (this.cam.W > 700 ? 3 : 2) + (s.wear.tiles === null && s.out.tiles === null ? 0 : 1), was = this.#items.get(s)
     if (was?.n === n && was.hidden === this.hidden) return was.l
-    const l = biggest(s.ready ? s : s.brief ?? { things: [], spaces: [] }, n, (o) => this.ratio(o, s.wear), this.hidden)
+    const l = biggest(s.ready ? s : s.brief ?? { things: [], spaces: [] }, n, (o, t) => this.ratio(o, t), this.hidden)
     this.#items.set(s, { n, hidden: this.hidden, l })
     return l
   }
@@ -280,10 +280,10 @@ export class Painter {
         seen.push({ id: i.id, x: a.x, y: a.y, w: (2 * a.rx) / f, h: (2 * a.ry) / f }); c.globalAlpha = A; this.#body(o, { ...a, r: Math.min(a.rx, a.ry), open: 0 }, theme)
         return void this.#name(o, a.x, a.y, Math.min(a.rx, a.ry * 1.4), A, 0, 0, false)
       }
-      const ratio = this.ratio(i.t.o, theme), W0 = Math.min(w, h / ratio), W = mix(W0, i.t.w * T.R * k), full = W0 >= 100 ? 1 : smooth(0.2, 0.8, e)
+      const own = i.t.wear, ratio = this.ratio(i.t.o, own), W0 = Math.min(w, h / ratio), W = mix(W0, i.t.w * T.R * k), full = W0 >= 100 ? 1 : smooth(0.2, 0.8, e)
       seen.push({ id: i.id, x: mix(x, X), y: mix(y, Y), w: W, h: W * ratio })
-      if (full < 1) { c.globalAlpha = A; this.thing(i.t.o, mix(x, X), mix(y, Y), W, true, theme) }
-      if (full > 0) { c.globalAlpha = A * full; this.thing(i.t.o, mix(x, X), mix(y, Y), W, false, theme) }
+      if (full < 1) { c.globalAlpha = A; this.thing(i.t.o, mix(x, X), mix(y, Y), W, true, own) }
+      if (full > 0) { c.globalAlpha = A * full; this.thing(i.t.o, mix(x, X), mix(y, Y), W, false, own) }
       this.#font = ''
     })
   }
@@ -306,11 +306,11 @@ export class Painter {
       const now = this.shape?.id === t.o.id ? this.shape : null, pop = this.#pop(t.o.id), w = (now?.w ?? t.w) * f * (1 + 0.05 * pop), x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R)
       if (w < 3 || cam.misses(x - w, y - w * 2, x + w, y + w * 2)) continue
       const o = now?.rot === undefined ? t.o : { ...t.o, rot: now.rot }
-      this.c.globalAlpha = A; this.thing(o, x, y, w, false, s.wear); this.#font = ''
+      this.c.globalAlpha = A; this.thing(o, x, y, w, false, t.wear); this.#font = ''
       if (pop) {
-        const { c } = this, h = w * this.ratio(o, s.wear)
+        const { c } = this, h = w * this.ratio(o, t.wear)
         c.save(); c.translate(x, y); c.rotate(turned(o))
-        this.#outline(pop, (g) => c.roundRect(-w / 2 - g, -h / 2 - g, w + 2 * g, h + 2 * g, w * s.wear.card.round + g))
+        this.#outline(pop, (g) => c.roundRect(-w / 2 - g, -h / 2 - g, w + 2 * g, h + 2 * g, w * t.wear.card.round + g))
         c.restore()
       }
     }

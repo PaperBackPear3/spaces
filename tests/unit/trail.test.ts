@@ -5,7 +5,7 @@ import { Store } from '../../src/core/store.ts'
 import { memory } from '../../src/storage/memory.ts'
 import { trail, type Mark } from '../../src/ui/trail.ts'
 // @ts-expect-error a script, without types
-import { told, trips } from '../../scripts/trail.mjs'
+import { quiet, told, trips } from '../../scripts/trail.mjs'
 import './italian.ts'
 
 test('trail: what one does is followed until the other sees it, by object, and never what it says', async (t) => {
@@ -26,6 +26,7 @@ test('trail: what one does is followed until the other sees it, by object, and n
   assert.equal(JSON.stringify(marks).includes('segreto'), false)
   const list = trips(marks) as { id: string; kind: string; changes: number; first?: number; last?: number; wait: number; write: number; word: number; read: number }[]
   assert.deepEqual(list.map((x) => [x.id, x.kind, x.changes, x.last === undefined]), [['n', 'new note', 1, false], ['n', 'note, writing', 3, false], ['n', 'note, moving', 1, false], ['g', 'new game', 1, true]])
+  assert.deepEqual((quiet(marks) as { by: string; why: string }[]).map((q) => [q.by, q.why]), [['a', 'alone'], ['b', 'alone'], ['a', 'alone']], 'both before they meet, and then who is left')
   for (const x of list.slice(0, 3)) { assert.ok(x.last! >= 100 && x.last! < 2_000, String(x.last)); if (x.wait !== undefined) assert.equal(x.wait + x.write + x.word + x.read, x.last) }
   assert.equal(list[2]!.word, 100); assert.match(told(list), /new game \(not live\)[^]*never seen on the other side: 1 of 4/)
 })

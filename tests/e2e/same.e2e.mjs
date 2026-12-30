@@ -4,7 +4,7 @@ import { test, expect } from './hands.mjs'
 const NOTE = 'la spiaggia giusta', choices = (page) => page.locator('#around > *')
 const byType = async (hands, type) => (await hands.state()).items.filter((i) => i.type === type && i.in === 'Vacanza').at(-1)
 /** Two quick taps, one after the other. */
-const twice = async (hands, p) => { await hands.tap(p); await hands.tap(p) }
+const twice = (hands, p) => hands.twice(p)
 const files = (page) => page.locator('#file').setInputFiles([{ name: 'conti.txt', mimeType: 'text/plain', buffer: Buffer.from('1+1') }])
 /** Pulls the handle so many times further from the middle. */
 async function pull(hands, page, p, scale) {
@@ -14,11 +14,11 @@ async function pull(hands, page, p, scale) {
 
 test('same: every kind of thing, its choices in order', async ({ hands, page }) => {
   await hands.enter('Vacanza')
-  const c = await byType(hands, 'calendar'); await hands.hold({ x: c.x, y: c.y - c.h * 0.42 }); await expect(choices(page)).toHaveText(['Elimina'])
+  const c = await byType(hands, 'calendar'); await hands.hold({ x: c.x, y: c.y - c.h * 0.42 }); await expect(choices(page)).toHaveText(['Modifica', 'Elimina'])
   await hands.tap(await hands.emptySpot()); await files(page); await expect.poll(() => byType(hands, 'file')).toBeDefined()
-  await hands.hold(await byType(hands, 'file')); await expect(choices(page)).toHaveText(['Apri', 'Scarica', 'Elimina'])
+  await hands.hold(await byType(hands, 'file')); await expect(choices(page)).toHaveText(['Apri', 'Scarica', 'Modifica', 'Elimina'])
   await hands.tap(hands.button('Esci da Vacanza')); await hands.enter('Idee di Natale')
-  await hands.hold(await hands.thing('Carta da pacchi con i timbri')); await expect(choices(page)).toHaveText(['Apri', 'Copia', 'Elimina'])
+  await hands.hold(await hands.thing('Carta da pacchi con i timbri')); await expect(choices(page)).toHaveText(['Apri', 'Copia', 'Modifica', 'Elimina'])
   await expect(choices(page).first()).toHaveAttribute('href', 'https://example.com')
 })
 
@@ -26,6 +26,13 @@ test('same: two taps do the first choice', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await twice(hands, await hands.thing(NOTE)); await expect(page.getByLabel('Testo della nota')).toBeFocused(); hands.within(2)
   await page.getByLabel('Testo della nota').blur(); await hands.settle(); await files(page); await expect.poll(() => byType(hands, 'file')).toBeDefined()
   await twice(hands, await byType(hands, 'file')); await expect(page.getByRole('dialog', { name: 'conti.txt' })).toBeVisible()
+})
+
+test('same: two taps are two also when the page is late', async ({ hands, page }) => {
+  await hands.enter('Vacanza'); const p = await hands.thing(NOTE)
+  // what the first tap starts takes longer than two taps may be apart
+  await page.evaluate(() => addEventListener('pointerup', () => { const t = performance.now(); while (performance.now() - t < 600); }, { once: true }))
+  await twice(hands, p); await expect(page.getByLabel('Testo della nota')).toBeFocused()
 })
 
 test('same: everything can be made bigger, only pictures turn', async ({ hands, page }) => {
@@ -41,18 +48,18 @@ test('same: undo brings back every kind of change', async ({ hands, page }) => {
   await hands.enter('Vacanza'); const undo = hands.button('Annulla'), a = await hands.thing(NOTE), to = await hands.emptySpot()
   await hands.drag(a, [to]); expect((await hands.thing(NOTE)).x).not.toBeCloseTo(a.x, 0)
   await hands.tap(undo); expect((await hands.thing(NOTE)).x).toBeCloseTo(a.x, 0); await expect(undo).toBeHidden()
-  await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Modifica')); await page.keyboard.press('End'); await page.keyboard.type(' davvero'); await page.getByLabel('Testo della nota').blur(); await hands.settle()
+  await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Scrivi')); await page.keyboard.press('End'); await page.keyboard.type(' davvero'); await page.getByLabel('Testo della nota').blur(); await hands.settle()
   expect(await hands.thing(NOTE)).toBeUndefined(); await hands.tap(undo); expect(await hands.thing(NOTE)).toBeDefined()
   const before = (await hands.state()).items.length; await hands.tap(hands.button('Aggiungi')); await hands.tap(hands.button('Tris'))
   expect((await hands.state()).items.length).toBe(before + 1); await hands.tap(undo); expect((await hands.state()).items.length).toBe(before)
   await hands.tap(page.getByLabel('Nome dello spazio')); await page.keyboard.type('Mare'); await page.keyboard.press('Enter'); expect((await hands.state()).here).toBe('Mare')
   await hands.tap(undo); expect((await hands.state()).here).toBe('Vacanza')
-  const { seen } = await hands.space('Vacanza'); await hands.tap(hands.button('Colore')); await hands.tap(hands.button('Colore 6')); expect((await hands.space('Vacanza')).seen).not.toBe(seen)
+  const { seen } = await hands.space('Vacanza'); await hands.tap(page.locator('#crayon')); await hands.tap(hands.button('Colore 6')); expect((await hands.space('Vacanza')).seen).not.toBe(seen)
   await hands.tap(undo); expect((await hands.space('Vacanza')).seen).toBe(seen)
 })
 
 test('same: a note emptied by mistake comes back', async ({ hands, page }) => {
-  await hands.enter('Vacanza'); await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Modifica'))
+  await hands.enter('Vacanza'); await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Scrivi'))
   await page.getByLabel('Testo della nota').fill(''); await page.getByLabel('Testo della nota').blur(); await hands.settle()
   expect(await hands.thing(NOTE)).toBeUndefined(); await hands.tap(hands.button('Annulla')); expect((await hands.thing(NOTE)).in).toBe('Vacanza')
   const n = (await hands.state()).items.length; await hands.tap(hands.button('Aggiungi')); await hands.tap(hands.button('Scrivi')); await page.getByLabel('Testo della nota').blur(); await hands.settle()
@@ -64,12 +71,12 @@ test('same: a finished match starts again only when asked', async ({ hands, page
   const game = async () => (await hands.state()).items.filter((i) => i.type === 'game' && i.in === 'Idee di Natale').at(-1), cell = async (i) => { const g = await game(); await hands.tap({ x: g.x - g.w / 2 + g.w * (0.06 + (0.88 * ((i % 3) + 0.5)) / 3), y: g.y - g.h / 2 + g.w * (0.06 + (0.88 * (Math.floor(i / 3) + 0.5)) / 3) }) }
   await expect(async () => { await cell(0); expect((await game()).o.m0_0).toBeDefined() }).toPass({ timeout: 4000 })
   for (const i of [3, 1, 4, 2]) await cell(i)
-  await cell(8); expect((await game()).o.match ?? 0).toBe(0); await expect(choices(page)).toHaveText(['Rigioca', 'Elimina'])
+  await cell(8); expect((await game()).o.match ?? 0).toBe(0); await expect(choices(page)).toHaveText(['Rigioca', 'Modifica', 'Elimina'])
   await hands.tap(hands.button('Rigioca')); expect((await game()).o.match).toBe(1)
 })
 
 test('same: the colour of a note is chosen, not guessed', async ({ hands, page }) => {
-  await hands.enter('Vacanza'); await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Colora')); await hands.tap(hands.button('Colore 6')); hands.within(3)
+  await hands.enter('Vacanza'); await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Modifica')); await hands.tap(hands.button('Colore 6')); hands.within(3)
   expect((await hands.thing(NOTE)).o.color).toBe('#b3def5'); await expect(hands.button('Colore 6')).toHaveAttribute('aria-pressed', 'true')
   await hands.tap(hands.button('Annulla')); expect((await hands.thing(NOTE)).o.color).toBeUndefined()
 })

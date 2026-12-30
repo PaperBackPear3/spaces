@@ -301,3 +301,31 @@ test('together: in a space entered over a copy of mine it is always read before 
   const l = f.log.filter((x) => x === 'read' || x === 'write'); assert.ok(l.filter((x) => x === 'write').length > 2, l.join()); assert.equal(f.log.includes('version'), false)
   l.forEach((x, i) => { if (x === 'write') assert.equal(l[i - 1], 'read', l.join()) })
 })
+
+test('together: what is done while the last thing is still leaving goes right after it, without reading everything again nor looking at the photos again', async (t) => {
+  const pass = time(t), f = slow(2), files: string[] = [], list = f.m.listFiles, d = new Store(memory(), new Clock('a')); f.s.listFiles = async (id) => { files.push(id); return list(id) }
+  await d.open(); d.connect(f.s); void d.sync(); await pass(2_000); d.together = 's'
+  d.change('s', 'p', { type: 'photo', ref: await d.putFile('s', new Blob(['foto'])) }); await pass(6_000); assert.equal(files.length, 1)
+  f.log.length = 0; files.length = 0; d.change('s', 'p', { x: 1 }); while (!f.log.includes('write')) await pass(100)
+  d.change('s', 'p', { x: 2 }); await pass(6_000)
+  assert.deepEqual(f.log.filter((l) => l !== 'version'), ['write', 'write']); assert.ok(f.log.filter((l) => l === 'version').length <= 1, f.log.join()); assert.deepEqual(files, [])
+  assert.equal((await f.m.read('s'))?.doc.objects['p']!['x']![0], 2); assert.equal(d.pending, false)
+  // after a minute, or when somebody else has written, they are looked at again
+  await pass(61_000, 500); d.change('s', 'p', { x: 3 }); await pass(6_000); assert.equal(files.length, 1)
+  const other = structuredClone(d.doc('s')!); write(other, new Clock('b'), 'm', { type: 'note', text: 'altro' }); await f.m.write(other); void d.heard('s'); await pass(3_000); files.length = 0
+  await pass(1_500); const again = structuredClone(d.doc('s')!); write(again, new Clock('b'), 'm', { text: 'altro 2' }); await f.m.write(again); d.change('s', 'p', { x: 4 }); await pass(6_000); assert.equal(files.length, 1)
+  assert.deepEqual(texts((await f.m.read('s'))?.doc), ['altro 2'])
+})
+
+test('together: whoever writes while I am saving is heard before I save again', async (t) => {
+  const pass = time(t), f = slow(4), d = new Store(memory(), new Clock('a')); await d.open(); d.connect(f.s); void d.sync(); await pass(2_000); d.together = 's'
+  d.change('s', 'n', { type: 'note', text: 'mio' }); await pass(4_000); d.change('s', 'n', { x: 1 }); f.log.length = 0; while (!f.log.includes('write')) await pass(100)
+  d.change('s', 'n', { x: 2 }); void d.flush(); void d.heard('s'); f.log.length = 0; await pass(8_000)
+  const i = f.log.indexOf('write'); assert.ok(i > 0 && /version|read/.test(f.log[i - 1]!), f.log.join())
+})
+
+test('together: when somebody is here again, what they did meanwhile is looked for at once', async (t) => {
+  const pass = time(t), f = slow(6), d = new Store(memory(), new Clock('a')); await d.open(); d.connect(f.s); d.change('s', 'n', { type: 'note', text: 'uno' }); await d.save(); void d.sync(); await pass(6_000)
+  const other = structuredClone(d.doc('s')!); write(other, new Clock('b'), 'm', { type: 'note', text: 'due' }); await f.m.write(other); assert.deepEqual(texts(d.doc('s')), ['uno'])
+  d.together = 's'; void d.meanwhile('s'); await pass(3_000); assert.deepEqual(texts(d.doc('s')), ['due', 'uno'].sort())
+})

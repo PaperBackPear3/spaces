@@ -30,6 +30,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Calendario: ognuno segna i suoi giorni                               | Orari, promemoria                                    |
 | Profilo, copia di sicurezza, uso senza rete                          | Notifiche                                            |
 | Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
+| "Come funziona": pochi disegni che mostrano dove toccare e cosa succede | Una guida passo passo sulla mappa vera             |
 | PDF, Word, Excel, foto dell'iPhone, zip, audio e video si aprono senza uscire | PowerPoint                                 |
 | Condivisione con Google Drive                                        | I file oltre 10 MB, provati solo con un Drive finto  |
 | Con [un piccolo server](docs/server.md), facoltativo: Drive resta collegato e si vedono le mani degli altri, **provato solo con un Google finto** | Chat |
@@ -51,14 +52,16 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Incollare                            | tasto Incolla                                                                   | 1      |
 | Scrivere, disegnare, foto, giochi    | premi +, scivoli sulla voce e lasci; oppure due tocchi                          | 1 o 2  |
 | Spostare una cosa                    | la tieni premuta e la trascini; fermandoti su uno spazio ci entri, sul titolo esci | 1      |
-| Cambiare colore a uno spazio         | tasto pastello, poi il colore                                                   | 2      |
+| Cambiare colore a uno spazio         | la matita, poi il colore                                                        | 2      |
 | Fissare uno spazio                   | lo tieni premuto, poi Fissa; oppure lo trascini in basso, o la puntina accanto al titolo | 1 o 2  |
 | Andare in uno spazio fissato         | un tocco sul suo tondo, da qualsiasi punto                                      | 1      |
 | Vedere più spazi insieme             | il tasto in fondo ai tondi; oppure trascini un tondo sulla mappa                | 1      |
-| Cambiare aspetto alla mappa          | sulla mappa: tasto pastello, poi l'aspetto                                      | 2      |
-| Dare un aspetto a uno spazio solo    | da dentro: tasto pastello, Solo qui, poi l'aspetto                              | 3      |
-| Farsi un aspetto                     | sulla mappa: tasto pastello, due tocchi su un aspetto, poi disposizione, forma, carta, bordo, colori, lettere; oppure A caso | 2-4    |
+| Cambiare aspetto alla mappa          | sulla mappa: la matita, poi l'aspetto                                          | 2      |
+| Dare un aspetto a uno spazio solo    | da dentro: la matita, poi l'aspetto                                             | 2      |
+| Cambiare colore o aspetto a una cosa | la tocchi, poi la matita o Modifica, poi il colore o l'aspetto                  | 3      |
+| Farsi un aspetto                     | sulla mappa: la matita, due tocchi su un aspetto, poi disposizione, forma, carta, bordo, colori, lettere; oppure A caso | 2-4    |
 | Cambiare lingua                      | profilo, poi la lingua                                                          | 2      |
+| Vedere come funziona                 | sulla mappa vuota, il tasto in mezzo; altrimenti profilo, poi Come funziona     | 1 o 2  |
 | Dump                                 | un tocco per aprirlo, sempre su una pagina vuota                                | 1      |
 
 ## Com'è fatta

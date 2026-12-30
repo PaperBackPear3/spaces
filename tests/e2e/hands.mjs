@@ -32,7 +32,13 @@ export class Hands {
 
   async tap(where) { const p = await this.#point(where); this.count++; await this.#down(p.x, p.y); await this.#up(); await this.settle() }
   /** Two taps one right after the other, as a finger does. Waiting in between for the first to finish, on a busy computer they would become two separate ones. */
-  async twice(where) { const p = await this.#point(where); this.count += 2; for (let i = 0; i < 2; i++) { await this.#down(p.x, p.y); await this.#up() } await this.settle() }
+  async twice(where) {
+    const p = await this.#point(where), quick = []; this.count += 2
+    // all sent together, in this order: a finger does not wait for the page
+    if (!this.touch) await this.page.mouse.move(p.x, p.y)
+    for (let i = 0; i < 2; i++) quick.push(...(this.touch ? [this.#down(p.x, p.y), this.#up()] : [this.page.mouse.down(), this.page.mouse.up()]))
+    await Promise.all(quick); await this.settle()
+  }
   async hold(where, ms = 550) { const p = await this.#point(where); this.count++; await this.#down(p.x, p.y); await this.page.waitForTimeout(ms); await this.#up(); await this.settle() }
 
   /** One gesture: down on `from`, then every stop ({x, y, wait} or a function that works it out on the spot), then up. */

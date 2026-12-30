@@ -2,19 +2,19 @@ import { test, expect } from './hands.mjs'
 import { doc, nine, test as saved } from './saved.mjs'
 
 // a look for one space only: the place gives the shape, the space what it is made of
-const pen = (page) => page.locator('#crayon'), where = (page) => page.getByRole('group', { name: 'Dove', exact: true }).getByRole('button'), V = 'Vacanza', D = 'Vacanza / Dove dormire', I = 'Vacanza / Itinerario'
+const pen = (page) => page.locator('#crayon'), what = (page) => page.getByRole('group', { name: 'Che cosa', exact: true }).getByRole('button'), V = 'Vacanza', D = 'Vacanza / Dove dormire', I = 'Vacanza / Itinerario'
 /** From inside a space: its look and nobody else's. */
-async function dress(hands, look) { await hands.tap(pen(hands.page)); await hands.tap(hands.button('Solo qui')); await hands.tap(hands.button(look)); await hands.tap(pen(hands.page)) }
+async function dress(hands, look) { await hands.tap(pen(hands.page)); await hands.tap(hands.button(look)); await hands.tap(pen(hands.page)) }
 const looks = async (hands) => Object.fromEntries((await hands.state()).spaces.map((s) => [s.path, s.look])), places = async (hands) => (await hands.state()).spaces.filter((s) => !s.path.includes(' / ')).map((s) => [s.path, Math.round(s.x), Math.round(s.y), Math.round(s.r)])
 const out = async (hands) => { while ((await hands.state()).here) await hands.tap(hands.page.locator('#exit')); await hands.settle() }
 const color = (page, x, y) => page.evaluate(([x, y]) => { const c = document.getElementById('map'), D = c.width / innerWidth; return [...c.getContext('2d').getImageData(x * D, y * D, 1, 1).data].slice(0, 3) }, [x, y])
 
 test('here: a look for one space only', { tag: '@layout' }, async ({ hands, page }) => {
-  const was = await looks(hands); await hands.enter(V); await hands.tap(pen(page)); await expect(where(page)).toHaveText(['Ovunque', 'Solo qui']); await expect(hands.button('Ovunque')).toHaveAttribute('aria-pressed', 'true')
-  await hands.tap(hands.button('Solo qui')); await hands.tap(hands.button('Ritagli')); hands.within(3); const now = await looks(hands)
+  const was = await looks(hands); await hands.enter(V); await hands.tap(pen(page)); await expect(what(page)).toHaveText(['Modifica selezionato', 'Modifica tutto']); await expect(hands.button('Modifica selezionato')).toHaveAttribute('aria-pressed', 'true')
+  await hands.tap(hands.button('Ritagli')); hands.within(2); const now = await looks(hands)
   for (const k in was) if (k.startsWith(V)) expect(now[k], k).not.toBe(was[k]); else expect(now[k], k).toBe(was[k])
   // from here, everywhere else
-  await hands.tap(pen(page)); await out(hands); await hands.enter('Idee di Natale'); await hands.tap(pen(page)); await hands.tap(hands.button('Quaderno')); const then = await looks(hands); expect(then[V], 'it keeps its own').toBe(now[V]); expect(then['Idee di Natale']).not.toBe(was['Idee di Natale']); expect(then.Ricette).toBe(then['Idee di Natale'])
+  await hands.tap(pen(page)); await out(hands); await hands.enter('Idee di Natale'); await hands.tap(pen(page)); await hands.tap(hands.button('Modifica tutto')); await hands.tap(hands.button('Quaderno')); const then = await looks(hands); expect(then[V], 'it keeps its own').toBe(now[V]); expect(then['Idee di Natale']).not.toBe(was['Idee di Natale']); expect(then.Ricette).toBe(then['Idee di Natale'])
 })
 
 test('here: the place gives the shape, the space what it is made of', { tag: '@layout' }, async ({ hands, page }) => {
@@ -26,9 +26,9 @@ test('here: the place gives the shape, the space what it is made of', { tag: '@l
 
 test('here: what is inside follows', async ({ hands, page }) => {
   await hands.enter(V); await dress(hands, 'Ritagli'); let l = await looks(hands); expect(l[D]).toBe(l[V]); expect(l[I]).toBe(l[V])
-  await hands.tap(await hands.space(D)); await hands.tap(pen(page)); await expect(where(page)).toHaveText(['Come in «Vacanza»', 'Solo qui']); await hands.tap(hands.button('Solo qui')); await hands.tap(hands.button('Quaderno')); l = await looks(hands); expect(l[D]).not.toBe(l[V]); expect(l[I]).toBe(l[V])
-  // from here, what the one around it has
-  await hands.tap(hands.button('Come in «Vacanza»')); l = await looks(hands); expect(l[D]).toBe(l[V]); await hands.tap(hands.button('Pastello')); l = await looks(hands); expect(l[V]).toContain('cloud'); expect(l[I]).toBe(l[V]); expect(l[D]).toBe(l[V])
+  await hands.tap(await hands.space(D)); await hands.tap(pen(page)); await hands.tap(hands.button('Quaderno')); l = await looks(hands); expect(l[D]).not.toBe(l[V]); expect(l[I]).toBe(l[V])
+  // as around it again, and it follows what comes after
+  await hands.tap(hands.button('Come intorno')); l = await looks(hands); expect(l[D]).toBe(l[V]); await hands.tap(pen(page)); await hands.tap(page.locator('#exit')); await dress(hands, 'Mattonelle'); l = await looks(hands); expect(l[V]).toContain('tiles'); expect(l[I]).toBe(l[V]); expect(l[D]).toBe(l[V])
 })
 
 test('here: tiles in a free map, and the other way round', { tag: '@layout' }, async ({ hands, page }) => {
@@ -39,7 +39,7 @@ test('here: tiles in a free map, and the other way round', { tag: '@layout' }, a
   await out(hands); expect(await places(hands), 'nobody has moved').toEqual(was)
   // it can be gone through, and so can the ones inside it
   await hands.enter(I); expect((await hands.state()).here).toBe(I); await out(hands)
-  await hands.enter(V); await hands.tap(pen(page)); await hands.tap(hands.button('Ovunque')); await hands.tap(pen(page)); expect((await hands.state()).spaces.filter((s) => s.path.startsWith(V)).map((s) => [s.path, Math.round(s.x), Math.round(s.y), Math.round(s.r)])).toEqual(free)
+  await hands.enter(V); await hands.tap(pen(page)); await hands.tap(hands.button('Come intorno')); await hands.tap(pen(page)); expect((await hands.state()).spaces.filter((s) => s.path.startsWith(V)).map((s) => [s.path, Math.round(s.x), Math.round(s.y), Math.round(s.r)])).toEqual(free)
   await out(hands); await hands.tap(pen(page)); await hands.tap(hands.button('Mattonelle')); await hands.tap(pen(page)); const tiles = await places(hands); await hands.enter(V); await dress(hands, 'Pastello')
   expect((await hands.state()).spaces.filter((s) => s.path.startsWith(`${V} /`)).every((s) => s.w === undefined), 'free inside a tile').toBe(true); await hands.enter(D); expect((await hands.state()).here).toBe(D); await out(hands); expect(await places(hands)).toEqual(tiles)
 })
@@ -47,12 +47,12 @@ test('here: tiles in a free map, and the other way round', { tag: '@layout' }, a
 test('here: something new goes where one is, in both ways', async ({ hands, page }) => {
   await hands.enter(V); await dress(hands, 'Mattonelle'); await hands.tap(hands.button('Aggiungi')); await hands.tap(page.locator('#menu').getByRole('button', { name: 'Spazio' })); await hands.keyboardClosed(); let s = await hands.state(); expect(s.here).toMatch(/^Vacanza \//); await hands.tap(page.locator('#exit')); s = await hands.state(); const kids = s.spaces.filter((k) => k.path.startsWith(`${V} /`)); expect(kids.length).toBe(3); expect(kids.every((k) => k.w > 0)).toBe(true)
   // dragged from there onto the map, where they are free
-  await hands.tap(hands.button('Annulla')); const k = await hands.space(I); await hands.hold(k); await hands.tap(hands.button('Colora')); await hands.tap(hands.button('Colore 6')); await page.keyboard.press('Escape'); expect((await hands.space(I)).seen).toBe('#b3def5')
+  await hands.tap(hands.button('Annulla')); const k = await hands.space(I); await hands.hold(k); await hands.tap(hands.button('Modifica')); await hands.tap(hands.button('Colore 6')); await page.keyboard.press('Escape'); expect((await hands.space(I)).seen).toBe('#b3def5')
 })
 
 test('here: one tap takes it back, and so does undo', async ({ hands, page }) => {
   const was = await looks(hands); await hands.enter(V); await dress(hands, 'Mattonelle'); const tiles = await looks(hands); await hands.tap(hands.button('Annulla')); expect(await looks(hands)).toEqual(was)
-  await dress(hands, 'Mattonelle'); await hands.tap(pen(page)); await expect(hands.button('Solo qui')).toHaveAttribute('aria-pressed', 'true'); await hands.tap(hands.button('Ovunque')); expect(await looks(hands)).toEqual(was); await hands.tap(hands.button('Annulla')); expect(await looks(hands)).toEqual(tiles); await expect(hands.button('Solo qui')).toHaveAttribute('aria-pressed', 'true')
+  await dress(hands, 'Mattonelle'); await hands.tap(pen(page)); await expect(hands.button('Mattonelle')).toHaveAttribute('aria-pressed', 'true'); await hands.tap(hands.button('Come intorno')); expect(await looks(hands)).toEqual(was); await hands.tap(hands.button('Annulla')); expect(await looks(hands)).toEqual(tiles); await expect(hands.button('Mattonelle')).toHaveAttribute('aria-pressed', 'true')
   // one made here is mine too
   await hands.button('A caso').scrollIntoViewIfNeeded(); await hands.tap(hands.button('A caso')); await expect(hands.button('Il mio')).toHaveAttribute('aria-pressed', 'true'); await hands.tap(hands.button('Annulla')); expect(await looks(hands)).toEqual(tiles)
 })
@@ -73,7 +73,7 @@ saved('here: it shows without reading the space', async ({ visit }) => {
 
 saved('here: a broken look breaks nothing', async ({ visit, page }) => {
   const bad = [{ shape: 'domani', fill: 7, edge: null, palette: 'photo', letters: 'book', layout: 'spirale', colors: { sheet: 'rosso', ink: [], crayons: 3 }, radii: ['a'] }, 'mattonelle', 12, [], { shape: 'mine' }], problems = []; page.on('pageerror', (e) => problems.push(e.message))
-  for (const theme of bad) { const hands = await visit(dressed(theme)); expect((await hands.state()).spaces.length).toBe(9); await hands.enter('Uno'); expect((await hands.state()).here).toBe('Uno'); await hands.tap(pen(page)); await expect(hands.button('Pastello')).toBeVisible() }
+  for (const theme of bad) { const hands = await visit(dressed(theme)); expect((await hands.state()).spaces.length).toBe(9); await hands.enter('Uno'); expect((await hands.state()).here).toBe('Uno'); await hands.tap(pen(page)); await expect(hands.button('Ritagli')).toBeVisible() }
   expect(problems).toEqual([])
 })
 
@@ -92,7 +92,7 @@ test('here: the menu leaves the map in sight', { tag: '@layout' }, async ({ hand
 test('here: on a phone held sideways the looks are in sight at once', async ({ hands, page, hasTouch }) => {
   test.skip(!hasTouch, 'a low screen is a phone')
   await page.setViewportSize({ width: 844, height: 390 }); await page.waitForFunction(() => { const k = document.getElementById('map'); return innerWidth === 844 && k.width > k.height }); await page.waitForTimeout(300); await hands.settle()
-  await hands.enter('Vacanza'); await expect.poll(async () => (await hands.state()).here).toBe('Vacanza'); await hands.tap(hands.button('Colore')); const panel = await page.locator('#look').boundingBox()
-  for (const name of ['Ovunque', 'Solo qui', 'Pastello', 'Mattonelle']) { const b = await hands.button(name).boundingBox(); expect(b.y + b.height * 0.8, name).toBeLessThan(panel.y + panel.height) }
-  const before = (await hands.state()).look; await hands.tap(hands.button('Mattonelle')); expect((await hands.state()).look).not.toBe(before)
+  await hands.enter('Vacanza'); await expect.poll(async () => (await hands.state()).here).toBe('Vacanza'); await hands.tap(pen(page)); const panel = await page.locator('#look').boundingBox()
+  for (const name of ['Modifica selezionato', 'Modifica tutto', 'Fatto', 'Come intorno', 'Mattonelle']) { const b = await hands.button(name).boundingBox(); expect(b.y + b.height * 0.8, name).toBeLessThan(panel.y + panel.height) }
+  const before = (await looks(hands))[V]; await hands.tap(hands.button('Mattonelle')); expect((await looks(hands))[V]).not.toBe(before)
 })

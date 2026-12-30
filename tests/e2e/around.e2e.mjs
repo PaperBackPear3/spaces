@@ -8,7 +8,7 @@ const throwAway = (hands, from) => hands.fling(from, { x: from.x < hands.page.vi
 test('around: a tap shows what can be done, next to the thing', async ({ hands, page }) => {
   await hands.enter('Vacanza')
   const before = await hands.thing(NOTE); await hands.tap(before); hands.within(1)
-  await expect(choices(page)).toHaveText(['Modifica', 'Colora', 'Copia', 'Elimina'])
+  await expect(choices(page)).toHaveText(['Scrivi', 'Modifica', 'Copia', 'Elimina'])
   for (const b of await choices(page).all()) { const k = await b.boundingBox(); expect(Math.hypot(k.x + k.width / 2 - before.x, k.y + k.height / 2 - before.y)).toBeLessThan(Math.max(before.w, before.h) / 2 + 130) }
   const after = await hands.thing(NOTE); expect([after.x, after.y, after.in]).toEqual([before.x, before.y, 'Vacanza'])
   await hands.tap(await hands.emptySpot()); await expect(page.locator('#around')).toBeHidden(); await hands.keyboardNeverOpened()
@@ -16,14 +16,14 @@ test('around: a tap shows what can be done, next to the thing', async ({ hands, 
 
 test('around: holding does the same, and nothing moves', async ({ hands, page }) => {
   await hands.enter('Vacanza'); const before = await hands.thing(NOTE)
-  await hands.hold(before); await expect(choices(page)).toHaveText(['Modifica', 'Colora', 'Copia', 'Elimina'])
+  await hands.hold(before); await expect(choices(page)).toHaveText(['Scrivi', 'Modifica', 'Copia', 'Elimina'])
   const after = await hands.thing(NOTE); expect([after.x, after.y]).toEqual([before.x, before.y])
 })
 
 test('around: a space held down can be opened, coloured or deleted', async ({ hands, page }) => {
   const name = 'Idee di Natale'
-  await hands.hold(await hands.space(name)); await expect(choices(page)).toHaveText(['Apri', 'Fissa', 'Colora', 'Elimina'])
-  await hands.tap(hands.button('Colora')); const before = (await hands.space(name)).seen
+  await hands.hold(await hands.space(name)); await expect(choices(page)).toHaveText(['Apri', 'Fissa', 'Modifica', 'Elimina'])
+  await hands.tap(hands.button('Modifica')); const before = (await hands.space(name)).seen
   const crayon = page.locator('#colors button[aria-pressed=false]').first(); await hands.tap(crayon); hands.within(3)
   expect((await hands.space(name)).seen).not.toBe(before); expect((await hands.state()).here, 'without going in').toBe('')
   await hands.tap(await hands.emptySpot())
@@ -60,15 +60,15 @@ test('around: every kind of thing has its own', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await page.evaluate(() => { Math.random = () => 0.5 }) // not tilted
   await page.locator('#file').setInputFiles([{ name: 'mare.png', mimeType: 'image/png', buffer: await page.screenshot() }])
   await expect.poll(async () => (await hands.thing('mare.png'))?.in).toBe('Vacanza')
-  await hands.tap(await hands.thing('mare.png')); await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Elimina'])
+  await hands.tap(await hands.thing('mare.png')); await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Elimina'])
   const w = (await hands.thing('mare.png')).w; await hands.tap(hands.button('Avvicina')); expect((await hands.thing('mare.png')).w).toBeGreaterThan(w * 1.3)
   await hands.tap(await hands.thing('mare.png')); await hands.tap(hands.button('Elimina'))
   await hands.tap(hands.button('Esci da Vacanza')); await hands.enter('Vacanza')
   await page.locator('#file').setInputFiles([{ name: 'conti.txt', mimeType: 'text/plain', buffer: Buffer.from('1+1') }])
   await expect.poll(async () => (await hands.thing('conti.txt'))?.in).toBe('Vacanza')
-  await hands.tap(await hands.thing('conti.txt')); await expect(choices(page)).toHaveText(['Apri', 'Scarica', 'Elimina'])
+  await hands.tap(await hands.thing('conti.txt')); await expect(choices(page)).toHaveText(['Apri', 'Scarica', 'Modifica', 'Elimina'])
   const [d] = await Promise.all([page.waitForEvent('download'), hands.tap(hands.button('Scarica'))]); expect(d.suggestedFilename()).toBe('conti.txt')
-  await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Modifica')); await expect(page.getByLabel('Testo della nota')).toBeFocused()
+  await hands.tap(await hands.thing(NOTE)); await hands.tap(hands.button('Scrivi')); await expect(page.getByLabel('Testo della nota')).toBeFocused()
 })
 
 test('throw: a thing thrown away is deleted', async ({ hands }) => {
@@ -118,9 +118,9 @@ async function pull(hands, page, p, scale, angle) {
 test('shape: straighten shows only on what is tilted', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await page.evaluate(() => { Math.random = () => 0.9 })
   const p = await picture(hands, page); expect(p.o.rot).not.toBe(0)
-  await hands.tap(p); await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Allinea', 'Elimina'])
+  await hands.tap(p); await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Allinea', 'Elimina'])
   await hands.tap(hands.button('Allinea')); hands.within(2); expect((await hands.thing('mare.png')).o.rot).toBe(0)
-  await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Elimina'])
+  await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Elimina'])
 })
 
 test('shape: one gesture on the handle makes it bigger and turns it', async ({ hands, page }) => {
@@ -128,7 +128,7 @@ test('shape: one gesture on the handle makes it bigger and turns it', async ({ h
   const p = await picture(hands, page); await hands.tap(p); await expect(handle(page)).toBeVisible()
   const q = await pull(hands, page, p, 1.4, 0.5); hands.within(2)
   expect(q.w / p.w).toBeCloseTo(1.4, 1); expect(q.o.rot).toBeCloseTo(0.5, 1); expect(Math.hypot(q.x - p.x, q.y - p.y), 'it stays in its place').toBeLessThan(1)
-  await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Allinea', 'Elimina'])
+  await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Allinea', 'Elimina'])
   expect((await pull(hands, page, p, 0.8, -0.47)).o.rot, 'nearly straight becomes straight').toBe(0)
   await hands.tap(await hands.emptySpot()); await expect(handle(page)).toBeHidden()
 })

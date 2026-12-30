@@ -11,7 +11,9 @@ import type { Inside } from './glimpse.ts'
 export const MAP = 'map'
 export const DUMP = 'dump'
 
-export interface Thing { readonly o: Obj; readonly doc: string; readonly x: number; readonly y: number; readonly w: number }
+export interface Thing { readonly o: Obj; readonly doc: string; readonly x: number; readonly y: number; readonly w: number; /** Its own look, as it was written: `null` when it follows what is around it. */ readonly dress: Json; /** The one I have given it only for me: `'around'` when for me it follows what is around it. */ readonly own: Json; /** Of the two, the one I see: `null` when it follows what is around it. */ worn: Json; /** What it is drawn with. */ wear: Theme }
+/** Whatever can have a look of its own. */
+export type Dressed = Pick<Thing, 'dress' | 'own' | 'worn' | 'doc'>
 export interface Face { readonly letter: string; readonly color: string }
 export interface Person { readonly name: string; readonly color: string }
 const NOBODY: ReadonlyMap<string, Person> = new Map(), NOWHERE: Frame = { X: 0, Y: 0, R: 1 }
@@ -28,6 +30,11 @@ export interface Space extends Frame {
   readonly look: string
   /** The look somebody has given to this space, as it was written, and whose it is: `null` when it follows what is around it. */
   readonly dress: Json
+  /** The one I have given it only for me, and which of the two I see: see `Thing`. */
+  readonly own: Json
+  worn: Json
+  /** The looks that others have given in here are not for me. */
+  readonly plain: boolean
   /** What everything in it looks like, and what it is made of itself. The place it is in gives it its shape: that is `out`. */
   wear: Theme
   out: Theme
@@ -90,12 +97,15 @@ function parse(d: Doc, rev: number): Parsed {
   return p
 }
 
-const empty = (): Space => ({ id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, look: '', shut: false, dress: null, wear: NAKED, out: NAKED, bloom: 1, brief: null, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1, order: 0, size: 1, tile: null, table: { X: 0, Y: 0, R: 1 } })
-const thing = (o: Obj, doc: string): Thing => ({ o, doc, x: num(o['x'], 0), y: num(o['y'], 0), w: size(o['w'], 0.3) })
+const empty = (): Space => ({ id: MAP, doc: MAP, name: '', color: '', mine: null, seed: 0, look: '', shut: false, dress: null, own: null, worn: null, plain: false, wear: NAKED, out: NAKED, bloom: 1, brief: null, parent: null, spaces: [], things: [], people: 1, faces: [], who: NOBODY, ready: true, x: 0, y: 0, r: 1, X: 0, Y: 0, R: 1, order: 0, size: 1, tile: null, table: { X: 0, Y: 0, R: 1 } })
+const dressOf = (o: Obj): Json => (o['theme'] && typeof o['theme'] === 'object' ? o['theme'] : null)
+const ownOf = (me: Obj | undefined): Json => (me?.['theme'] === 'around' ? 'around' : me ? dressOf(me) : null)
+/** What is only mine is on my map, whatever document the thing is in. */
+const thing = (map: Doc, o: Obj, doc: string): Thing => ({ o, doc, x: num(o['x'], 0), y: num(o['y'], 0), w: size(o['w'], 0.3), dress: dressOf(o), own: ownOf(read(map, `mine_${o.id}`)), worn: null, wear: NAKED })
 /** `at` is where its place is written. */
 const maker = (map: Doc, colors: readonly string[]) => (o: Obj, at: Obj, doc: string, parent: Space, x: number, y: number, r: number, people: number, who: ReadonlyMap<string, Person>, ready = true): Space => {
   const me = read(map, `mine_${o.id}`), s: Space = {
-    id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(me?.['color']) ?? null, shut: me?.['closed'] === 'name', look: str(o['look']) || o.id, dress: o['theme'] && typeof o['theme'] === 'object' ? o['theme'] : null, wear: parent.wear, out: parent.wear, bloom: 1, brief: null,
+    id: o.id, doc, name: str(o['name']), color: hex(o['color']) ?? colors[0]!, mine: hex(me?.['color']) ?? null, shut: me?.['closed'] === 'name', look: str(o['look']) || o.id, dress: dressOf(o), own: ownOf(me), worn: null, plain: !!me?.['plain'], wear: parent.wear, out: parent.wear, bloom: 1, brief: null,
     // one that has changed document has a new id, and keeps its shape
     seed: seedOf(str(o['look']) || o.id), parent, spaces: [], things: [], people, who, faces: [...who.values()].map(({ name, color }) => ({ letter: ([...name][0] ?? '?').toUpperCase(), color })), ready, x, y, r, X: 0, Y: 0, R: 0,
     order: orderOf(at, x, y, parent.parent ? 0.22 : 150), size: sizeOf(at, r, parent.parent ? 0.22 : 150), tile: null, table: NOWHERE,
@@ -106,22 +116,22 @@ const maker = (map: Doc, colors: readonly string[]) => (o: Obj, at: Obj, doc: st
 }
 type Make = ReturnType<typeof maker>
 /** One that has not been read: what is known of it from the last time. */
-function unread(make: Make, id: string, doc: string, h: Head | undefined, at: Obj, parent: Space, x: number, y: number, r: number, people: number): Space {
+function unread(map: Doc, make: Make, id: string, doc: string, h: Head | undefined, at: Obj, parent: Space, x: number, y: number, r: number, people: number): Space {
   const s = make({ id, type: 'space', look: at['look'] ?? '', name: h?.name ?? '', color: h?.color ?? null, theme: h?.theme ?? null }, at, doc, parent, x, y, r, people, NOBODY, false)
-  if (h?.inside) (s as { brief: Inside }).brief = { things: h.inside.things.map((t) => thing(t, doc)), spaces: h.inside.spaces.map((k) => make(k, k, doc, s, num(k['x'], 0), num(k['y'], 0), size(k['r'], 0.22), 1, NOBODY, false)) }
+  if (h?.inside) (s as { brief: Inside }).brief = { things: h.inside.things.map((t) => thing(map, t, doc)), spaces: h.inside.spaces.map((k) => make(k, k, doc, s, num(k['x'], 0), num(k['y'], 0), size(k['r'], 0.22), 1, NOBODY, false)) }
   return s
 }
 /** A space inside another that has not been read, out of its place: enough to show it in a circle. */
 export function aside(store: Store, colors: readonly string[], id: string, doc: string, h: Head): Space | undefined {
   const map = store.doc(MAP)
-  return map && unread(maker(map, colors), id, doc, h, { id, type: 'space' }, empty(), 0, 0, 1, 1)
+  return map && unread(map, maker(map, colors), id, doc, h, { id, type: 'space' }, empty(), 0, 0, 1, 1)
 }
 
 /** Builds the tree of spaces from the documents. Cheap, and done again only when something changes. */
 export function build(store: Store, colors: readonly string[], heads: ReadonlyMap<string, Head> = new Map()): Space {
   const root = empty(), map = store.doc(MAP)
   if (!map) return root
-  const make = maker(map, colors), add = (...a: Parameters<Make>): Space => { const s = make(...a); a[3].spaces.push(s); return s }, put = (o: Obj, doc: string, s: Space) => s.things.push(thing(o, doc))
+  const make = maker(map, colors), add = (...a: Parameters<Make>): Space => { const s = make(...a); a[3].spaces.push(s); return s }, put = (o: Obj, doc: string, s: Space) => s.things.push(thing(map, o, doc))
 
   for (const id in map.objects) {
     const o = read(map, id)
@@ -129,7 +139,7 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
     if (o['parent'] === MAP) put(o, MAP, root)
     if (o.type !== 'place') continue
     const at = [num(o['x'], 0), num(o['y'], 0), size(o['r'], 150)] as const
-    if (store.has(id) && !store.loaded(id)) { root.spaces.push(unread(make, id, id, heads.get(id), o, root, ...at, Math.max(1, store.people(id).length))); continue }
+    if (store.has(id) && !store.loaded(id)) { root.spaces.push(unread(map, make, id, id, heads.get(id), o, root, ...at, Math.max(1, store.people(id).length))); continue }
     const d = store.doc(id), { base, children } = d ? parse(d, store.rev(id)) : NOTHING
     if (!d || !base) continue
     const inside = store.people(id), people = Math.max(1, inside.length), me = read(map, 'me')
@@ -149,11 +159,14 @@ export function build(store: Store, colors: readonly string[], heads: ReadonlyMa
   return root
 }
 
-/** What each space looks like: `of` says it for the ones that have a look of their own, the others follow the one they are in. */
-export function wear(root: Space, mine: Theme, of: (s: Space) => Theme | null): void {
-  root.wear = root.out = mine
-  const go = (s: Space): void => { for (const k of [...s.spaces, ...(s.brief?.spaces ?? [])]) { k.out = s.wear; k.wear = (k.dress && of(k)) || s.wear; go(k) } }
-  go(root)
+/** What `s` looks like, and each space and thing in it: `of` says it for the ones that have a look of their own, the others follow what is around them. `plain`: where I have hidden those given by others. */
+export function wear(s: Space, mine: Theme, of: (k: Dressed, plain: boolean) => Theme | null, out = mine, plain = false): void {
+  s.wear = mine; s.out = out; plain ||= s.plain
+  const its = (k: Dressed, plain: boolean): Theme => ((k.dress || k.own) && of(k, plain)) || mine
+  for (const t of s.things) t.wear = its(t, plain)
+  for (const t of s.brief?.things ?? []) t.wear = its(t, plain)
+  for (const k of s.spaces) wear(k, its(k, plain || k.plain), of, mine, plain)
+  for (const k of s.brief?.spaces ?? []) wear(k, its(k, plain || k.plain), of, mine, plain)
 }
 
 /** Works out where a space is on the whole map, together with everything inside. */

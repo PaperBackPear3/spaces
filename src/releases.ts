@@ -6,6 +6,33 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.8.0', date: '2026-12-30',
+    notes: {
+      it: [
+        'Una matita sola: cambia quello che hai scelto o, se non hai scelto niente, il posto in cui sei',
+        'Una scheda o uno spazio possono avere un aspetto tutto loro',
+        'Puoi modificare più cose insieme: colore e aspetto, con un solo Annulla',
+        'In uno spazio condiviso anche l\'aspetto può essere solo per te',
+        'Sulla mappa vuota e nelle impostazioni c\'è «Come funziona»: pochi disegni che mostrano dove toccare e cosa succede',
+        'Quello che fa l\'altra persona arriva ancora prima, anche mentre sta scrivendo o fa più cose di fila',
+        'Il cestino rosso c\'è solo per quello che elimini davvero: togliere uno spazio condiviso dalla tua mappa ha un tasto suo',
+        'Le pagine si chiudono con la X, gli strumenti con Fatto',
+        'Due tocchi veloci valgono sempre come due tocchi, anche se il telefono è lento',
+      ],
+      en: [
+        'One pencil: it changes what you have chosen or, with nothing chosen, the place you are in',
+        'A card or a space can have a look of its own',
+        'You can change several things together: colour and look, with a single Undo',
+        'In a shared space the look too can be only for you',
+        'On an empty map and in the settings there is “How it works”: a few small pictures that show where to tap and what happens',
+        'What the other person does arrives even sooner, also while they are still writing or do several things in a row',
+        'The red bin is only for what you really delete: taking a shared space off your map has its own button',
+        'Pages close with the X, tools with Done',
+        'Two quick taps always count as two, even when the phone is slow',
+      ],
+    },
+  },
+  {
     version: '0.7.2', date: '2026-12-30',
     notes: {
       it: [

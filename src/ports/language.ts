@@ -12,7 +12,6 @@ export interface Words {
   readonly spaceName: string
   readonly share: string
   readonly resumeSync: string
-  readonly colorButton: string
   readonly profile: string
   readonly pasteClipboard: string
   readonly paste: string
@@ -22,19 +21,19 @@ export interface Words {
   readonly edit: string
   readonly open: string
   readonly remove: string
-  readonly recolor: string
+  /** The pencil: what it changes, and the name of its button, which says it before it is touched. */
+  readonly whatChanges: string
+  readonly editChosen: string
+  readonly editEverything: string
+  readonly editMap: string
+  editNamed(name: string): string
+  readonly editCard: string
+  editMany(n: number): string
   readonly copy: string
   readonly copied: string
+  /** The look of what is around it, instead of one of its own. */
+  readonly asAround: string
   /** Keeps a space in the row at the bottom, and takes it off from there. One word for each, everywhere. */
-  /** For which place a look is chosen: the whole map, or only the space one is in. */
-  readonly where: string
-  readonly everywhere: string
-  asIn(name: string): string
-  readonly onlyHere: string
-  /** The look somebody else gave to a space: seen with mine instead, or taken for the whole map. */
-  readonly myWay: string
-  readonly takeIt: string
-  readonly takenLook: string
   readonly pin: string
   readonly unpin: string
   readonly pinnedSpaces: string
@@ -124,7 +123,6 @@ export interface Words {
   /* several things together */
   readonly pickMore: string
   readonly chosenTogether: string
-  readonly leaveThem: string
   readonly howToChoose: string
   chosen(n: number): string
   deletedMany(n: number): string
@@ -172,7 +170,6 @@ export interface Words {
   readonly looks: string
   /** The look that the person has made. */
   readonly myLook: string
-  readonly changeIt: string
   readonly anyLook: string
   readonly shape: string
   readonly layout: string
@@ -314,6 +311,26 @@ export interface Words {
   readonly install: string
   readonly exampleMap: string
   readonly backToMyMap: string
+  /* how it works: a page of small pictures, each with a title of a few words and one or two short sentences */
+  readonly howItWorks: string
+  readonly closeGuide: string
+  readonly guideNew: string
+  readonly guideNewHow: string
+  readonly guideEnter: string
+  readonly guideEnterHow: string
+  readonly guideAdd: string
+  readonly guideAddHow: string
+  readonly guideMove: string
+  readonly guideMoveHow: string
+  readonly guideDump: string
+  readonly guideDumpHow: string
+  readonly guideLook: string
+  readonly guideLookHow: string
+  readonly guideYou: string
+  readonly guideYouHow: string
+  /** Only where a storage can be connected: `storage` is its name. */
+  readonly guideShare: string
+  guideShareHow(storage: string): string
   readonly newIn: (version: string) => string
   readonly sourceCode: string
   readonly otherLicences: string

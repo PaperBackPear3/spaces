@@ -4,7 +4,7 @@ test('first open: nothing is there', async ({ fresh, page }) => {
   const s = await fresh.state()
   expect(s.spaces).toEqual([]); expect(s.items).toEqual([]); expect(s.dump).toBe(0)
   await expect(page.locator('#toast')).toBeHidden()
-  await expect(page.locator('button:visible')).toHaveCount(4) // me, paste, +, dump
+  await expect(page.locator('button:visible')).toHaveCount(5) // me, paste, +, dump, and how it works
   await fresh.keyboardNeverOpened()
 })
 

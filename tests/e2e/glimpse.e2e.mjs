@@ -92,15 +92,18 @@ test('glimpse: it follows what changes', async ({ hands }) => {
   }
 })
 
+/** One of the parts of a look: the rows move sideways. */
+const part = async (hands, name) => { await hands.button(name).evaluate((b) => b.scrollIntoView({ block: 'nearest', inline: 'nearest' })); await hands.tap(hands.button(name)) }
 test('glimpse: only the name, when asked', { tag: '@layout' }, async ({ fresh, page }) => {
   await filled(fresh, 'Regali', 'una bici rossa'); await filled(fresh, 'Orto', 'pomodori'); await wear(fresh, 'Ritagli'); expect((await shows(fresh, 'Regali')).length).toBe(1); expect(await written(page)).toContain('bici')
-  const crayon = page.locator('#crayon'); await fresh.enter('Regali'); await fresh.tap(crayon); fresh.count = 0; await fresh.tap(fresh.button('Solo il nome')); fresh.within(1); await expect(fresh.button('Solo il nome')).toHaveAttribute('aria-pressed', 'true'); await fresh.tap(crayon); await out(fresh)
+  const crayon = page.locator('#crayon'); await fresh.enter('Regali'); await fresh.tap(crayon); fresh.count = 0; await part(fresh, 'Modifica'); await part(fresh, 'Solo il nome'); fresh.within(2); await expect(fresh.button('Solo il nome')).toHaveAttribute('aria-pressed', 'true'); await fresh.tap(crayon); await out(fresh)
   expect(await shows(fresh, 'Regali')).toEqual([]); expect((await shows(fresh, 'Orto')).length, 'only that one').toBe(1)
   const kept = await written(page); expect(kept).toContain('Regali'); expect(kept).toContain('pomodori'); expect(kept, 'what is inside is not written anywhere else').not.toContain('bici')
   await page.evaluate(() => window.spaces.flush()); await page.reload(); await fresh.settle(); expect(await shows(fresh, 'Regali')).toEqual([]); expect((await shows(fresh, 'Orto')).length).toBe(1)
-  // and the other way round; for the whole map it is chosen with the look
-  await fresh.enter('Regali'); await fresh.tap(crayon); await fresh.tap(fresh.button('Solo il nome')); await fresh.tap(crayon); await out(fresh); expect((await shows(fresh, 'Regali')).length).toBe(1)
-  await wear(fresh, 'Pastello'); expect(await shows(fresh, 'Orto')).toEqual([]); expect(await written(page)).not.toMatch(/bici|pomodori/)
+  // and the other way round
+  await fresh.enter('Regali'); await fresh.tap(crayon); await part(fresh, 'Modifica'); await part(fresh, 'Si vede dentro'); await fresh.tap(crayon); await out(fresh); expect((await shows(fresh, 'Regali')).length).toBe(1)
+  // as around it again, it goes with all the others
+  await fresh.enter('Regali'); await wear(fresh, 'Come intorno'); await out(fresh); await wear(fresh, 'Pastello'); expect(await shows(fresh, 'Orto')).toEqual([]); expect(await written(page)).not.toMatch(/bici|pomodori/)
 })
 
 test('glimpse: one taken away leaves nothing written', async ({ fresh, page }) => {

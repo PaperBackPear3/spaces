@@ -1,0 +1,74 @@
+/* how it works: a page over everything but the line of text that goes away by itself, as a file is */
+#guide { position: fixed; inset: 0; overflow: auto; overscroll-behavior: contain; background: #fffefc; padding: calc(14px + var(--t)) max(16px, 50vw - 500px) calc(28px + var(--b)); display: flex; flex-direction: column; gap: 16px; animation: guide .18s ease-out }
+@keyframes guide { from { opacity: 0 } }
+#guide header { display: flex; align-items: center; min-height: 52px; flex: none }
+#guide h2 { font: 600 22px/1.2 var(--title); margin: 0 }
+/* the page is long: the way out stays in sight */
+#guide header button { position: fixed; top: calc(14px + var(--t)); right: max(16px, 50vw - 500px) }
+#guide ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 30px 22px; flex: none }
+#guide li { display: flex; flex-direction: column; gap: 4px }
+/* here nothing is held or dragged: words are words, and can be copied */
+#guide h3, #guide p { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default }
+#guide h3 { font: 600 19px/1.25 var(--title); margin: 10px 0 0 }
+#guide p { margin: 0; color: var(--soft) }
+#guide .buttons { flex: none; margin-top: 6px }
+@media (prefers-reduced-motion: reduce) { #guide { animation: none } }
+
+/*
+ * A picture of the app, small. Everything in it is in `em`, and one `em` is a thirty-sixth of its width: it is the same at any size.
+ * So nothing that has a place or moves changes the size of its own letters: what is written has its own element inside.
+ */
+.scene { container-type: inline-size; aspect-ratio: 36 / 23; border-radius: 20px; overflow: hidden; background: #fffefc; box-shadow: 0 0 0 1.5px #443f5c1f; pointer-events: none }
+.stage { position: relative; width: 36em; height: 23em; overflow: hidden; font-size: calc(100cqw / 36); line-height: 1 }
+.stage div, .stage canvas, .stage i { position: absolute }
+.stage svg { display: block; width: 1.6em; height: 1.6em }
+/* a whole screen over what came before: the map, the inside of a space, a page */
+.layer { inset: 0 }
+.layer.paper { background: #fffefc }
+.layer.dumped { background: var(--dump) }
+.room canvas { left: 0; top: 0 }
+
+/* things have their middle where they are put */
+.place, .sheet, .key, .crayon, .mark, .look, .board, .row.mid { translate: -50% -50% }
+.place { display: grid; place-items: center }
+.place > * { position: static !important; grid-area: 1 / 1 }
+.place span { max-width: 7.4em; text-align: center; font: 600 1.25em/1.12 var(--title); text-shadow: 0 0 .2em var(--halo), 0 0 .2em var(--halo), 0 0 .3em var(--halo), 0 0 .3em var(--halo), 0 0 .1em var(--halo) }
+.sheet { border-radius: .5em; padding: .7em .85em .85em; box-shadow: .1em .28em 0 #443f5c1c }
+.sheet span { display: block; font: 600 .98em/1.3 var(--text); overflow-wrap: anywhere }
+.key { width: 3.5em; height: 3.5em; border-radius: 50%; background: #fff; box-shadow: 0 .2em .95em var(--shadow); display: grid; place-items: center }
+.key.big { width: 4em; height: 4em }
+.key.hot, .pill.hot { background: var(--hot) }
+.key.undo svg { width: 3.5em; height: 3.5em; stroke-width: 3.6 }
+.key.undo circle { stroke: var(--hot); stroke-width: 5 }
+.chip { height: 3.5em; display: flex; align-items: center; gap: .25em; padding: 0 1.2em 0 .7em; border-radius: 9em; background: #fff; box-shadow: 0 .2em .95em var(--shadow); white-space: nowrap }
+.chip span { font: 600 1.3em/1 var(--title) }
+.chip.fresh span { color: var(--soft) }
+.here { height: 2.2em; display: flex; align-items: center; gap: .35em; padding: 0 .6em; border-radius: 9em; background: #fff; box-shadow: 0 .2em .95em var(--shadow) }
+.here i, .row > * { position: static !important }
+.here i { width: 1.1em; height: 1.1em; border-radius: 50%; box-shadow: 0 0 0 .1em #443f5c33 }
+/* words on buttons, side by side: from that corner, or around that point */
+.row { display: flex; align-items: center; gap: .8em; white-space: nowrap }
+.row.wide { width: 21.8em; justify-content: space-between }
+.pill { height: 3em; padding: 0 1.15em; border-radius: 9em; background: #fff; box-shadow: 0 .2em .95em var(--shadow); display: grid; place-items: center }
+.pill span { font: 600 1em/1 var(--text) }
+.pill.quiet, .field { background: #efeaf8; box-shadow: none }
+/* where one would write: what it asks for is cut when it is long, as in a real one */
+.field { width: 14.2em; height: 3em; padding: 0 1em; border-radius: 9em; display: flex; align-items: center }
+.field span { font: 600 1em/1.4 var(--text); color: var(--soft); overflow: hidden; text-overflow: ellipsis }
+.say span { font: 600 1.8em/1.2 var(--title) }
+.say.hint span { font-size: 2.3em; color: #8a7a4c }
+.ask { width: 32em; padding-bottom: .5em; border-bottom: .18em solid #e2dcf2 }
+.ask span { font: 600 1.9em/1.3 var(--title); color: var(--soft) }
+/* the panels that come up: a sheet with what there is to choose on it */
+.board { border-radius: 1.7em; background: #fffffff2; box-shadow: 0 .25em 1.4em var(--shadow) }
+.crayon, .crayon svg { width: 2.9em; height: 2.9em }
+.crayon svg { stroke: none }
+.mark { width: 3.2em; height: 3.3em; border-radius: 1em; background: #efeaf8 }
+.look { border-radius: 1.1em; box-shadow: 0 0 0 .07em #443f5c1f }
+.look.on { box-shadow: 0 0 0 .28em var(--hot) }
+
+/* the finger of who shows how: over everything, where a tap would land */
+.finger { left: 0; top: 0; width: 0; height: 0; z-index: 1 }
+.finger i { left: -1.5em; top: -1.5em; width: 3em; height: 3em; border-radius: 50% }
+.finger i:first-child { border: .2em solid #ff9b86 }
+.finger i:last-child { background: #ff9b8673; box-shadow: inset 0 0 0 .2em #ff9b86, 0 0 0 .16em #ffffffd9 }

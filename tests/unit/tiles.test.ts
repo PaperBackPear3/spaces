@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pack, type Groups, type Part, type Rect } from '../../src/map/pack.ts'
-import { wear, type Space } from '../../src/map/scene.ts'
+import { wear, type Space, type Thing } from '../../src/map/scene.ts'
 import { Tiles, byOrder, orders, SIZES, type Setting } from '../../src/map/tiles.ts'
 
 /** The five screens of the browser tests, and the phones on their side. */
@@ -126,8 +126,11 @@ test('tiles: only in the space that wants them', () => {
 test('here: whose look and whose shape', () => {
   type T = Parameters<typeof wear>[1]
   const mine = { id: 'mine' } as T, hers = { id: 'hers' } as T, other = { id: 'other' } as T
-  const space = (id: string, parent: Space | null, dress: unknown = null): Space => { const s = { id, parent, spaces: [], brief: null, dress } as unknown as Space; parent?.spaces.push(s); return s }
+  const space = (id: string, parent: Space | null, dress: unknown = null): Space => { const s = { id, parent, spaces: [], things: [], brief: null, dress } as unknown as Space; parent?.spaces.push(s); return s }
   const root = space('map', null), a = space('a', root, {}), a1 = space('a1', a), a2 = space('a2', a, {}), a21 = space('a21', a2), b = space('b', root, {}), b1 = space('b1', b), seen = (s: Space): string[] => [s.wear.id, s.out.id]
-  wear(root, mine, (s) => (s.id === 'a' ? hers : s.id === 'a2' ? other : null)) // the one of b is not wanted, or cannot be read
+  wear(root, mine, (k) => ((k as Space).id === 'a' ? hers : (k as Space).id === 'a2' ? other : null)) // the one of b is not wanted, or cannot be read
   assert.deepEqual([root, a, a1, a2, a21, b, b1].map(seen), [['mine', 'mine'], ['hers', 'mine'], ['hers', 'hers'], ['other', 'hers'], ['other', 'other'], ['mine', 'mine'], ['mine', 'mine']])
+  // cards: their own, or what is around them, also when that is not the look of the map
+  const card = (s: Space, dress: unknown): Thing => { const t = { dress, doc: 'd' } as Thing; s.things.push(t); return t }, own = card(root, {}), plain = card(root, null), inA = card(a, null), ownInA = card(a, {})
+  wear(root, mine, (k) => (k === a ? hers : k === own || k === ownInA ? other : null)); assert.deepEqual([own, plain, inA, ownInA].map((t) => t.wear.id), ['other', 'mine', 'hers', 'other'])
 })

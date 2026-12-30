@@ -1,4 +1,5 @@
 import type { Obj } from '../core/document.ts'
+import type { Theme } from '../ports/theme.ts'
 import type { Rect } from './pack.ts'
 import type { Head, Space, Thing } from './scene.ts'
 
@@ -7,10 +8,10 @@ export interface Inside { readonly things: readonly Thing[]; readonly spaces: re
 export type Item = { readonly id: string; readonly x: number; readonly y: number; readonly size: number; /** Height divided by width. */ readonly ratio: number } & ({ readonly t: Thing; readonly s?: undefined } | { readonly s: Space; readonly t?: undefined })
 
 /** Making something bigger puts it in the window: there is nothing else to choose. When there are both spaces and things, at least one of each. */
-export function biggest({ things, spaces }: Inside, n: number, ratio: (o: Obj) => number, hidden: ReadonlySet<string> = new Set()): Item[] {
+export function biggest({ things, spaces }: Inside, n: number, ratio: (o: Obj, wear: Theme) => number, hidden: ReadonlySet<string> = new Set()): Item[] {
   const all = [
     ...spaces.map((s): Item => ({ id: s.id, x: s.x, y: s.y, size: 4 * s.r * s.r, ratio: 1, s })),
-    ...things.map((t): Item => { const h = ratio(t.o); return { id: t.o.id, x: t.x, y: t.y, size: t.w * t.w * h, ratio: h, t } }),
+    ...things.map((t): Item => { const h = ratio(t.o, t.wear); return { id: t.o.id, x: t.x, y: t.y, size: t.w * t.w * h, ratio: h, t } }),
   ].filter((i) => !hidden.has(i.id)).sort((a, b) => b.size - a.size), out = all.slice(0, n)
   for (const kind of ['s', 't'] as const) if (n > 1 && out.length === n && !out.some((i) => i[kind])) { const i = all.find((i) => i[kind]); if (i) out[n - 1] = i }
   return out
@@ -58,7 +59,7 @@ export function shorten(o: Obj): Obj {
   return out as Obj
 }
 /** The summary of a space, to draw it from outside without reading it the next time. */
-export function summary(s: Space, ratio: (o: Obj) => number, brief: (o: Obj) => Obj): NonNullable<Head['inside']> {
+export function summary(s: Space, ratio: (o: Obj, wear: Theme) => number, brief: (o: Obj) => Obj): NonNullable<Head['inside']> {
   const l = biggest(s, MOST, ratio)
   return { things: l.flatMap((i) => (i.t ? [shorten(brief(i.t.o))] : [])), spaces: l.flatMap(({ s: k }) => (k ? [{ id: k.id, type: 'space', name: k.name.slice(0, TEXT), color: k.color, x: k.x, y: k.y, r: k.r, look: k.look, ...(k.dress && { theme: k.dress }) }] : [])) }
 }

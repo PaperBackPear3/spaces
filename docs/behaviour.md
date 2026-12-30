@@ -2,7 +2,7 @@
 
 L'elenco di tutti i gesti, su ogni cosa e in ogni pagina. Serve a controllare: prima di aggiungere qualcosa si guarda qui, e se un gesto fa una cosa diversa dalla regola è un errore, oppure va scritto tra le eccezioni con il motivo.
 
-Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e non c'è ancora. Tra parentesi quadre la prova che lo controlla: `tests/unit/behaviour.test.ts` verifica che esista davvero.
+Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e non c'è ancora. Tra parentesi quadre la prova che lo controlla: `tests/unit/behaviour.test.ts` verifica che esista davvero, e `tests/unit/names.test.ts` che le azioni si chiamino come nell'app.
 
 ## Le regole, valide ovunque
 
@@ -10,7 +10,7 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 |---|---|
 | **Un tocco** | La usa: uno spazio si apre, un calendario si segna. Se non c'è niente da usare, mostra le azioni attorno |
 | **Due tocchi** | La prima delle sue azioni |
-| **Tieni premuto**, o tasto destro | Le azioni attorno: quattro, cinque per uno spazio che si può condividere. La prima è la principale, l'ultima la toglie |
+| **Tieni premuto**, o tasto destro | Le azioni attorno: quattro, cinque per uno spazio che si può condividere e per una foto o un disegno storti. La prima è la principale, l'ultima la toglie |
 | **Trascina** (con il dito dopo aver tenuto premuto, con il mouse subito) | La sposta |
 | **Lasciala sopra** qualcosa | Ci entra. Fermandosi sopra senza lasciare, si apre |
 | **Fermati sul bordo** mentre trascini | La vista si allarga allo spazio che contiene, e restando lì sale ancora. Vicino a qualcosa, prima scorre |
@@ -19,7 +19,12 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 | **Trascina il vuoto**, pizzica, rotella | Muove la mappa, avvicina e allontana |
 | **Annulla** | Riporta indietro l'ultima modifica, per 30 secondi |
 | **Esc** | Un passo indietro: chiude quello che è aperto, poi esce dallo spazio |
-| **La X** in alto a destra | Chiude una pagina. È sempre in vista |
+| **La X** in alto a destra | Chiude una pagina: dump, profilo, file aperto. È sempre in vista |
+| **Fatto** | Chiude uno strumento: disegno, la propria forma, scrittura, la matita, scelta di più cose, invito |
+
+- ✓ [one way: a page has the X] [one way: a tool has its Done]
+
+**Il cestino e il rosso** ci sono solo per quello che si elimina davvero. Togliere dalla mia mappa uno spazio condiviso, che agli altri resta, ha un'icona sua [one way: the bin and the red are only for what is deleted].
 
 **Quando non si può.** Una scheda chiara dice "Non si può" e sotto il motivo, con il nome di quello che si stava spostando. Se ci si ferma sopra il posto sbagliato lo dice prima di lasciare. Quello che non può stare lì torna piano dov'era. Se invece qualcosa si è rotto, il titolo è "Non ci sono riuscito" [no: a shared space over another one says why, before and after] [no: what breaks says so].
 
@@ -31,22 +36,24 @@ Due conseguenze:
 
 | Cosa | Un tocco | Due tocchi | Azioni attorno, in ordine |
 |---|---|---|---|
-| **Spazio** | Entra | Entra | Apri · Fissa · Colora · Condividi · Elimina (se è di altri: Togli) |
-| **Nota** | Azioni | Scrive | Scrivi · Colora · Copia · Elimina |
-| **Link** | Azioni | Apre il sito | Apri · Copia · Elimina |
-| **Foto** | Azioni | Avvicina | Avvicina · Salva · Elimina |
-| **Disegno** | Azioni | Avvicina | Avvicina · Elimina |
-| **File** | Azioni | Lo apre a tutto schermo. Se non si sa leggere, lo scarica | Apri (se si sa leggere) · Scarica · Elimina |
-| **File grande**, sopra i 10 MB | Azioni | Apre la pagina di Drive dove sta | Apri · Elimina |
-| **Gioco** | Azioni. Dopo **Gioca**, fa la mossa | Gioca | Gioca · Rigioca · Elimina |
-| **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Elimina |
+| **Spazio** | Entra | Entra | Apri · Fissa (se lo è già: Sgancia) · Modifica · Condividi · Elimina (se è condiviso, o solo da guardare: Togli) |
+| **Nota** | Azioni | Scrive | Scrivi · Modifica · Copia · Elimina |
+| **Link** | Azioni | Apre il sito | Apri · Copia · Modifica · Elimina |
+| **Foto** | Azioni | Avvicina | Avvicina · Scarica · Modifica · Elimina |
+| **Disegno** | Azioni | Avvicina | Avvicina · Modifica · Elimina |
+| **File** | Azioni | Lo apre a tutto schermo. Se non si sa leggere, lo scarica | Apri (se si sa leggere) · Scarica · Modifica · Elimina |
+| **File grande**, sopra i 10 MB | Azioni | Apre la pagina di Drive dove sta | Apri · Modifica · Elimina |
+| **Gioco** | Azioni. Dopo **Gioca**, fa la mossa | Gioca | Gioca · Rigioca · Modifica · Elimina |
+| **Calendario** | Segna il giorno. Se è piccolo, prima si avvicina | Due giorni | Oggi · Modifica · Elimina |
 
 **Condividi** c'è solo sugli spazi della mappa, con Drive collegabile: quelli dentro seguono lo spazio che li contiene [share: also from around a space of the map].
 
-Su foto e disegni storti compare anche **Raddrizza**, prima di Elimina.
+Su foto e disegni storti compare anche **Allinea**, prima di Elimina.
+
+**Modifica** apre il pannello della matita su quella cosa: colore e aspetto. Vedi [La matita](#mattonelle-e-aspetti).
 
 - ✓ Azioni e ordine [same: every kind of thing, its choices in order]
-- ✓ Due tocchi [same: two taps do the first choice]
+- ✓ Due tocchi [same: two taps do the first choice] [same: two taps are two also when the page is late]
 - ✓ Tieni premuto e tocco danno le stesse azioni [around: holding does the same, and nothing moves] [around: with a mouse, drag at once and right click]
 - ✓ Trascina, anche dentro e fuori da uno spazio [move: into an inner space, one gesture] [move: outside, stopping on the title, one gesture] [move space: into another one, with everything inside]
 - ✓ Lancia [throw: a thing thrown away is deleted] [throw: a space too]
@@ -65,7 +72,7 @@ Una nota, o il nome di uno spazio.
 
 Si finisce con **Fatto**, con Esc o toccando fuori: quello che si tocca fa quello che fa sempre. In un nome finisce anche Invio. Un solo Annulla riporta tutto com'era.
 
-La mappa non si avvicina e non si allontana. Si sposta solo se la nota finirebbe sotto il foglio, e alla fine torna dov'era.
+La mappa non si avvicina e non si allontana. Si sposta solo se la nota finirebbe sotto il foglio, e alla fine torna dov'era. Se la nota è più alta del posto che c'è, se ne vede la fine [writing: of a long note one sees the end].
 
 - ✓ [writing: just above the keyboard, the same place and size at any zoom] [writing: it stays on the keyboard, whatever that does] [writing: it grows with the words, up to a limit]
 - ✓ [writing: the note changes on the map, outlined and in sight] [writing: the map stays where it was] [writing: one way to finish, and the usual ones]
@@ -80,10 +87,11 @@ Da una cosa scelta, **Scegli altre** in basso. Da lì in poi:
 | Un tocco su una cosa o su uno spazio chiuso | La sceglie, o la toglie dalla scelta |
 | Trascina una di loro | Si muovono tutte, disposte come erano. Lanciarle le elimina |
 | Tieni premuto il vuoto e trascina | Un riquadro: sceglie quello che c'è dentro |
+| **Modifica** | Colore e aspetto di tutte, con un solo Annulla. Si offre solo quello che accettano tutte |
 | **Sposta** | Le prende in mano: un tocco dove si vogliono |
 | **Spazio** | Le mette in uno spazio nuovo, lì dove erano |
-| **Elimina** | Le toglie |
-| Un tocco sul vuoto, Esc, o la X | Lascia perdere la scelta |
+| **Elimina** (se sono tutti spazi condivisi: **Togli**) | Le toglie |
+| **Fatto**, un tocco sul vuoto, o Esc | Lascia perdere la scelta |
 
 Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo Annulla riporta tutto. Con il mouse bastano Maiusc e clic, o Maiusc e trascina per il riquadro; Ctrl o Cmd + A sceglie tutto quello che c'è nello spazio.
 
@@ -97,27 +105,29 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 | Gesto | Cosa fa |
 |---|---|
 | Un tocco | Chiude quello che è aperto |
-| Due tocchi | Apre il menu lì. Si cambia nelle impostazioni |
+| Due tocchi | Apre il menu lì, con Incolla, che incolla in quel punto. Si cambia nelle impostazioni |
 | Tieni premuto | Crea uno spazio lì. Si cambia nelle impostazioni |
 | Tasto destro | Apre il menu lì |
 
-- ✓ [twice: two taps on an empty spot open the menu there] [twice: the settings say what it does] [new space: holding an empty spot, one gesture] [hold: the same as two taps, when chosen on purpose]
+- ✓ [one way: paste is in the menu only where it pastes] [twice: two taps on an empty spot open the menu there] [twice: the settings say what it does] [new space: holding an empty spot, one gesture] [hold: the same as two taps, when chosen on purpose]
 
 ## I bottoni sulla mappa
 
 | Bottone | Un tocco | Altri gesti |
 |---|---|---|
-| **+** | Apre il menu | Tieni premuto e scivola su una voce: la sceglie |
+| **+** | Apre il menu, senza Incolla: è lì accanto | Tieni premuto e scivola su una voce: la sceglie |
 | **Dump** | Apre la pagina | Una cosa lasciata sopra ci entra |
 | **Titolo** dello spazio in cui sei | Cambia il nome | Una cosa tenuta ferma sopra esce dallo spazio |
 | **Freccia** accanto al titolo | Esce | |
-| **Matita** | Colori dello spazio in cui sei | |
+| **Matita** | Modifica quello che è scelto o, se non è scelto niente, il posto in cui sei: vedi [La matita](#mattonelle-e-aspetti) | |
 | **Condividi** | Un campo per l'email: Invio manda l'invito, per modificare. "Copia il link" lascia solo guardare | "Chiudi il link", se è aperto |
 | **Profilo** | Impostazioni | |
 | **Entra in uno spazio condiviso**, sulla mappa vuota di chi è collegato, e nelle impostazioni | Si scelgono i file dello spazio tra quelli condivisi da altri, e si entra | |
+| **Come funziona**, sulla mappa vuota, in mezzo, e nelle impostazioni | Apre la pagina che fa vedere come si usa l'app | |
 
 - ✓ [new space: sliding from the +, one gesture] [dump: dropped on its button, a thing goes in] [name: one tap on the title and you write] [map: the profile is always in sight, at any depth]
-- L'invito si chiude toccando la mappa, con Esc o toccando di nuovo Condividi, come gli altri pannelli [invite by email: a wrong address is said at once]
+- L'invito si chiude con Fatto, toccando la mappa, con Esc o toccando di nuovo Condividi [invite by email: a wrong address is said at once]
+- ✓ "Come funziona" non si apre da sola. Sta sulla mappa finché è vuota, appena sopra "Entra in uno spazio condiviso", e nessuno dei due si sposta quando arriva l'altro. Con un archivio collegato aspetta il primo giro, come quello [guide: on an empty map it is one tap away] [guide: the button is only on an empty map] [guide: always in the settings] [guide: with a storage connected it waits for the first round]
 - Chi è invitato entra anche senza il link [invite: found from the empty map, with no link] [invite: found from the settings, also before connecting]. Con un file solo si prosegue, e chi si ferma a metà riprende da lì [invite: one file is enough to go on] [invite: stopped halfway, one goes on from there]
 - Un invito a un altro file per uno spazio che si ha già viene rifiutato: lo si dice, non cambia niente e non viene riproposto [invite: to another file for a space I am in, it is refused and nothing changes]
 - **0.5** Il titolo è lo spazio in cui sei, quindi tenendolo premuto mostra le azioni di quello spazio. Oggi non fa niente.
@@ -130,7 +140,7 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 **Quello che fanno gli altri.** Se siamo nello stesso spazio nello stesso momento, con il [server](server.md), una nota o una mossa dell'altra persona compare da sola in due o tre secondi, anche mentre la sta ancora scrivendo. Senza il server, o con più riquadri aperti, in una ventina [live: a note, and what is changed in it] [live: with a server of before everything goes on as before].
 
-**Giocare.** Un gioco si prende e si sposta come tutto il resto, senza fare mosse per sbaglio. Con **Gioca** i tocchi diventano mosse, e un bordo lo mostra; finisce toccando altrove, con Esc o uscendo. Appena aggiunto, o dopo Rigioca, si gioca subito [games: a tap picks it up, and only Play makes taps into moves].
+**Giocare.** Un gioco si prende e si sposta come tutto il resto, senza fare mosse per sbaglio. Con **Gioca** i tocchi diventano mosse, e un bordo lo mostra; finisce toccando altrove, aprendo la matita, con Esc o uscendo. Appena aggiunto, o dopo Rigioca, si gioca subito [games: a tap picks it up, and only Play makes taps into moves].
 
 **Una partita in due.** Ognuno gioca il suo segno, e tocca a uno alla volta. Il segno è di chi fa la prima mossa con quello. Senza rete non si gioca al posto dell'altra persona [live: a match between two people, one move after the other].
 
@@ -144,13 +154,27 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 | Gesto | Cosa fa |
 |---|---|
-| Un tocco su una cosa, o tieni premuto | Le azioni attorno: Prendi, poi le sue |
+| Un tocco su una cosa, o tieni premuto | Le azioni attorno: Sposta, poi le sue |
 | Trascina | La pagina svanisce e la cosa è in mano, sulla mappa |
 | Lancia | La elimina |
 
 - ✓ [dump: the same choices, around the thing] [dump: dragged onto the map]
+- In basso **Incolla** e **Foto o file**, rotondi e con l'icona come nel menu [one way: in the dump, the same round buttons]
 - **0.5** Due tocchi: la sua azione principale, come sulla mappa. Oggi non fanno niente in più di uno.
 - **0.5** Due tocchi su un punto vuoto: il menu, con le voci che possono stare nel dump. Oggi non fanno niente.
+
+**Come funziona**
+
+Una scheda per ogni schermata: un disegno piccolo in cui un dito va dove si tocca e lo schermo risponde, un titolo, una o due frasi. I disegni non si toccano: si guardano.
+
+| Gesto | Cosa fa |
+|---|---|
+| Un tocco sulla X, o Esc | La chiude: sotto tutto è com'era |
+| Un tocco su "Mappa di esempio", in fondo | Porta alla mappa di esempio. Lì non c'è |
+
+- ✓ [guide: a card for each screen, with what it does] [guide: in each picture a finger taps and something happens] [guide: in the language in use] [guide: keeping and sharing only where a storage can be connected]
+- ✓ Con "riduci movimento" ogni disegno è fermo sul momento del tocco [guide: nothing moves for who asked for less motion]
+- ✓ [guide: one tap and it is gone] [guide: from there to the example map] [guide: the map behind feels nothing] [guide: it fits every screen] [guide: loaded only when opened]
 
 **File aperto**
 
@@ -206,7 +230,7 @@ Un permesso che finisce da solo non toglie niente. Un invito aperto prima si rit
 
 - ✓ [settings: the way out is always in sight] [settings: words can be selected, on the map they cannot] [settings: nothing moves from under the finger] [your spaces: size, people and sync of each one]
 
-**Colori.** Un tocco applica subito, e la barra resta aperta per provarne un altro. Un tocco sulla mappa la chiude. **Disegno.** Il dito disegna, due dita muovono la mappa, Fatto conclude.
+**Colori.** Un tocco applica subito, e la barra resta aperta per provarne un altro. Un tocco sulla mappa la chiude. **Disegno.** Il dito disegna, due dita muovono la mappa, Fatto conclude. Anche disegnando la propria forma: lì alzare il dito la finisce, e Fatto lascia tutto com'era, anche quello che era scelto.
 
 - ✓ [color: for everybody in two taps] [draw: two taps and you draw]
 
@@ -259,7 +283,7 @@ Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde
 |---|---|
 | Un tocco | Entra, alla profondità in cui l'avevi lasciato. Se ci sei già, torna alla porta |
 | Due tocchi | Entra |
-| Tieni premuto, o tasto destro | Apri · Insieme · Colora · **Sgancia** |
+| Tieni premuto, o tasto destro | Apri · Insieme · Modifica · **Sgancia** |
 | Trascina lungo la riga | Cambia l'ordine |
 | Trascina sulla mappa | Si apre accanto a quello che stai guardando: vedi [Insieme](#insieme) |
 | Lascia una cosa o uno spazio sopra | Ci entra. Fermandosi sopra, si apre |
@@ -320,18 +344,38 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 - Passare a un aspetto libero e tornare non sposta niente: il posto sulla mappa libera e l'ordine delle mattonelle sono due cose diverse.
 - Di uno spazio chiuso si vedono il nome e, se l'aspetto lo prevede, le sue cose più grandi, messe come sono dentro: per far vedere una cosa la si ingrandisce. Se è troppo piccolo si vede solo il nome.
 - Quello che si intravede non si tocca: un tocco entra nello spazio, scegliere prende lo spazio.
-- "Solo il nome" vale per tutta la mappa quando si sceglie l'aspetto, oppure per uno spazio solo, dalla matita quando ci si è dentro. Lo vedo solo io.
+- "Solo il nome" e "Si vede dentro" sono una parte dell'aspetto, come la carta e le lettere: valgono per quello a cui si dà l'aspetto.
 - Un aspetto nella barra: un tocco lo applica. Due tocchi, o tieni premuto, per modificarlo.
 
-| Da dentro uno spazio, sotto la matita | Cosa fa |
-|---|---|
-| **Ovunque** | L'aspetto che scelgo è quello di tutta la mia mappa. Se lo spazio ne aveva uno suo, lo lascia |
-| **Come in «Vacanza»** | Al posto di Ovunque, quando è lo spazio attorno ad avere un aspetto suo: è quello che cambio |
-| **Solo qui** | L'aspetto è di questo spazio e di quello che c'è dentro. In uno spazio condiviso lo vedono tutti, come il colore, già dalla mappa |
-| **A modo mio** | Se l'aspetto l'ha dato un altro: questo spazio lo vedo con il mio. Lo vedo solo io |
-| **Prendilo** | Quell'aspetto diventa il mio, su tutta la mappa |
+### La matita
 
-Con "Ovunque" non si toglie mai l'aspetto che ha dato un altro: per quello c'è "A modo mio". Chi può solo guardare ha "A modo mio" e "Prendilo", e basta.
+**La matita modifica quello che è scelto. Se non è scelto niente, il posto in cui si è.** Si apre dall'angolo e da **Modifica** attorno a una cosa: il pannello è lo stesso. L'icona nell'angolo dice che cosa cambierà: la mappa, uno spazio, una scheda, più cose. Quando si chiude, quello che era scelto è di nuovo scelto.
+
+| Nel pannello, dall'alto | Cosa fa |
+|---|---|
+| **Modifica selezionato** | Colore e aspetto di quello che è scelto. Si apre sempre così |
+| **Modifica tutto** | L'aspetto di tutta la mia mappa. Quello che è scelto lascia il suo, così il cambio si vede. Un solo Annulla |
+| I colori | Di quello che è scelto; sulla mappa, il foglio |
+| **Come intorno** | Toglie l'aspetto: torna a essere come il posto in cui sta, che può averne uno suo |
+| Gli aspetti | Una scheda cambia da sola, e si vedono solo gli aspetti che su di lei si distinguono. Uno spazio cambia con quello che c'è dentro; quello che dentro ha un aspetto suo lo tiene |
+| **Modifica**, tra gli aspetti | Le parti di un aspetto. Su una scheda solo colori, bordo e lettere |
+| **Per tutti**, **Solo per me** | Solo per uno spazio condiviso, per il colore e per l'aspetto. "Per tutti" toglie anche quello che era solo mio |
+| **Fatto** | Chiude. Anche un tocco sul vuoto, la matita, Esc |
+
+- "Modifica selezionato" e "Modifica tutto" non ci sono sulla mappa senza niente di scelto, e nemmeno dove l'aspetto lo dà uno spazio attorno: lì "tutto" non si vedrebbe. Toccarli non cambia niente.
+- "Solo per me" con un aspetto nasconde anche quelli che altri hanno dato alle cose lì dentro.
+- "Modifica tutto" non toglie mai l'aspetto che ha dato un altro: smetto di vederlo solo io.
+- L'aspetto che un altro ha dato a uno spazio si prende per tutta la mappa: è tra quelli di "Modifica tutto", con il nome dello spazio.
+- Chi può solo guardare ha solo "Solo per me", e tra gli aspetti ritrova quello dello spazio, con il suo nome.
+- Quello che si cambia resta in vista sopra il pannello. Nel dump si cambia solo il colore delle note, perché lì attorno non c'è niente.
+
+- ✓ [pencil: it changes what is chosen, and gives the choice back] [pencil: several at once, and one undo] [pencil: of several, a part changes and the rest stays as it was] [pencil: a game keeps Play first, and the pencil ends it] [pencil: leaving the drawing of a shape gives the choice back] [pencil: spaces together]
+- ✓ [pencil: its icon and its name say what it will change] [pencil: the four icons can be told apart] [pencil: the same panel from both doors, and one word] [pencil: what, colours, looks, who, and one way to finish]
+- ✓ [pencil: everything, and what is chosen goes along] [pencil: no question where there is one answer] [pencil: a look only for me]
+- ✓ [apart: one card, in three taps, and nothing else changes] [apart: as around it is what is around it] [apart: the pictures are of that card, and no two are the same] [apart: on a card only what shows on a card]
+- ✓ [apart: a space, with what is in it] [apart: it stays in sight over the menu] [apart: on a phone held sideways too] [apart: it keeps its look while the map moves] [apart: it goes along] [apart: with others]
+
+### Prove di mattonelle e aspetti
 
 - ✓ [tiles: they fill the screen] [tiles: inside too, and the things have one of their own] [tiles: on the middle it goes in] [tiles: on the edge it takes that place] [tiles: it stops on a whole one]
 - ✓ [tiles: undo puts all of them back] [tiles: changing look moves nothing] [tiles: the gap counts as empty] [tiles: a shared one does not go in] [tiles: a space to look at moves only on my map]

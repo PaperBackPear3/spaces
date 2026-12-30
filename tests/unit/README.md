@@ -14,6 +14,7 @@ Node's own test runner, straight on the TypeScript files: nothing to install or 
 - `previews.test.ts`: what each site answers, and that no other host is ever asked.
 - `releases.test.ts`: the version, its news and `package.json` agree.
 - `calendar.test.ts`
+- `names.test.ts`: the actions are called in `docs/behaviour.md` as they are in the app.
 - `languages.test.ts`: what the compiler cannot see in a translation. `italian.ts` chooses the language for the tests that read words.
 
 **Why a fake at the level of requests.** Everything above it is the real code, so the same fake also serves the browser test with two people.

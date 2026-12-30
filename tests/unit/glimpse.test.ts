@@ -5,7 +5,9 @@ import type { Obj } from '../../src/core/document.ts'
 import { arrange, biggest, shorten, summary, MOST, type Inside } from '../../src/map/glimpse.ts'
 import type { Space, Thing } from '../../src/map/scene.ts'
 
-const thing = (id: string, x: number, y: number, w: number): Thing => ({ o: { id, type: 'note', text: id }, doc: 'd', x, y, w })
+/** With no look of its own. */
+const BARE = { dress: null, own: null, worn: null, wear: null as unknown as Thing['wear'] }
+const thing = (id: string, x: number, y: number, w: number): Thing => ({ o: { id, type: 'note', text: id }, doc: 'd', x, y, w, ...BARE })
 const space = (id: string, x: number, y: number, r: number): Space => ({ id, x, y, r, name: id, color: '#ffb9b0', look: id }) as unknown as Space
 const ratio = (o: Obj): number => (o.id.startsWith('tall') ? 1.4 : 0.5), ids = (l: readonly { id: string }[]) => l.map((i) => i.id)
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -35,7 +37,7 @@ test('glimpse: as they are inside, only closer', () => {
 
 test('glimpse: the summary is small, whatever is inside', () => {
   const roll = dice(8), long = { id: 'long', type: 'note', text: 'parola '.repeat(9000) }, huge = { id: 'huge', type: 'drawing', aspect: 1, strokes: Array.from({ length: 300 }, () => ['#ffb9b0', ...Array.from({ length: 800 }, roll)]) }, odd = { id: 'odd', type: 'calendar', ...Object.fromEntries(Array.from({ length: 3000 }, (_, i) => [`d_${i}`, '#ffb9b0'])), other: 'x'.repeat(9000) }
-  const at = (o: object, i: number): Thing => ({ o: o as Obj, doc: 'd', x: i, y: 0, w: 1 }), s = { ...space('s', 0, 0, 1), things: [long, huge, odd, { ...long, id: 'again' }, { ...long, id: 'more' }].map(at), spaces: [space('inner', 0, 0, 0.01)] } as unknown as Space
+  const at = (o: object, i: number): Thing => ({ o: o as Obj, doc: 'd', x: i, y: 0, w: 1, ...BARE }), s = { ...space('s', 0, 0, 1), things: [long, huge, odd, { ...long, id: 'again' }, { ...long, id: 'more' }].map(at), spaces: [space('inner', 0, 0, 0.01)] } as unknown as Space
   const kept = summary(s, () => 1, (o) => (o.type === 'drawing' ? drawing.brief!(o) : o)), size = JSON.stringify(kept).length
   assert.equal(kept.things.length + kept.spaces.length, MOST); assert.equal(kept.spaces.length, 1); assert.ok(size < 4 * 2600, `${size} letters`)
   const line = drawing.brief!(huge as unknown as Obj)['strokes'] as unknown[][]; assert.ok(line.length > 5 && line.every((l) => l.length % 2 === 1 && l.length >= 5), 'still lines')

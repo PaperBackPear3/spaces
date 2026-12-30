@@ -35,16 +35,17 @@
 <div id="corner">
   <button class="ico" id="share" data-label="share" data-title="share" hidden><svg viewBox="0 0 24 24" data-icon="share"></svg></button>
   <button class="ico" id="cloud" data-label="resumeSync" data-title="resumeSync" hidden><svg viewBox="0 0 24 24" data-icon="cloud"></svg></button>
-  <button class="ico" id="crayon" data-label="colorButton" data-title="colorButton" aria-expanded="false"><svg viewBox="0 0 24 24" data-icon="color"></svg></button>
+  <button class="ico" id="crayon" aria-expanded="false"><svg viewBox="0 0 24 24" data-icon="editMap"></svg></button>
   <button class="ico" id="me" data-label="profile" data-title="profile"><svg viewBox="0 0 24 24" data-icon="person"></svg><span></span></button>
 </div>
 </header>
 <div id="here" role="status" hidden></div>
+<button id="guideOpen" data-text="howItWorks" hidden></button>
 <button class="hot" id="findShared" data-text="findShared" hidden></button>
 <form id="invite" data-label="share" novalidate hidden>
   <div class="row"><input id="inviteEmail" type="email" data-label="inviteEmail" data-hint="inviteEmail" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="hot" id="inviteSend" data-text="inviteSend"></button></div>
   <p id="inviteText" role="status"></p>
-  <div class="buttons"><button type="button" id="inviteLink" data-text="copyLink"></button><button type="button" id="inviteClose" data-text="closeLink" hidden></button><button type="button" id="inviteDrive" data-text="inviteOnDrive"></button></div>
+  <div class="buttons"><button type="button" id="inviteLink" data-text="copyLink"></button><button type="button" id="inviteClose" data-text="closeLink" hidden></button><button type="button" id="inviteDrive" data-text="inviteOnDrive"></button><button type="button" id="inviteDone" data-text="done"></button></div>
 </form>
 
 <div id="panes" role="group" data-label="together" hidden></div>
@@ -59,26 +60,28 @@
   <div class="row"><button id="dumpAll"></button><button class="ico" id="dumpClose" data-label="closeDump"><svg viewBox="0 0 24 24" data-icon="close"></svg></button></div>
   <textarea id="dumpText" data-label="writeInDump" data-hint="dumpHint"></textarea>
   <div id="grid"></div>
-  <div class="dock" id="dumpDock"><button class="hot" id="dumpPaste" data-text="paste"></button><button id="dumpFile" data-text="photoOrFile"></button></div>
+  <div class="dock" id="dumpDock"><button class="round" id="dumpPaste"><svg viewBox="0 0 24 24" data-icon="paste" aria-hidden="true"></svg><span data-text="paste"></span></button><button class="round" id="dumpFile"><svg viewBox="0 0 24 24" data-icon="photo" aria-hidden="true"></svg><span data-text="photoOrFile"></span></button></div>
 </div>
+
+<div class="dock" id="shapeDock" hidden><button class="hot" id="shapeDone" data-text="done"></button></div>
 
 <div id="around" role="toolbar" hidden></div>
 <div id="menu" role="toolbar" data-label="add" hidden></div>
 <button id="shape" hidden></button>
 <button id="pickMore" data-text="pickMore" hidden></button>
 <div id="many" role="toolbar" data-label="chosenTogether" hidden>
-  <button id="manyStop" data-label="leaveThem"><b id="manyCount" aria-live="polite"></b><svg viewBox="0 0 24 24" data-icon="close"></svg></button>
-  <div id="manyActions"><button class="round" id="manyMove"><svg viewBox="0 0 24 24" data-icon="move"></svg><span data-text="move"></span></button><button class="round" id="manySpace" data-label="newSpace"><svg viewBox="0 0 24 24" data-icon="space"></svg><span data-text="space"></span></button><button class="round danger" id="manyDelete"><svg viewBox="0 0 24 24" data-icon="remove"></svg><span data-text="remove"></span></button></div>
+  <div id="manyTop"><b id="manyCount" aria-live="polite"></b><button class="hot" id="manyStop" data-text="done"></button></div>
+  <div id="manyActions"><button class="round" id="manyEdit"><svg viewBox="0 0 24 24" data-icon="editMany"></svg><span data-text="edit"></span></button><button class="round" id="manyMove"><svg viewBox="0 0 24 24" data-icon="move"></svg><span data-text="move"></span></button><button class="round" id="manySpace" data-label="newSpace"><svg viewBox="0 0 24 24" data-icon="space"></svg><span data-text="space"></span></button><button class="round danger" id="manyDelete"><svg viewBox="0 0 24 24" data-icon="remove"></svg><span data-text="remove"></span></button></div>
 </div>
 <button id="undo" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29.500" pathLength="1"/><path d="M27 15l-5 5 5 5M22 20h13a6 6 0 0 1 0 12h-6"/></svg><span data-text="undo"></span></button>
-<div id="look" role="toolbar" data-label="colorButton" hidden><div id="colors"></div><div id="options"></div><div id="looks"></div></div>
+<div id="look" role="toolbar" data-label="edit" hidden><div id="what" role="group" data-label="whatChanges"></div><div id="colors"></div><div id="looks"></div><div id="options"></div></div>
 
 <div id="settings" role="dialog" data-label="profile" hidden>
   <div class="row"><h2 data-text="you"></h2><button class="ico" id="settingsClose" data-label="closeSettings"><svg viewBox="0 0 24 24" data-icon="close"></svg></button></div>
   <input id="profileName" data-label="yourName" data-hint="yourNameHint" maxlength="30" autocomplete="nickname" enterkeyhint="done">
   <div id="profileColors"></div>
   <h2 data-text="yourData"></h2><p id="dataText"></p><p id="account" hidden></p><div class="buttons" id="leaving"></div><p id="leavingText" role="status"></p><p id="sync" hidden></p><p id="used" hidden></p><p id="connectHint" hidden></p><div class="buttons" id="dataButtons"></div>
-  <h2 data-text="app"></h2><div class="buttons" id="languages" role="group" data-label="language"></div><p id="appText"></p><div class="buttons"><span class="buttons" id="appButtons"></span><a class="button" id="demoLink" href="?demo"></a></div>
+  <h2 data-text="app"></h2><div class="buttons" id="languages" role="group" data-label="language"></div><p id="appText"></p><div class="buttons"><span class="buttons" id="appButtons"></span><button id="guideLink" data-text="howItWorks"></button><a class="button" id="demoLink" href="?demo"></a></div>
   <h2><span data-text="yourSpaces"></span> <span id="spacesRoom"></span></h2><div class="buttons" id="spacesButtons"></div>
   <div id="yourSpaces"><ul></ul><button id="allSpaces" aria-controls="otherSpaces" aria-expanded="false" hidden><span></span><small></small></button><ul id="otherSpaces" hidden></ul></div>
   <h2 data-text="emptySpot"></h2>

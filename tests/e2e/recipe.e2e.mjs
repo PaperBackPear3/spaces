@@ -5,7 +5,7 @@ import pastel from '../../src/themes/pastel.ts'
 
 // what a look is made of, chosen by looking at it: the menu of the pencil
 const id = (look) => themeOf(look).id, now = async (hands) => (await hands.state()).look
-const menu = async (hands, changing = false) => { await hands.tap(hands.page.locator('#crayon')); if (changing) await choose(hands, 'Cambialo'); hands.count = 0 }
+const menu = async (hands, changing = false) => { await hands.tap(hands.page.locator('#crayon')); if (changing) await choose(hands, 'Modifica'); hands.count = 0 }
 /** The rows move sideways, as with a finger. */
 const choose = async (hands, name) => { await hands.button(name).evaluate((b) => b.scrollIntoView({ block: 'nearest', inline: 'nearest' })); await hands.tap(hands.button(name)) }
 const undo = (hands) => hands.tap(hands.button('Annulla'))
@@ -17,7 +17,7 @@ async function choosePhoto(hands, file) { const [chooser] = await Promise.all([h
 
 test('recipe: each look is a picture with its name', { tag: '@layout' }, async ({ hands, page }) => {
   await menu(hands); const looks = page.locator('#look .look')
-  expect(await looks.evaluateAll((l) => l.map((b) => [b.textContent, !!b.querySelector('canvas, svg'), b.getAttribute('aria-label')]))).toEqual([['Pastello', true, 'Pastello'], ['Mattonelle', true, 'Mattonelle'], ['Ritagli', true, 'Ritagli'], ['Quaderno', true, 'Quaderno'], ['Cambialo', true, 'Cambialo'], ['A caso', true, 'A caso']])
+  expect(await looks.evaluateAll((l) => l.map((b) => [b.textContent, !!b.querySelector('canvas, svg'), b.getAttribute('aria-label')]))).toEqual([['Pastello', true, 'Pastello'], ['Mattonelle', true, 'Mattonelle'], ['Ritagli', true, 'Ritagli'], ['Quaderno', true, 'Quaderno'], ['Modifica', true, 'Modifica'], ['A caso', true, 'A caso']])
   // each its own picture, and none empty
   const seen = await page.locator('#look .look canvas').evaluateAll((l) => l.map((k) => { const d = k.getContext('2d').getImageData(0, 0, k.width, k.height).data; return new Set(Array.from({ length: 800 }, (_, i) => { const at = 4 * Math.floor((i * d.length) / 3200); return d.slice(at, at + 3).join() })).size }))
   for (const n of seen) expect(n).toBeGreaterThan(20)
@@ -37,12 +37,12 @@ test('recipe: one tap on an ingredient, and the map changes at once', { tag: '@l
     const after = await drawn(); expect(after, `${name}: something changes on the map`).not.toBe(before); before = after
   }
   // back to where one started: it is Pastello again, and one leaves with Fatto
-  await expect(hands.button('Pastello')).toHaveAttribute('aria-pressed', 'true'); await hands.tap(hands.button('Fatto')); await expect(hands.button('Fiore')).toHaveCount(0); await hands.keyboardNeverOpened()
+  await expect(hands.button('Pastello')).toHaveAttribute('aria-pressed', 'true'); await choose(hands, 'Modifica'); await expect(hands.button('Fiore')).toHaveCount(0); await hands.tap(hands.button('Fatto')); await expect(page.locator('#look')).toBeHidden(); await hands.keyboardNeverOpened()
 })
 
 test('recipe: two taps or holding a look open it to be changed', async ({ hands }) => {
   await menu(hands); await hands.tap(hands.button('Ritagli')); await hands.tap(hands.button('Ritagli')); await expect(hands.button('Fiore')).toBeVisible(); expect(await now(hands)).toBe(id(cutouts))
-  await hands.tap(hands.button('Fatto')); await hands.hold(hands.button('Pastello')); await expect(hands.button('Fiore')).toBeVisible(); expect(await now(hands)).toBe(id(pastel))
+  await choose(hands, 'Modifica'); await hands.hold(hands.button('Pastello')); await expect(hands.button('Fiore')).toBeVisible(); expect(await now(hands)).toBe(id(pastel))
   // from a look that was made for us, the first change gives one of our own
   await choose(hands, 'Fiore'); await expect(hands.button('Il mio')).toHaveAttribute('aria-pressed', 'true')
   // two taps far apart in time are two taps
@@ -106,7 +106,7 @@ test('recipe: mine stays at hand after trying another', async ({ hands }) => {
   await hands.tap(hands.button('Ritagli')); expect(await now(hands)).toBe(id(cutouts)); await expect(hands.button('Il mio')).toHaveAttribute('aria-pressed', 'false')
   await choose(hands, 'Il mio'); expect(await now(hands)).toBe(mine); await expect(hands.button('Il mio')).toHaveAttribute('aria-pressed', 'true')
   // and what was drawn is not lost by throwing the dice from another look
-  await hands.tap(hands.button('Ritagli')); await choose(hands, 'A caso'); await choose(hands, 'Cambialo'); await choose(hands, 'La mia forma'); expect(await now(hands)).toMatch(/^mine /)
+  await hands.tap(hands.button('Ritagli')); await choose(hands, 'A caso'); await choose(hands, 'Modifica'); await choose(hands, 'La mia forma'); expect(await now(hands)).toMatch(/^mine /)
 })
 
 test('recipe: the sheet can still be chosen', { tag: '@layout' }, async ({ hands, page }) => {
@@ -128,7 +128,6 @@ test('recipe: the map is in sight above the open menu', { tag: '@layout' }, asyn
   }
 })
 
-test('recipe: from the map, not while colouring a space', async ({ hands, page }) => {
+test('recipe: from inside a space, with its colour', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await menu(hands); await expect(hands.button('Colore 3')).toBeVisible(); await expect(page.locator('#look .look')).toHaveCount(6); await page.keyboard.press('Escape'); await hands.tap(page.locator('#exit')) // from inside it, both
-  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Colora')); await expect(hands.button('Colore 3')).toBeVisible(); await expect(page.locator('#look .look')).toHaveCount(0)
 })

@@ -28,10 +28,10 @@ test('games: with others I play only my turn', async ({ hands, page }) => {
 
 test('games: a tap picks it up, and only Play makes taps into moves', async ({ hands, page }) => {
   await hands.enter('Idee di Natale'); const id = await add(hands, 'Tris', 'game'), board = () => thing(hands, id), free = async () => hands.tap(await hands.emptySpot())
-  await free(); const was = await board(); await hands.tap(cell(was, 4)); expect(moves(await board())).toBe(0); await expect(page.locator('#around button')).toHaveText(['Gioca', 'Elimina'])
+  await free(); const was = await board(); await hands.tap(cell(was, 4)); expect(moves(await board())).toBe(0); await expect(page.locator('#around button')).toHaveText(['Gioca', 'Modifica', 'Elimina'])
   hands.count = 0; await hands.tap(hands.button('Gioca')); await hands.tap(cell(await board(), 4)); expect(moves(await board())).toBe(1); await hands.tap(cell(await board(), 0)); expect(moves(await board())).toBe(2); hands.within(3)
   // any other touch ends it, and Escape too
-  await free(); await hands.tap(cell(await board(), 1)); expect(moves(await board())).toBe(2); await expect(page.locator('#around button')).toHaveText(['Gioca', 'Rigioca', 'Elimina'])
+  await free(); await hands.tap(cell(await board(), 1)); expect(moves(await board())).toBe(2); await expect(page.locator('#around button')).toHaveText(['Gioca', 'Rigioca', 'Modifica', 'Elimina'])
   await hands.tap(hands.button('Gioca')); await page.keyboard.press('Escape'); expect((await hands.state()).here).toBe('Idee di Natale'); await hands.tap(cell(await board(), 1)); expect(moves(await board())).toBe(2); await free()
   // two taps are its first choice, as for everything
   await hands.twice(cell(await board(), 1)); expect(moves(await board())).toBe(2); await expect(page.locator('#around')).toBeHidden(); await hands.tap(cell(await board(), 1)); expect(moves(await board())).toBe(3)

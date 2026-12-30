@@ -74,6 +74,13 @@ test('writing: the map stays where it was', L, async ({ hands, page, hasTouch })
   await edit(hands, page, low.text); const p = await at(); await hands.pan({ x: 200, y: 300 }, { x: 120, y: 260 }); await still(page); const q = await at(); expect(Math.hypot(q.x - (p.x - 80), q.y - (p.y - 40)), 'where I have put it').toBeLessThan(12)
 })
 
+test('writing: of a long note one sees the end', L, async ({ hands, page, hasTouch }) => {
+  test.skip(!hasTouch, 'only where one touches')
+  await phone(page); await hands.enter('Vacanza'); await change(hands, 'riga '.repeat(60)); await page.waitForTimeout(700); await still(page); const n = (await hands.state()).items.find((i) => i.text.startsWith('riga')), s = await box(sheet(page))
+  const end = n.y + n.h / 2, room = s.y - 76; expect(end, 'over the sheet').toBeLessThanOrEqual(s.y); if (page.viewportSize().height < 900) expect(n.h, 'on a phone there is no room for all of it').toBeGreaterThan(room)
+  if (n.h > room) expect(end).toBeGreaterThan(s.y - 60); else expect(n.y - n.h / 2, 'all of it is in sight').toBeGreaterThanOrEqual(76)
+})
+
 test('writing: one way to finish, and the usual ones', async ({ hands, page, hasTouch }) => {
   test.skip(!hasTouch, 'only where one touches')
   await phone(page); await hands.enter('Vacanza')

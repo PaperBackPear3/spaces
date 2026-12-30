@@ -4,6 +4,8 @@ import { DELETED, compact, merge, newDoc, newId, read, write, type Clock, type D
 
 const NOTE = 'spaces.known.', STAMP = /^[0-9a-z]{9}-[0-9a-z]{4,}-/
 
+/** For how long the files of a document are believed to be there, while nobody else has written in it. */
+const LOOKED = 60_000
 /** For a storage that does not say how often it likes to be asked: nothing that could be too much for anybody. */
 const CALM: Pace = { rest: 3_000, longest: 15_000, look: 15_000, all: 60_000 }
 
@@ -64,7 +66,7 @@ export class Store {
   /** Whether somebody else has written, asked while waiting to send. */
   #asking = new Map<string, Promise<void>>()
   /** The pictures and files that are certainly over there. */
-  #there = new Map<string, Set<string>>()
+  #there = new Map<string, { readonly files: Set<string>; readonly at: number }>()
   onError: (e: unknown) => void = () => {}
   /** Thrown away: never downloaded again and, when only mine, removed from the far storage too. */
   trashed: ReadonlySet<string> = new Set()
@@ -237,6 +239,9 @@ export class Store {
     this.#asking.set(id, far.version(id).then((v) => { if (v === base.version && base === this.#base.get(id) && heard === this.#heard) this.#sure.set(id, this.clock.now()) }, () => { /* it will be asked again */ }).finally(() => this.#asking.delete(id)))
   }
 
+  /** One has stopped writing in this document: if somebody is there to see it, the last letters do not wait to see whether there are more. */
+  done(id: string): void { if (this.together === id && this.#quick && (this.#dirty.has(id) || (this.#unsent.has(id) && this.#since !== null))) void this.flush() }
+
   /** Writes everything pending right away, here and far: also called when the app goes to the background. */
   flush(): Promise<void> { void this.save(); return this.#send() }
 
@@ -290,6 +295,9 @@ export class Store {
     this.#hearing = true
     return this.#look(id, true)
   }
+
+  /** Somebody is here again: what they did while nobody could tell me is looked for now, not at the next round. */
+  meanwhile(id: string): Promise<void> { return this.far?.signedIn() && this.#quick && !this.#hearing ? this.#look(id) : this.#queue }
 
   /** News of one document. When it is no longer over there, the next full round will know what to do. */
   #look(id: string, told = false): Promise<void> {
@@ -412,7 +420,7 @@ export class Store {
    * `changed`: it is known that somebody has written there, so there is no need to ask before reading.
    */
   async #align(s: StorageProvider, id: string, changed = false): Promise<boolean> {
-    const far = s === this.far
+    const far = s === this.far, heard = this.#heard
     if (far) await this.load(id)
     if (far && !changed) { this.onStep('leave', id); await this.#asking.get(id) }
     // nobody has written there since the last time: what is there is already here, and does not have to come down again
@@ -439,14 +447,21 @@ export class Store {
     if (far) {
       const tell = (): void => { if (sent && s === this.far && !this.#shut) { this.onStep('sent', id); this.onSent(id) } }
       // nothing else has to arrive for it to be seen whole: the others are told before looking at the files again
-      const files = refsOf(mine, 'ref', 'cover', 'big'), early = files.every((r) => this.#there.get(id)?.has(r))
+      const files = refsOf(mine, 'ref', 'cover', 'big'), known = this.#there.get(id), early = files.every((r) => known?.files.has(r))
       if (early) tell()
-      await this.#sendFiles(s, mine)
+      // nobody has touched them since they were seen there: what is done next does not wait for looking again
+      const looked = !!still && early && this.together === id && this.clock.now() - (known?.at ?? -Infinity) < LOOKED
+      if (!looked) await this.#sendFiles(s, mine)
       const big = Object.values(mine.objects).filter((f) => !f[DELETED]?.[0]).map((f) => f['big']?.[0]).filter((w) => typeof w === 'string' && this.belongs(id, w)) as string[]
-      if (big.length) await s.large?.hold(id, big)
+      if (big.length && !looked) await s.large?.hold(id, big)
       // changed meanwhile, or not connected any more: the next round will say
-      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#base.set(id, { version, rev }); this.#sure.set(id, this.clock.now()); this.#unsent.delete(id); this.#why.delete(id); this.onSync() }
-      if (s === this.far) this.#there.set(id, new Set(files))
+      if (version !== undefined && s === this.far) {
+        // what is there is what was here at `rev`: true also when something has changed since, and then only that has to leave, without reading everything again
+        this.#base.set(id, { version, rev })
+        if (heard === this.#heard) this.#sure.set(id, this.clock.now())
+      }
+      if (version !== undefined && rev === this.rev(id) && s === this.far) { this.#know(id, version); this.#unsent.delete(id); this.#why.delete(id); this.onSync() }
+      if (s === this.far && !looked) this.#there.set(id, { files: new Set(files), at: this.clock.now() })
       if (!early) tell()
     }
     return news

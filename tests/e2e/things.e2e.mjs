@@ -38,8 +38,8 @@ test('dump: dragged onto the map', async ({ hands, page }) => {
 
 test('dump: the same choices, around the thing', async ({ hands, page }) => {
   await openAll(hands, page); const card = hands.button(DENTIST), choices = page.locator('#around > *')
-  await hands.tap(card); await expect(choices).toHaveText(['Sposta', 'Colora', 'Copia', 'Elimina'])
-  await hands.tap(hands.button('Colora')); await hands.tap(hands.button('Colore 4'))
+  await hands.tap(card); await expect(choices).toHaveText(['Sposta', 'Modifica', 'Copia', 'Elimina'])
+  await hands.tap(hands.button('Modifica')); await hands.tap(hands.button('Colore 4'))
   await hands.hold(card); await expect(choices).toHaveCount(4); await hands.tap(hands.button('Elimina')); expect((await hands.state()).dump).toBe(1)
   await hands.tap(hands.button('Annulla')); expect((await hands.state()).dump).toBe(2)
   await hands.tap(card); await hands.tap(hands.button('Sposta')); await hands.tap(await hands.space('Ricette')); expect((await hands.thing(DENTIST)).in).toBe('Ricette')

@@ -25,7 +25,7 @@ import type { Rect } from './map/pack.ts'
 import { summary } from './map/glimpse.ts'
 import { Opening } from './map/opening.ts'
 import { between, keyOf, MOST, pinsOf, readPoses, type Pin } from './map/pins.ts'
-import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, wear, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
+import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, wear, type Dressed, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
 import { ties } from './map/ties.ts'
 import { transplant, type Place } from './map/transplant.ts'
@@ -33,7 +33,7 @@ import type { Choice, Content, Env } from './ports/content.ts'
 import type { Room } from './ports/hands.ts'
 import type { Language } from './ports/language.ts'
 import type { StorageProvider } from './ports/storage.ts'
-import type { Recipe } from './ports/theme.ts'
+import type { Recipe, Theme } from './ports/theme.ts'
 import { Away } from './ports/viewer.ts'
 import { copied } from './previews/clipboard.ts'
 import { exportAll, importAll } from './core/backup.ts'
@@ -95,7 +95,7 @@ function use(v: View): void { view = v; ({ cam, tiles, root } = v); painter.cam 
 /** Does something in another one, and comes back. */
 function within<T>(v: View, f: () => T): T { const was = view; if (v === was) return f(); use(v); try { return f() } finally { use(was) } }
 
-const images = new Images((doc, ref, far) => (far ? store : store.near).getFile(doc, ref), () => { redraw(); if (lacking.size) showPins(); if (dumpOpen) paintDump() })
+const images = new Images((doc, ref, far) => (far ? store : store.near).getFile(doc, ref), () => { redraw(); if (lacking.size) showPins(); if (dumpOpen) paintDump(); if (!$('look').hidden) paintLook() })
 /** How the storage calls the person whose things are here, the same on all their devices and in every space. It is on the label of this device, so it is known without a network too. */
 let account: string | undefined
 const self = (doc: string): string | undefined => account ?? store.people(doc).find((p) => p.me)?.id
@@ -142,7 +142,7 @@ const painter = new Painter(ctx, cam, env, contentOf)
 let untidy = false
 painter.onBroken = (o, e) => { console.error(`${o.type} ${o.id}`, e); untidy = true; redraw() }
 painter.onNear = (s) => need(s.id)
-painter.wearOf = (o) => (findThing(root, o.id) ?? findBrief(root, o.id))?.s.wear ?? theme
+painter.wearOf = (o) => (findThing(root, o.id) ?? findBrief(root, o.id))?.t.wear ?? (o['theme'] ? looks.of(o['theme']) : theme)
 view.bars = painter.bars = bars
 
 /* ---------- spaces are read when one gets near them: until then, their name and colour are enough ---------- */
@@ -180,7 +180,7 @@ function keepHeads(): void {
     const now = `${store.rev(s.doc)} ${shows}`
     if (summed.get(id) === now && h) continue
     // what is not seen from outside is not written outside either
-    const head: Head = { name, color, ...look, ...(shows && { inside: summary(s, (o) => painter.ratio(o), (o) => painter.contentOf(o).brief?.(o) ?? o) }) }
+    const head: Head = { name, color, ...look, ...(shows && { inside: summary(s, (o, t) => painter.ratio(o, t), (o) => painter.contentOf(o).brief?.(o) ?? o) }) }
     summed.set(id, now)
     if (JSON.stringify(head) !== JSON.stringify(h)) { heads.set(id, head); news = true }
   }
@@ -189,9 +189,11 @@ function keepHeads(): void {
   if (news) drawn(HEADS, () => JSON.stringify(Object.fromEntries(heads))) // otherwise they will be read from the spaces
 }
 
-/** A look given to a space counts for everybody who is in it, unless one has said "my own way": then only those one has given oneself do. */
-const theirs = (s: Space): boolean => { const by = (s.dress as { by?: Json } | null)?.by; return !!s.dress && by !== env.me && (s.people > 1 || store.sealed(s.doc)) }
-const minded = (s: Space): boolean => !theirs(s) || !store.object(MAP, `mine_${s.doc}`)?.['plain']
+/** A look given to a space counts for everybody who is in it, unless one has another only for oneself; `plain` hides those that others have given in there. */
+const byOther = (k: Dressed): boolean => !!k.dress && (k.dress as { by?: Json }).by !== env.me
+const theirs = (k: Dressed, people: number): boolean => byOther(k) && (people > 1 || store.sealed(k.doc))
+/** What is hidden is so also before the storage has said who is in there, and without a connection. */
+const wornBy = (k: Dressed, plain: boolean): Theme | null => { k.worn = k.own === 'around' ? null : k.own ?? (plain && byOther(k) ? null : k.dress); return k.worn ? looks.of(k.worn) : null }
 
 /** The spaces at hand that can be shown now, in order. */
 let pinned: readonly Pin[] = []
@@ -204,7 +206,7 @@ if (!demo) try { tiles.load(localStorage.getItem(TILES) ?? '[]') } catch { /* on
 const tiled = (s: Space = current()): boolean => s.wear.tiles !== null
 /** Is it one that fills the screen when one is in it? Then the view stops on all of it. */
 const fills = (s: Space = current()): boolean => !!s.tile || tiled(s)
-const setting = (): Setting => ({ ...view.area, top: view.pane ? 0 : bars.top, bottom: view.pane ? 0 : bars.bottom, slow: view.moving, small: view.pane, gap: (s) => s.wear.tiles, ratio: (s, i) => painter.ratio(s.things[i]!.o, s.wear), calm: calm() })
+const setting = (): Setting => ({ ...view.area, top: view.pane ? 0 : bars.top, bottom: view.pane ? 0 : bars.bottom, slow: view.moving, small: view.pane, gap: (s) => s.wear.tiles, ratio: (s, i) => painter.ratio(s.things[i]!.o, s.things[i]!.wear), calm: calm() })
 const tiling = (): boolean => [...view.laidOut.values()].includes(true)
 /** One step of those that are moving. The view stays on the one it is in, or is going to. */
 function slide(): void {
@@ -213,7 +215,7 @@ function slide(): void {
   if (s.parent && (s.X !== was.X || s.Y !== was.Y || s.R !== was.R)) cam.follow(was, s, arriving)
 }
 /** How much there is in the place of a pane, after it has been laid. */
-const measureView = (): void => view.measure(fills(view.base), (s, i) => painter.ratio(s.things[i]!.o, s.wear))
+const measureView = (): void => view.measure(fills(view.base), (s, i) => painter.ratio(s.things[i]!.o, s.things[i]!.wear))
 /** Where a space being carried would go between two others, instead of into one. */
 function borderAt(x: number, y: number, moving: ReadonlySet<string>): Border | null {
   const p = painter.spaceAt(view.base, x, y)
@@ -266,7 +268,7 @@ function refresh(): void {
   const { x, y, k } = cam.aim, look = looks.of(store.object(MAP, 'me')?.['theme'] ?? usual), was = root as Space | undefined && painter.spaceAt(view.base, x, y, k)
   if (look !== theme) { theme = look; dress() }
   painter.age++
-  root = view.root = build(store, P.crayons, heads); wear(root, theme, (s) => (minded(s) ? looks.of(s.dress) : null))
+  root = view.root = build(store, P.crayons, heads); wear(root, theme, wornBy)
   keepHeads()
   if (sizing) { const s = findSpace(root, sizing.id); if (s) { if (sizing.size) s.size = sizing.size; else { s.r = sizing.r; place(s) } } }
   const now = new Map([...all(root)].map((s) => [s.id, tiled(s)])), other = [...now].some(([id, on]) => (view.laidOut.get(id) ?? on) !== on); view.laidOut = now
@@ -343,7 +345,7 @@ function compose(): void {
     ctx.globalAlpha = 1
   }
   if (frameOf) { const { x0, y0, x1, y1 } = frameOf; ctx.lineWidth = 3; ctx.strokeStyle = P.chosen; ctx.fillStyle = P.chosen + '22'; ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 14); ctx.fill(); ctx.stroke() }
-  if (editing || home) followWriting()
+  if (editing || home || grownPanel) keepInSight()
   if (flying.length) fly()
   if (pressed && !painter.shape && !sizing) placeActions()
   if (dumpOpen && dumpRev !== store.rev(MAP)) paintDump()
@@ -364,7 +366,7 @@ function showHere(same: boolean): void {
   $('exit').setAttribute('aria-label', words.leaveSpace(s.name || words.unnamed))
   { const b = $('pin'), on = pinned.some((p) => p.id === s.id); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${on ? icons.pinned : icons.pin}</svg>`; b.title = on ? words.unpin : words.pin; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)) }
   if (document.activeElement !== name) { name.value = s.name; name.size = Math.max((s.name || words.unnamed).length, 4) }
-  if (!$('look').hidden) { if (!same) { coloring = null; onlyMe = !!s.mine } paintLook() }
+  if (!$('look').hidden) { if (!same && !home) aimAt(null); paintLook() } else paintPen()
 }
 /** A space seen through a link: says why nothing happens. */
 function onlyLook(doc: string): boolean { if (!store.sealed(doc)) return false; cannot(words.onlyLook); return true }
@@ -374,7 +376,7 @@ function blocked(p: Point | null): boolean { if (dumpOpen) return false; refresh
 const current = (): Space => { refresh(); const v = opening.on ? cam.aim : cam; return painter.spaceAt(view.base, v.x, v.y, v.k) }
 const enter = (s: Space): void => { arrive(); play(null); const k = many && !carrying ? paneFor(s) : s; if (k) goIn(k) }
 /** In the view in use. */
-function goIn(s: Space): void { if (!s.ready) { unreadable.delete(s.id); need(s.id) } if (cam.whole && s.id === view.base.id) cam.go(cam.whole); else cam.enter(s); redraw() }
+function goIn(s: Space): void { home = null; if (!s.ready) { unreadable.delete(s.id); need(s.id) } if (cam.whole && s.id === view.base.id) cam.go(cam.whole); else cam.enter(s); redraw() }
 
 // more than two pixels per point cannot be seen, and costs time and battery: that is `D`
 let first = true
@@ -433,13 +435,13 @@ function spot(s: Space, x: number, y: number, px: number, o?: Obj): Record<strin
   if (!s.spaces[0]?.tile) return at
   if (!s.things.length || !tiles.onTable(s, x, y)) return { ...at, ...beside(s, w) }
   // whole inside it: otherwise all the others would move to make room
-  const q = tiles.room(s), wide = o && s.things.some((t) => t.o.id === o.id) ? Number(o['w']) || w : w, hw = (wide * R) / 2, hh = hw * (o ? painter.ratio(o, s.wear) : 0.6), into = (v: number, low: number, long: number, half: number): number => (long < 2 * half ? low + long / 2 : clamp(v, low + half, low + long - half))
+  const q = tiles.room(s), wide = o && s.things.some((t) => t.o.id === o.id) ? Number(o['w']) || w : w, hw = (wide * R) / 2, hh = hw * (o ? painter.ratio(o) : 0.6), into = (v: number, low: number, long: number, half: number): number => (long < 2 * half ? low + long / 2 : clamp(v, low + half, low + long - half))
   return q ? { ...at, x: (into(x, q.x, q.w, hw) - X) / R, y: (into(y, q.y, q.h, hh) - Y) / R } : at
 }
 /** A free place near the other things of `s`: inside their tile, a little smaller if that is enough to stay there, so that none of the others moves. */
 function beside(s: Space, w: number): Spot {
   const l = s.things, n = l.length || 1, x0 = l.reduce((t, k) => t + k.x, 0) / n, y0 = l.reduce((t, k) => t + k.y, 0) / n, q = tiles.room(s), { X, Y, R } = s.table
-  const free = (x: number, y: number, w: number): boolean => l.every((k) => Math.abs(k.x - x) >= (k.w + w) * 0.52 || Math.abs(k.y - y) >= (k.w * painter.ratio(k.o, s.wear) + w) * 0.52)
+  const free = (x: number, y: number, w: number): boolean => l.every((k) => Math.abs(k.x - x) >= (k.w + w) * 0.52 || Math.abs(k.y - y) >= (k.w * painter.ratio(k.o, k.wear) + w) * 0.52)
   const inside = (x: number, y: number, w: number): boolean => !q || (Math.abs(X + x * R - q.x - q.w / 2) <= (q.w - w * R) / 2 && Math.abs(Y + y * R - q.y - q.h / 2) <= (q.h - w * R) / 2)
   const look = (w: number, ok: (x: number, y: number, w: number) => boolean): Spot | null => { for (let i = 0; i < 900; i++) { const a = i * 0.6, d = i ? w * 0.09 * Math.sqrt(i) : 0, x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d; if (ok(x, y, w) && free(x, y, w)) return { x, y, w } } return null }
   for (const k of q ? [1, 0.85, 0.7, 0.55] : []) { const p = look(w * k, inside); if (p) return p }
@@ -724,6 +726,9 @@ function act(f: () => void): void { press(null); choosing = true; try { asOne(f)
 /** Shows around that thing or space what can be done with it, or takes everything away. */
 function press(id: string | null): void {
   pressed = id
+  pressing(id); paintPen()
+}
+function pressing(id: string | null): void {
   const s = id ? findSpace(root, id) : undefined, f = id && !s ? whole(id) : undefined, circle = s || f ? undefined : pinned.find((p) => keyOf(p.id) === id), pane = many && id === PANE
   offerMore(); row.press(circle?.id ?? null)
   if (circle || pane) { hush(); closeLook(); closeMenu(); painter.choose(null); $('shape').hidden = true; still = performance.now() + 260; if (circle) showAround(nameOf(circle), circleActions(circle)); else showAround(aboutPane(view).name || words.myMap, paneActions(view)); placeActions(); return redraw() }
@@ -740,14 +745,16 @@ function press(id: string | null): void {
 }
 /** Until then buttons are coming out. */
 let still = 0, shown = false
+/** Shared, or only looked at: it goes off my map, and nobody loses it. */
+const onlyOff = (s: Space): boolean => !s.parent!.parent && (s.people > 1 || store.sealed(s.doc))
 function spaceActions(s: Space): Action[] {
-  const locked = store.sealed(s.doc), top = !s.parent!.parent, leave = top && (s.people > 1 || locked)
+  const locked = store.sealed(s.doc), leave = onlyOff(s)
   return [
     { label: words.open, icon: icons.open, act: () => act(() => enter(s)) },
     pinAction(s.id),
-    { label: words.recolor, icon: icons.color, act: () => act(() => openLook(s.id)) },
+    { label: words.edit, icon: icons.editSpace, act: () => act(() => openLook(s.id)) },
     ...(shareable(s) ? [{ label: words.share, icon: icons.share, act: () => act(() => share(s)) }] : []),
-    ...(locked && !top ? [] : [{ label: leave ? words.takeOff : words.remove, icon: icons.remove, danger: true, act: () => act(() => deleteSpace(s)), ...(leave && { full: words.takeOffMyMap }) }]),
+    ...(locked && !leave ? [] : [{ label: leave ? words.takeOff : words.remove, icon: leave ? icons.takeOff : icons.remove, danger: !leave, byKey: true, act: () => act(() => deleteSpace(s)), ...(leave && { full: words.takeOffMyMap }) }]),
   ]
 }
 /** Who can only look does not find what would change it. */
@@ -757,8 +764,9 @@ function thingActions(o: Obj, doc: string): Action[] {
   const list: Action[] = own.map((c) => ({ label: c.label, icon: icons[c.icon], act: () => act(() => c.act?.()), ...(c.href && { href: c.href }) }))
   if (dumped) list.unshift({ label: words.pickUp, icon: icons.move, act: () => act(() => { closeDump(); take(o, doc) }) })
   if (store.sealed(doc)) return list
+  if (!dumped && !own.some((c) => c.icon === 'color')) list.push({ label: words.edit, icon: icons.color, act: () => act(() => openLook(o.id)) })
   if (!dumped && turned(o)) list.push({ label: words.straighten, icon: icons.straight, act: () => { act(() => revise(doc, o.id, { rot: 0 })); refresh(); press(o.id) } })
-  list.push({ label: words.remove, icon: icons.remove, danger: true, act: () => act(() => deleteThing(o, doc)) })
+  list.push({ label: words.remove, icon: icons.remove, danger: true, byKey: true, act: () => act(() => deleteThing(o, doc)) })
   return list
 }
 /** Two taps: the first of its choices, without looking for it. */
@@ -878,11 +886,11 @@ function bringBack(id: string, doc: string, name: string): void {
   if (doc === MAP && store.loaded(id) && !store.sealed(id)) store.change(id, id, { name: store.object(id, id)?.['name'] ?? name }) // another tab may have cleaned it up meanwhile
 }
 function deleteSpace(s: Space): void {
-  const top = !s.parent!.parent, doc = homeOf(s), inside = pathOf(current()).some((k) => k.id === s.id), known = heads.get(s.id)
+  const off = onlyOff(s), doc = homeOf(s), inside = pathOf(current()).some((k) => k.id === s.id), known = heads.get(s.id)
   if (inside) enter(s.parent!)
   need(s.id) // if it comes back, it has to come back whole
   store.remove(doc, s.id)
-  say(top && (s.people > 1 || store.sealed(s.doc)) ? words.takenOffMyMap : words.spaceDeleted)
+  say(off ? words.takenOffMyMap : words.spaceDeleted)
   undoable(() => {
     // until it has been read again, its name is the one it had
     if (known && !heads.has(s.id)) heads.set(s.id, known)
@@ -934,12 +942,20 @@ function born(p: Space, at: Place & { readonly order?: number }, id = newId()): 
 /** In the order they were chosen. `null` while nobody is choosing. */
 let picked: Set<string> | null = null
 const pickable = (id: string): boolean => { const s = findSpace(root, id), f = s ? undefined : findThing(root, id); return s ? !store.sealed(homeOf(s)) : !!f && !store.sealed(f.t.doc) }
+const allOff = (ids: Iterable<string>): boolean => { const l = [...ids]; return !!l.length && l.every((id) => { const s = findSpace(root, id); return !!s && onlyOff(s) }) }
+/** It looks like what it does: with only spaces of others too, none of them is deleted. */
+function paintManyDelete(off: boolean): void {
+  const b = $('manyDelete')
+  if (b.classList.contains('danger') !== off) return
+  b.classList.toggle('danger', !off); b.querySelector('svg')!.innerHTML = off ? icons.takeOff : icons.remove; b.querySelector('span')!.textContent = off ? words.takeOff : words.remove
+  if (off) b.setAttribute('aria-label', words.takeOffMyMap); else b.removeAttribute('aria-label')
+}
 function showMany(): void {
   painter.many = picked ?? new Set()
   const on = !!picked && !held
   $('many').hidden = !on; document.body.classList.toggle('picking', on); showPins()
-  if (picked) { $('manyCount').textContent = words.chosen(picked.size); for (const b of $('manyActions').children as HTMLCollectionOf<HTMLButtonElement>) b.disabled = !picked.size }
-  redraw()
+  if (picked) { $('manyCount').textContent = words.chosen(picked.size); paintManyDelete(allOff(picked)); for (const b of $('manyActions').children as HTMLCollectionOf<HTMLButtonElement>) b.disabled = !picked.size }
+  paintPen(); redraw()
 }
 function startPicking(...ids: readonly string[]): void {
   press(null); closeMenu(); closeLook(); hush()
@@ -963,7 +979,7 @@ function several(ids: Iterable<string>): Several[] {
     const s = findSpace(root, id), f = s ? undefined : findThing(root, id), from = s?.parent ?? f?.s
     if (!from || !pickable(id) || pathOf(from).some((k) => set.has(k.id))) continue
     if (s) out.push({ s, from, o: { id, type: 'space' }, doc: homeOf(s), parent: from.id, at: { x: s.x, y: s.y, w: 2 * s.r, h: 2 * s.r } })
-    else out.push({ s, from, o: f!.t.o, doc: f!.t.doc, parent: from.id, at: { x: f!.t.x, y: f!.t.y, w: f!.t.w, h: f!.t.w * painter.ratio(f!.t.o, f!.s.wear) } })
+    else out.push({ s, from, o: f!.t.o, doc: f!.t.doc, parent: from.id, at: { x: f!.t.x, y: f!.t.y, w: f!.t.w, h: f!.t.w * painter.ratio(f!.t.o, f!.t.wear) } })
   }
   return out.sort((a, b) => Number(a.o['z'] ?? 0) - Number(b.o['z'] ?? 0))
 }
@@ -1026,11 +1042,11 @@ function dropMany(sx: number, sy: number, circle: Target | null): void {
   else void moveMany(all, s, here.x, here.y, wide, s.parent ? 0.8 : Infinity)
 }
 function deleteMany(ids: readonly string[]): void {
-  const all = several(ids)
+  const all = several(ids), off = allOff(all.map((a) => a.o.id))
   stopPicking()
   if (!all.length) return
   asOne(() => { for (const a of all) if (a.s) deleteSpace(a.s); else deleteThing(a.o, a.doc) })
-  say(words.deletedMany(all.length))
+  say(off ? words.takenOffMyMap : words.deletedMany(all.length))
 }
 /** A new space where they were, with all of them inside. One stays outside, to go on tidying up. */
 async function spaceFrom(ids: readonly string[]): Promise<void> {
@@ -1099,6 +1115,7 @@ function lasso(px: number, py: number): Grip {
 }
 $('pickMore').onclick = () => { const id = pressed; if (id) startPicking(id) }
 $('manyStop').onclick = stopPicking
+$('manyEdit').onclick = () => openLook(null)
 $('manyMove').onclick = () => { const l = several(picked!), f = l.at(-1); if (f) take(f.o, f.doc, l.map((a) => a.o.id)) }
 $('manySpace').onclick = () => void spaceFrom([...picked!])
 $('manyDelete').onclick = () => deleteMany([...picked!])
@@ -1116,7 +1133,7 @@ const lacking = new Set<string>()
 const nameOf = (p: Pin): string => (findSpace(root, p.id)?.name ?? heads.get(p.id)?.name) || words.unnamed
 /** One inside another, not read: it is made of what it was the last time. */
 function lone(id: string, doc: string, h: Head): Space | undefined {
-  const s = aside(store, P.crayons, id, doc, h); if (s) { s.wear = h.theme && minded(s) ? looks.of(h.theme) : theme; s.out = theme; for (const k of s.brief?.spaces ?? []) k.wear = k.out = s.wear }
+  const s = aside(store, P.crayons, id, doc, h); if (s) wear(s, wornBy(s, s.plain) ?? theme, wornBy, theme)
   return s
 }
 const row = pinRow({
@@ -1218,7 +1235,7 @@ const pinAction = (id: string): Action => { const on = pinned.some((p) => p.id =
 const circleActions = (p: Pin): Action[] => [
   { label: words.open, icon: icons.open, act: () => go(p.id) },
   { label: words.together, icon: icons.many, act: () => { press(null); void openBeside(p.id) } },
-  { label: words.recolor, icon: icons.color, act: () => { press(null); void pinnedSpace(p.id).then((s) => { if (s) openLook(s.id) }) } },
+  { label: words.edit, icon: icons.editSpace, act: () => { press(null); void pinnedSpace(p.id).then((s) => { if (s) openLook(s.id, keyOf(p.id)) }) } },
   pinAction(p.id),
 ]
 $('pin').onclick = () => { const s = current(); if (s.parent) pinAction(s.id).act() }
@@ -1467,7 +1484,7 @@ function settleOn(dx: number, dy: number): void {
   // closer, but not across two of them
   { const w = g?.hw ?? cam.W / 2, h = g?.hh ?? cam.H / 2, x = Math.max(0, w - cam.W / 2 / cam.k), y = Math.max(0, h - cam.H / 2 / cam.k); const to = { x: clamp(cam.x, s.X - x, s.X + x), y: clamp(cam.y, s.Y - y, s.Y + y), k: cam.k }; if (!cam.still || Math.hypot(to.x - cam.x, to.y - cam.y) * cam.k > 0.5) cam.go(to); redraw() }
 }
-const zoomAt = (f: number, x: number, y: number): void => { home = null; arrive(); closeMenu(); if (many && !fingers.size) { const v = paneAt(x, y); if (!v) return; if (v !== view) { press(null); turnTo(v) } } cam.zoom(f, x, y); push() }
+const zoomAt = (f: number, x: number, y: number): void => { home = null; grownPanel = false; arrive(); closeMenu(); if (many && !fingers.size) { const v = paneAt(x, y); if (!v) return; if (v !== view) { press(null); turnTo(v) } } cam.zoom(f, x, y); push() }
 const idle: Grip = { move() {}, drop() {}, cancel() {} }
 
 gestures(canvas, {
@@ -1515,19 +1532,20 @@ gestures(canvas, {
     if (h) press(h.t?.o.id ?? h.s.id); else openMenu({ x, y })
   },
   hover(x, y) { pointer = { x, y, mouse: true }; if (held) redraw() },
-  pan(dx, dy) { closeMenu(); home = null; const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); push() },
+  pan(dx, dy) { closeMenu(); home = null; grownPanel = false; const f = filling() && !current().parent ? 0.3 : 1; cam.pan(dx * f, dy * f); push() },
   twist() { return pressed ? reshape(pressed) : null },
   glide(x, y) { if (fills()) return; cam.glide(x, y); redraw() },
   rest(dx, dy) { pushed = -Infinity; if (painter.moving) redraw(); settleOn(dx, dy) },
   zoom: zoomAt,
-  tap(x, y) {
+  tap(x, y, at) {
     if (held) return dropAt(x, y)
     const h = painter.hit(view.base, cam.wx(x), cam.wy(y)), on = h ? (h.t?.o.id ?? h.s.id) : null
+    if (!on && !$('look').hidden && !strokes) { lastTap = { x, y, t: -1e9, on }; return finishLook() }
     if (picked || (more && on)) { lastTap = { x, y, t: -1e9, on: null }; if (on) togglePick(on); else if (!more) stopPicking(); return }
-    const now = performance.now(), twice = on === lastTap.on && now - lastTap.t < 380 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24
-    lastTap = { x, y, t: twice || (!h && busy) ? -1e9 : now, on }
+    const twice = on === lastTap.on && at - lastTap.t < 380 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24
+    lastTap = { x, y, t: twice || (!h && busy) ? -1e9 : at, on }
     if (on !== playing) play(null)
-    if (!h) { closeLook(); if (twice) onEmpty('twice', { x, y }); return }
+    if (!h) { if (twice) onEmpty('twice', { x, y }); return }
     if (!h.t) return enter(h.s)
     const { t, s } = h, c = painter.contentOf(t.o), used = c.tap && (!c.waits || playing === on)
     if (used) {
@@ -1549,7 +1567,9 @@ gestures(canvas, {
 let editing: { id: string; doc: string; before: Obj; forget: (() => void) | undefined; all: boolean } | null = null
 /** What the words are for: they get there while they are written, and `end` is when one has finished. */
 let writing: { put(text: string): void; end(text: string): void } | null = null
-/** Where the map was before making room for the sheet. */
+/** What is being coloured may be under the panel, which has just opened or grown. */
+let grownPanel = false
+/** Where the map was before making room for the sheet, or for that panel. */
 let home: { x: number; y: number; k: number } | null = null
 const inline = $<HTMLTextAreaElement>('inline'), byFinger = (): boolean => matchMedia('(pointer: coarse)').matches
 const onSheet = writer($('writer'), inline, $('wrote'), () => { if (editing && many) shelter(); redraw() })
@@ -1564,9 +1584,9 @@ function edit(id: string, forget?: () => void): void {
   writing = { put(text) { store.change(o.doc, id, { text }) }, end: written }
   inline.value = String(o.o['text'] ?? '')
   if (byFinger()) {
-    const { t, s } = findThing(root, id)!
+    const { t } = findThing(root, id)!
     home = many ? null : home ?? { ...cam.aim }; painter.choose(id, calm())
-    onSheet.open({ paper: noteColor(t.o, s.wear), ink: s.wear.css['--map-ink']!, font: s.wear.css['--map-text']! }); shelter()
+    onSheet.open({ paper: noteColor(t.o, t.wear), ink: t.wear.css['--map-ink']!, font: t.wear.css['--map-text']! }); shelter()
     return redraw()
   }
   hide(id); shelter()
@@ -1578,27 +1598,41 @@ function edit(id: string, forget?: () => void): void {
   placeEditor(); inline.focus({ preventScroll: true })
   cam.go({ x: X + t.x * R, y: Y + t.y * R + (box.h * 0.2) / k, k }); redraw()
 }
-/** While writing, and just after. */
-function followWriting(): void {
+/** While writing on the sheet or choosing the look of something from outside, and just after: it must not be under what one is using. The map moves as little as it takes, never nearer or farther, and goes back when it is over. */
+function keepInSight(): void {
   if (editing && onSheet.top === null) return placeEditor()
   if (fingers.size) return
   // what one has touched to finish may have sent it elsewhere
-  if (!editing) { const h = home!, on = cam.still; home = null; if (on && Math.hypot(h.x - cam.x, h.y - cam.y) * cam.k > 1) { cam.go(h); redraw() } return }
-  if (!cam.still || view.moving) return
-  // the note must not be under the sheet: the map moves as little as it takes, and never gets nearer or farther
-  const f = findThing(root, editing.id)
-  if (!f) return
-  const { s, t } = f, { X, Y, R } = s.table, air = 36, w = t.w * R * cam.k + air, h = painter.ratio(t.o, s.wear) * (w - air) + air, x = cam.sx(X + t.x * R) - w / 2, y = cam.sy(Y + t.y * R) - h / 2, { L, T, W, H } = cam
-  const into = (at: number, long: number, a: number, b: number): number => clamp(at, Math.min(a, b - long), Math.max(a, b - long)) - at
-  const to = { x: cam.x - into(x, w, L, L + W) / cam.k, y: cam.y - into(y, h, T + (view.pane ? 0 : bars.top), Math.min(T + H, onSheet.top!)) / cam.k, k: cam.k }, held = view.pane ? cam.held(to) : to
-  if (Math.hypot(held.x - cam.x, held.y - cam.y) * cam.k > 1) { cam.go(held); redraw() }
+  if (!editing && $('look').hidden) { const h = home, on = cam.still && !view.moving && !many; home = null; grownPanel = false; if (h && on && Math.hypot(h.x - cam.x, h.y - cam.y) * cam.k > 1) { cam.go(h); redraw() } return }
+  if (!cam.still || view.moving || (!editing && !grownPanel)) return
+  grownPanel = false
+  const boxes = (editing ? [editing.id] : coloring || picked?.size ? aimed() : []).flatMap((id) => {
+    const f = findThing(root, id), k = f ? undefined : findSpace(root, id)
+    if (!f && !k) return []
+    const { X, Y, R } = f ? f.s.table : k!, w = (f ? f.t.w * R : 2 * (k!.tile?.hw ?? R)) * cam.k, h = (f ? f.t.w * R * painter.ratio(f.t.o, f.t.wear) : 2 * (k!.tile?.hh ?? R)) * cam.k
+    const x = cam.sx(f ? X + f.t.x * R : X), y = cam.sy(f ? Y + f.t.y * R : Y)
+    return [{ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }]
+  }), air = 36, side = (k: 'x0' | 'x1' | 'y0' | 'y1', f: (...n: number[]) => number): number => f(...boxes.map((b) => b[k]))
+  if (!boxes.length) return
+  const x = side('x0', Math.min) - air / 2, y = side('y0', Math.min) - air / 2, w = side('x1', Math.max) + air / 2 - x, h = side('y1', Math.max) + air / 2 - y
+  const { L, T, W, H } = cam, p = $('look').getBoundingClientRect()
+  // the panel of the looks may be only on one side
+  if (!editing && (y + h <= p.top || x + w <= p.left || x >= p.right)) return
+  const low = Math.min(T + H, editing ? onSheet.top! : p.top)
+  let top = T + (view.pane ? 0 : bars.top)
+  // on a low screen there is not enough left under the title: the room between it and the buttons is free too
+  if (!editing && !view.pane && h > low - top && x > $('chip').getBoundingClientRect().right && x + w < corner().x) top = T + bars.top - 76
+  // when there is no room for all of it: of what is being written the end, of anything else the beginning
+  const dy = h > low - top ? (editing ? low - h : top) - y : clamp(y, top, low - h) - y, dx = editing ? clamp(x, Math.min(L, L + W - w), Math.max(L, L + W - w)) - x : 0
+  const to = { x: cam.x - dx / cam.k, y: cam.y - dy / cam.k, k: cam.k }, held = view.pane ? cam.held(to) : to
+  if (Math.hypot(held.x - cam.x, held.y - cam.y) * cam.k > 1) { if (!many) home ??= { ...cam.aim }; cam.go(held); redraw() }
 }
 function placeEditor(): void {
   const f = findThing(root, editing!.id)
   if (!f) return
-  const { s, t } = f, { X, Y, R } = s.table, w = t.w * R * cam.k, h = painter.ratio(t.o, s.wear) * w, x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R), k = w / 250
-  ctx.fillStyle = noteColor(t.o, s.wear); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, w * s.wear.card.round); ctx.fill()
-  for (const v of ['--map-ink', '--map-text']) inline.style.setProperty(v, s.wear.css[v]!)
+  const { s, t } = f, { X, Y, R } = s.table, w = t.w * R * cam.k, h = painter.ratio(t.o, t.wear) * w, x = cam.sx(X + t.x * R), y = cam.sy(Y + t.y * R), k = w / 250
+  ctx.fillStyle = noteColor(t.o, t.wear); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, w * t.wear.card.round); ctx.fill()
+  for (const v of ['--map-ink', '--map-text']) inline.style.setProperty(v, t.wear.css[v]!)
   inline.style.width = 250 * (NOTE.width + 0.03) + 'px'; inline.style.height = (h / k) - 250 * 0.08 + 'px'
   inline.style.transform = `translate(${x - w / 2 + w * NOTE.x}px,${y - h / 2 + w * NOTE.y}px) scale(${k})`
 }
@@ -1610,7 +1644,8 @@ function written(value: string): void {
   else if (!text) { store.change(doc, id, { text: before['text'] ?? '' }); deleteThing(before, doc) } // emptied by mistake, it comes back with its words
   else {
     const fields = isUrl(text) ? fromText(text) : { text: value }
-    store.change(doc, id, fields)
+    // every letter is already there: written again it would only leave again, and what is done next would wait for it
+    if (isUrl(text) || store.object(doc, id)?.['text'] !== value) store.change(doc, id, fields); else store.done(doc)
     if (!forget) undoFields(doc, id, before, fields)
     void postcard(doc, id, fields)
   }
@@ -1796,7 +1831,8 @@ function openMenu(at: Point | null): void {
   if (blocked(at && { x: cam.wx(at.x), y: cam.wy(at.y) })) return
   press(null); closeLook(); hush()
   const p = at && { x: cam.wx(at.x), y: cam.wy(at.y) }, b = $('plus').getBoundingClientRect(), plus = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-  showMenu(entries().map((e) => ({ label: e.label, icon: e.icon, ...(e.full && { full: e.full }), act: () => { closeMenu(); e.add(p); redraw() } })), at ?? { x: plus.x, y: screen.H }, at ?? plus, screen.W, screen.H)
+  // from the + there is no "paste": it is right beside it, and does the same
+  showMenu(entries().filter((e) => at || e.id !== 'paste').map((e) => ({ label: e.label, icon: e.icon, ...(e.full && { full: e.full }), act: () => { closeMenu(); e.add(p); redraw() } })), at ?? { x: plus.x, y: screen.H }, at ?? plus, screen.W, screen.H)
   $('plus').setAttribute('aria-expanded', String(!at)); still = performance.now() + 260; redraw()
 }
 function closeMenu(): void { $('menu').hidden = true; $('plus').setAttribute('aria-expanded', 'false') }
@@ -1836,95 +1872,191 @@ addEventListener('pointercancel', () => { sliding = false })
 
 /* ---------- colour: one for everybody and, if you like, one only for you ---------- */
 
+/** Only for me, or for everybody in there. */
 let onlyMe = false
-/** The space, or the note, being coloured from outside. */
+/** "Edit everything": the whole map, and not what is chosen. */
+let everything = false
+/** What is being changed when it is not the place one is in, nor the several that are chosen: a space, or a card. */
 let coloring: string | null = null
+/** What was chosen when the panel was opened: it is chosen again when it closes. */
+let before: string | null = null
+/** It was opened for the several that are chosen. */
+let bunch = false
 const text = (label: string, act: () => void, pressed?: boolean, cls = ''): HTMLButtonElement => button(label, () => { act(); redraw(); if (!$('look').hidden) paintLook() }, 'text ' + cls, pressed)
-const mine = (s: Space, color: string | null): void => revise(MAP, `mine_${s.id}`, { type: 'mine', color })
+/** What is only mine about a space or a card: on my map, where nobody else reads it. */
+const mine = (id: string, fields: Record<string, Json>): void => revise(MAP, `mine_${id}`, { type: 'mine', ...fields })
+
+/** What the pencil changes: what is chosen or, with nothing chosen, the place one is in. Nothing, on the map: then it is the map. */
+interface Part extends Dressed { readonly id: string; readonly people: number; /** `null` in the dump. */ readonly around: Space | null; readonly s?: Space; readonly o?: Obj; readonly t?: Thing }
+function part(id: string): Part | undefined {
+  const s = findSpace(root, id), f = s ? undefined : findThing(root, id), d = s || f ? undefined : whole(id)
+  if (s?.parent) return { id, doc: s.doc, dress: s.dress, own: s.own, worn: s.worn, people: s.people, around: s.parent, s }
+  if (f) return { id, doc: f.t.doc, dress: f.t.dress, own: f.t.own, worn: f.t.worn, people: f.s.people, around: f.s, o: f.t.o, t: f.t }
+  return d && { id, doc: d.doc, dress: null, own: null, worn: null, people: 1, around: null, o: d.o }
+}
+const aimed = (): string[] => (coloring ? [coloring] : picked?.size ? several(picked).map((a) => a.o.id) : current().parent ? [current().id] : [])
+const parts = (): Part[] => aimed().flatMap((id) => part(id) ?? [])
+/** Who cannot change it for the others can still do it for oneself, if it is a space. */
+const locked = (p: Part): boolean => store.sealed(p.doc)
+/** Those around it, and itself, where the looks given by others are not for me. */
+const plains = (s: Space): Space[] => pathOf(s).filter((k) => k.plain)
+/** Something of it is as only I see it. */
+const mineAlone = (p: Part): boolean => !!p.s && (!!p.s.mine || !!p.own || p.s.shut || (plains(p.s).length > 0 && (theirs(p, p.people) || lentIn(p.s))))
+const withOthers = (l: readonly Part[]): boolean => l.length > 0 && l.every((p) => p.s && (p.people > 1 || locked(p)))
+function aimAt(id: string | null, back: string | null = null): void {
+  coloring = id; before = back; everything = false; bunch = !id && !!picked?.size
+  const l = parts(); onlyMe = withOthers(l) && l.some((p) => locked(p) || mineAlone(p))
+}
+/** What the button in the corner would change now, or is changing: its drawing and its name say it. */
+let drawnPen = ''
+function paintPen(): void {
+  if (!root) return
+  const open = !$('look').hidden, pin = open ? undefined : pinned.find((p) => keyOf(p.id) === pressed), one = open || !pressed || pin ? undefined : editable(pressed)
+  const l = open || !one ? (pin ? [] : parts()) : [one], [p] = l, s = p?.s
+  const icon = pin || (s && l.length === 1) ? icons.editSpace : l.length > 1 ? icons.editMany : p ? icons.color : icons.editMap
+  const name = pin ? words.editNamed(nameOf(pin)) : l.length > 1 ? words.editMany(l.length) : s ? words.editNamed(s.name || words.unnamed) : p ? words.editCard : words.editMap
+  if (drawnPen === name + icon) return
+  drawnPen = name + icon
+  const b = $('crayon'); b.querySelector('svg')!.innerHTML = icon; b.title = name; b.setAttribute('aria-label', name)
+}
+/** A thing that has something the pencil can change. In the dump only a note has: there is nothing around to look different from. */
+function editable(id: string): Part | undefined {
+  const p = part(id)
+  return p && (p.s || (!locked(p) && (p.around || p.o?.type === 'note'))) ? p : undefined
+}
 let painted = ''
 function paintLook(): void {
-  const note = coloring && !findSpace(root, coloring) ? whole(coloring) : undefined
-  if (coloring && !note && !findSpace(root, coloring)) return closeLook()
-  const s = (coloring && findSpace(root, coloring)) || current(), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
+  refresh(); paintPen()
+  const l = parts(), [first] = l, what = $('what'), colors = $('colors'), options = $('options'), keep = colors.scrollLeft
+  if (!strokes && ((coloring && !first) || (bunch && !picked?.size))) return closeLook()
+  // where a space around gives the look, changing the whole map would change nothing in sight
+  const dump = !!first && !first.around, choice = !!first && !dump && l.every((p) => !giver(p.around))
+  if (!choice) everything = false
+  const map = !first || everything, notes = !map && l.every((p) => p.o?.type === 'note'), spaces = map ? [] : l.flatMap((p) => p.s ?? []), all = spaces.length === l.length
   // buttons replaced under a finger lose the tap: they change only when what they show does
-  const now = JSON.stringify([note ? [coloring, note.o['color']] : null, s.id, colorOf(s), s.mine, s.people > 1, s.shut, onlyMe, !!strokes, penColor, sheet(), theme.id, s.wear.id, onlyHere, s.dress, minded(s), look.changing, own()])
+  const now = JSON.stringify([l.map((p) => [p.o ?? [p.id, p.s!.name, colorOf(p.s!), p.s!.mine, p.s!.shut, p.s!.plain], p.dress, p.own, p.worn, p.people, p.o && painter.wearOf(p.o).id, p.o && picturesOf(p.o)]), choice, everything, onlyMe, !!strokes, penColor, sheet(), theme.id, first?.around && lookOf(first.around), look.changing, own()])
   if (now === painted && $('look').querySelector('button')) return
   painted = now
-  const choice = (act: () => void) => () => { act(); paintLook(); redraw() }
-  options.hidden = !strokes && (!!note || !s.parent || (s.people < 2 && !s.wear.inside))
-  // of something seen from outside only the colour: how a place looks is chosen from inside it
-  if (coloring) look.changing = false
-  if (strokes || coloring) $('looks').replaceChildren(); else look.paint($('looks'))
-  colors.hidden = look.changing && !strokes; if (colors.hidden) options.hidden = true
-  if (strokes) {
-    colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(words.crayon(i + 1), theme.tint(c), penColor === c, choice(() => { penColor = c }))))
-    options.replaceChildren(text(words.undoStroke, () => strokes?.pop()), text(words.done, endDrawing, undefined, 'hot last'))
-  } else if (note) colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), painter.wearOf(note.o).tint(c), note.o['color'] === c, choice(() => revise(note.doc, note.o.id, { color: c })))))
-  else if (!s.parent) {
-    colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), theme.tint(c), sheet() === c, choice(() => revise(MAP, 'sheet', { type: 'sheet', color: c })))))
-    options.replaceChildren()
-  } else {
-    colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), s.wear.tint(c), colorOf(s) === c, choice(() => asOne(() => { if (onlyMe || store.sealed(s.doc)) mine(s, c); else { revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s, null) } })))))
-    options.replaceChildren(...(s.people > 1 ? [text(words.forEverybody, () => { onlyMe = false; if (s.mine) mine(s, null) }, !onlyMe), text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []), ...(s.wear.inside ? [text(words.ingredients.closed.name, () => revise(MAP, `mine_${s.id}`, { type: 'mine', closed: s.shut ? null : 'name' }), s.shut)] : []))
-  }
+  const tap = (act: () => void) => () => { act(); paintLook(); redraw() }
+  what.hidden = !!strokes || !choice
+  what.replaceChildren(...(what.hidden ? [] : [false, true].map((v) => {
+    const b = text('', () => { everything = v; look.changing = false }, everything === v), label = v ? words.editEverything : words.editChosen
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${v ? icons.editMap : l.length > 1 ? icons.editMany : first!.s ? icons.editSpace : icons.color}</svg>`; b.append(label); b.setAttribute('aria-label', label)
+    return b
+  })))
+  if (strokes || dump) $('looks').replaceChildren(); else look.paint($('looks'))
+  colors.hidden = !strokes && (look.changing || everything || (!!first && !notes && !all))
+  const same = <T>(v: readonly T[]): T | undefined => (v.every((c) => c === v[0]) ? v[0] : undefined)
+  if (strokes) colors.replaceChildren(...[...P.crayons, '#a5a0b8'].map((c, i) => crayonButton(words.crayon(i + 1), theme.tint(c), penColor === c, tap(() => { penColor = c }))))
+  else if (notes) { const on = same(l.map((p) => p.o!['color'])); colors.replaceChildren(...PAPERS.map((c, i) => crayonButton(words.color(i + 1), painter.wearOf(first!.o!).tint(c), on === c, tap(() => asOne(() => { for (const p of l) revise(p.doc, p.id, { color: c }) }))))) }
+  else if (!first) colors.replaceChildren(...P.sheets.map((c, i) => sheetButton(words.sheet(i + 1), theme.tint(c), sheet() === c, tap(() => revise(MAP, 'sheet', { type: 'sheet', color: c })))))
+  else if (!colors.hidden) { const on = same(spaces.map(colorOf)); colors.replaceChildren(...P.crayons.map((c, i) => crayonButton(words.color(i + 1), spaces[0]!.wear.tint(c), on === c, tap(() => asOne(() => { for (const s of spaces) paintSpace(s, c) }))))) }
+  const others = !map && withOthers(l)
+  options.replaceChildren(...(strokes ? [text(words.undoStroke, () => strokes?.pop()), text(words.done, endDrawing, undefined, 'hot last')] : [
+    ...(others && !l.some(locked) ? [text(words.forEverybody, () => { asOne(() => l.forEach(forAll)); onlyMe = false }, !onlyMe)] : []),
+    ...(others ? [text(words.onlyForMe, () => { onlyMe = true }, onlyMe)] : []),
+    text(words.done, finishLook, undefined, 'hot last'),
+  ]))
   colors.scrollLeft = keep
   // the panel can be tall: what undoes the last choice stays in sight, just above it
   const panel = $('look').getBoundingClientRect(); $('undo').style.setProperty('--over', panel.left < 90 ? `${panel.height + 28}px` : '14px')
   shelter()
+  if ((coloring || picked) && panel.height !== tall) { grownPanel = true; redraw() }
+  tall = panel.height
 }
+/** Who can only look, going back to the colour it was given, has none of one's own. */
+function paintSpace(s: Space, c: string): void {
+  if (onlyMe || store.sealed(s.doc)) return mine(s.id, { color: store.sealed(s.doc) && c === s.color ? null : c })
+  revise(s.doc, s.id, { color: c }, { color: s.color }); if (s.mine) mine(s.id, { color: null })
+}
+/** Nothing of it is only mine any more: I see what the others see. */
+function forAll(p: Part): void {
+  if (p.s?.mine || p.own || p.s?.shut) mine(p.id, { color: null, theme: null, closed: null })
+  if (p.s && mineAlone(p)) for (const k of plains(p.s)) mine(k.id, { plain: null })
+}
+/** How tall the panel was. */
+let tall = 0
 const own = (): Recipe | null => { const o = store.object(MAP, 'me')?.['ownTheme']; return o ? looks.read(o) : null }
 const wearing = (): Recipe => looks.read(store.object(MAP, 'me')?.['theme'] ?? usual)
+/** The look of one of those being changed. "Only the name", chosen for that space before it was a part of its look, still counts. */
+const lookOn = (p: Part): Recipe => { const r = p.worn ? looks.read(p.worn) : p.around ? lookOf(p.around) : wearing(); return p.s?.shut ? { ...r, closed: 'name' } : r }
+const follows = (p: Part): boolean => !p.worn && !p.s?.shut
+/** Gives it that look, or that of what is around it. Hidden only for me, the ones others have given to what is in there are hidden too. */
+function dressUp(p: Part, r: Recipe | null): void {
+  if (p.s && (onlyMe || locked(p))) return mine(p.id, { theme: r ? (r as unknown as Json) : 'around', plain: true, closed: null })
+  if (r || p.dress) revise(p.doc, p.id, { theme: r && ({ ...r, by: env.me } as unknown as Json) })
+  if (p.own || p.s?.shut) mine(p.id, { theme: null, closed: null })
+}
+/** It leaves its own look, so that the one of the whole map shows. What others have chosen is not taken away from them: it is hidden, only for me. */
+function undress(p: Part): void {
+  if (follows(p)) return
+  if (p.dress && (onlyMe || locked(p) || theirs(p, p.people))) return mine(p.id, { theme: 'around', closed: null, ...(p.s && { plain: true }) })
+  if (p.dress) revise(p.doc, p.id, { theme: null })
+  if (p.own || p.s?.shut) mine(p.id, { theme: null, closed: null })
+}
 /** One that the person has made is also kept aside, to find it again after trying others. */
-function wearLook(r: Recipe, made: boolean): void {
-  const theme = r as unknown as Json, to = dressed()
+function wearLook(r: Recipe, made: boolean, change?: Partial<Recipe>): void {
+  const theme = r as unknown as Json, l = parts(), map = !l.length || everything, { radii, colors } = r
   asOne(() => {
-    if (!to) return revise(MAP, 'me', { theme, ...(made && { ownTheme: theme }) })
-    revise(to.doc, to.id, { theme: { ...r, by: env.me } as unknown as Json })
+    if (map) { revise(MAP, 'me', { theme }); l.forEach(undress) }
+    else for (const p of l) dressUp(p, change && l.length > 1 ? { ...lookOn(p), ...(radii && { radii }), ...(colors && { colors }), ...change } : r)
     if (made) revise(MAP, 'me', { ownTheme: theme })
   })
   redraw()
 }
-/** In a space: whether what is chosen is only for it. */
-let onlyHere = false
+/** Changes when a picture arrives, for a card that has one. */
+const picturesOf = (o: Obj): number => (o['ref'] || o['cover'] ? images.arrived : 0)
 /** The one that gives its look to `s`, from the inside out: nobody when it is the look of the map. */
-const giver = (s: Space | null): Space | null => { for (let k = s; k?.parent; k = k.parent) if (k.dress && minded(k)) return k; return null }
-/** The space whose look is being chosen, or `null` for the whole map. */
-const dressed = (): Space | null => { const s = current(); return s.parent && (onlyHere || (s.dress && minded(s))) ? s : giver(s.parent && s) }
-/** Somebody else gave this place its look, and I am looking at it as they made it, or could. */
-const lent = (s: Space): Space | null => { for (let k: Space | null = s; k?.parent; k = k.parent) if (theirs(k)) return k; return null }
-function places(): { label: string; on?: boolean; act: () => void }[] {
-  const s = current()
-  if (!s.parent) return []
-  const sealed = store.sealed(s.doc), from = lent(s), plain = !!from && !minded(from), over = giver(s.parent), has = !!s.dress && minded(s), alone = onlyHere || has || sealed
-  const back = (): void => { if (from && plain) revise(MAP, `mine_${s.doc}`, { type: 'mine', plain: null }) }
-  return [
-    // what others have chosen is not taken away by saying "everywhere": it is covered, for me only, by "my own way"
-    ...(sealed || (from && !over) ? [] : [{ label: over ? words.asIn(over.name || words.unnamed) : words.everywhere, on: !alone && !plain, act: () => asOne(() => { back(); onlyHere = false; if (has) revise(s.doc, s.id, { theme: null }) }) }]),
-    ...(sealed && !from ? [] : [{ label: words.onlyHere, on: alone && !plain, act: () => { back(); onlyHere = true } }]),
-    ...(from ? [
-      { label: words.myWay, on: plain, act: () => { onlyHere = false; if (!plain) revise(MAP, `mine_${s.doc}`, { type: 'mine', plain: true }) } },
-      { label: words.takeIt, act: () => { const { by: _, ...r } = from.dress as Record<string, Json>, theme = looks.read(r) as unknown as Json; revise(MAP, 'me', { theme, ownTheme: theme }); say(words.takenLook) } },
-    ] : []),
-  ]
-}
+const giver = (s: Space | null): Space | null => { for (let k = s; k?.parent; k = k.parent) if (k.worn) return k; return null }
+/** The look of a place, as something in it sees it. */
+const lookOf = (s: Space): Recipe => { const g = giver(s); return g ? looks.read(g.worn) : wearing() }
+/** Somebody else has given a look of its own to a card, or to a space, that is in there. */
+const lentIn = (s: Space): boolean => s.things.some((t) => theirs(t, s.people)) || s.spaces.some((k) => theirs(k, k.people) || lentIn(k))
 const look = lookMenu({
   looks, own,
   ready: themes.list().map((t) => ({ name: t.name!, recipe: themes.ready(t.id)! })),
-  now: () => { const to = dressed(); return to ? (to.dress && minded(to) ? looks.read(to.dress) : ((g) => (g ? looks.read(g.dress) : wearing()))(giver(to.parent))) : wearing() },
-  where: places,
-  fixed: () => { const s = current(); return !!s.parent && store.sealed(s.doc) && !!giver(s) },
+  now: () => { const [p] = parts(); return p && !everything ? lookOn(p) : wearing() },
+  apart() {
+    const l = parts(), [p] = l
+    if (!p?.around || everything) return null
+    // one of each kind: what does not show on one may show on another
+    const cards = [...new Map(l.flatMap((p) => (p.t ? [[p.t.o.type, p.t] as const] : []))).values()].slice(0, 3)
+    return {
+      around: lookOf(p.around), follows: l.every(follows), mixed: l.some((q) => follows(q) !== follows(p) || looks.of(lookOn(q)) !== looks.of(lookOn(p))),
+      follow() { asOne(() => { for (const p of l) if (onlyMe || !follows(p) || p.dress) dressUp(p, null) }); redraw() },
+      ...(cards.length && { card: { key: JSON.stringify(cards.map((t) => [t.o, picturesOf(t.o)])), many: cards.length, draw: (c, r, size, i) => portraitOf(cards[i]!, c, r, size) } }),
+    }
+  },
+  given() {
+    const l = parts(), [p] = l, s = p?.s
+    if (!s || l.length > 1) return null
+    const name = s.name || words.unnamed, { by: _, ...r } = (s.dress ?? {}) as Record<string, Json>, recipe = s.dress ? looks.read(r) : lookOf(s.parent!)
+    if (everything) return theirs(s, s.people) ? { name, recipe, on: false, take: () => { const theme = recipe as unknown as Json; asOne(() => revise(MAP, 'me', { theme, ownTheme: theme })) } } : null
+    // who can only look has no "for everybody" to go back to what everybody sees
+    return locked(p) && (s.dress || lentIn(s)) ? { name, recipe, on: !s.own && !s.shut && !plains(s).length, take: () => asOne(() => { mine(s.id, { theme: null, closed: null }); for (const k of plains(s)) mine(k.id, { plain: null }) }) } : null
+  },
   put: wearLook,
   repaint: () => paintLook(),
   photo: () => $('photo').click(),
-  draw() { closeLook(); shaping = []; canvas.classList.add('pen'); say(words.drawShape, undefined, undefined, { up: true, stay: true }) },
+  draw() { shapeFor = { coloring, before, everything, onlyMe }; closeLook(); shaping = []; canvas.classList.add('pen'); $('dock').hidden = true; $('shapeDock').hidden = false; say(words.drawShape, undefined, undefined, { up: true, stay: true }) },
 })
+/** The card itself, in another look: from close, its first corner, because in a small square it is there that one sees how it ends, its paper and its letters. */
+function portraitOf({ o, doc }: Thing, c: CanvasRenderingContext2D, r: Recipe, size: number): void {
+  const t = looks.of(r), p = new Painter(c, still0, { ...env, me: env.me, theme: t, image: (_, ref, w) => images.get(doc, ref, w * 2, false) }, contentOf), flat = { ...o, rot: 0 }, w = size * 1.7, m = size * 0.14
+  p.thing(flat, m + w / 2, m + (w * p.ratio(flat, t)) / 2, w, false, t)
+}
 /** The line being drawn on the screen, to become the shape of the spaces. */
 let shaping: [number, number][] | null = null
-function stopShaping(): void { shaping = null; canvas.classList.remove('pen'); hush(); redraw() }
+/** What it is for: the panel comes back as it was. */
+let shapeFor: { readonly coloring: string | null; readonly before: string | null; readonly everything: boolean; readonly onlyMe: boolean } | null = null
+function stopShaping(): void { shaping = null; canvas.classList.remove('pen'); $('dock').hidden = false; $('shapeDock').hidden = true; hush(); redraw() }
+/** Without drawing it: nothing has changed, and what was chosen is chosen again. */
+function leaveShaping(): void { stopShaping(); if (shapeFor?.before) press(shapeFor.before) }
+$('shapeDone').onclick = leaveShaping
 function endShaping(): void {
   const radii = looks.shapeOf(shaping ?? []); stopShaping()
+  const f = shapeFor!; openLook(f.coloring, f.before); ({ everything, onlyMe } = f); look.changing = true; paintLook()
   if (radii) look.make({ shape: 'mine', radii }); else cannot(words.shapeTooSmall)
-  openLook(null, true)
 }
 $<HTMLInputElement>('photo').onchange = async (e) => {
   const from = e.target as HTMLInputElement, f = from.files?.[0]; from.value = ''
@@ -1934,18 +2066,26 @@ $<HTMLInputElement>('photo').onchange = async (e) => {
     picture.close(); look.make({ palette: 'photo', colors })
   } catch { failed(words.cannotOpenFile) }
 }
-function closeLook(): void { if ($('look').hidden || strokes) return; coloring = null; look.changing = false; painter.choose(pressed); markDump(); redraw(); $('look').hidden = true; $('dock').hidden = false; $('crayon').setAttribute('aria-expanded', 'false'); shelter() }
+function closeLook(): void {
+  if ($('look').hidden || strokes) return
+  $('look').hidden = true; coloring = before = null; everything = look.changing = false
+  painter.choose(pressed); markDump(); paintPen(); redraw(); $('dock').hidden = false; $('crayon').setAttribute('aria-expanded', 'false'); shelter()
+}
+/** Finished with the pencil: what was chosen is chosen again, as it was. */
+function finishLook(): void { const b = before; closeLook(); if (b) press(b) }
 $('crayon').onclick = () => {
   if (strokes) return endDrawing()
-  if (shaping) return stopShaping()
+  if (shaping) return leaveShaping()
   if (held) letGo()
-  if (!$('look').hidden) return closeLook()
-  stopPicking(); openLook(null)
+  if (!$('look').hidden) return finishLook()
+  const id = pressed, pin = pinned.find((p) => keyOf(p.id) === id)
+  if (pin) return void pinnedSpace(pin.id).then((s) => { if (s) openLook(s.id, id) })
+  openLook(id && editable(id) ? id : null, id)
 }
-function openLook(id: string | null, changing = false): void {
-  closeMenu(); hush(); press(null); coloring = id; look.changing = changing; painted = ''; painter.choose(id, calm()); markDump()
-  onlyMe = !!((id && findSpace(root, id)) || current()).mine; if (!changing) onlyHere = false
-  $('look').hidden = false; $('dock').hidden = true; $('crayon').setAttribute('aria-expanded', 'true'); paintLook()
+/** The panel of the pencil, the same from the corner and from around a thing. `back`: what will be chosen again. */
+function openLook(id: string | null, back = id): void {
+  closeMenu(); hush(); play(null); press(null); look.changing = false; painted = ''; tall = 0; $('looks').replaceChildren(); $('look').hidden = false; aimAt(id, back); painter.choose(id, calm()); markDump()
+  $('dock').hidden = true; $('crayon').setAttribute('aria-expanded', 'true'); paintLook()
 }
 
 /* ---------- drawing ---------- */
@@ -1981,7 +2121,8 @@ function paintDump(): void {
   const shown = list.filter((o) => showAll || page.has(o.id)).map((o) => {
     const b = dumpButton(o.id) ?? newDumpButton(o.id), k = b.querySelector('canvas')!
     k.width = k.height = 260
-    const p = new Painter(k.getContext('2d')!, cam, { ...env, me: env.me, image: (_id, ref, w) => images.get(MAP, ref, w) }, contentOf), h = p.ratio(o)
+    const p = new Painter(k.getContext('2d')!, cam, { ...env, me: env.me, image: (_id, ref, w) => images.get(MAP, ref, w) }, contentOf); p.wearOf = painter.wearOf
+    const h = p.ratio(o)
     p.thing(o, 130, 130, Math.min(236, 236 / h))
     b.setAttribute('aria-label', contentOf(o).describe(o))
     return b
@@ -2009,7 +2150,7 @@ function closeDump(): void { press(null); closeLook(); saveDump(); dumpOpen = fa
 dumpText.onblur = saveDump
 $('toDump').onclick = () => { if (held) return letGo(); stopPicking(); closeMenu(); closeLook(); hush(); press(null); dumpOpen = true; page.clear(); showAll = false; $('dump').hidden = false; paintDump() }
 $('dumpClose').onclick = closeDump
-$('dump').onpointerdown = (e) => { if (!(e.target as Element).closest('#grid button')) { press(null); closeLook() } }
+$('dump').onpointerdown = (e) => { if (!(e.target as Element).closest('#grid button')) { if ($('look').hidden) press(null); else finishLook() } }
 $('dump').onscroll = () => { if (pressed) placeActions() }
 $('dumpAll').onclick = () => { press(null); saveDump(); showAll = !showAll; page.clear(); paintDump() }
 $('dumpPaste').onclick = () => void paste()
@@ -2061,7 +2202,7 @@ const settings: SettingsHost = {
 function changeLanguage(l: Language): void {
   speak(l)
   try { localStorage.setItem(LANGUAGE, l.id) } catch { /* it lasts until the page is closed */ }
-  hush(); fillPage(); closeMenu(); listed = painted = ''; stale = true
+  hush(); fillPage(); closeMenu(); listed = painted = drawnPen = ''; stale = true
   if (here) showHere(true)
   if (!$('settings').hidden) openSettings(settings)
   redraw()
@@ -2105,6 +2246,7 @@ function showFar(): void {
   if (inviting && here?.parent && inviting.id !== here.id) closeInvite()
   // not before the first round: my spaces may be about to arrive, on a new device
   $('findShared').hidden = !far?.sharing?.find || !far.signedIn() || !firstRound
+  offerGuide()
   $('cloud').hidden = !far || !!here?.parent || !remembered() || far.signedIn() || comingBack
 }
 /** The first round with the storage is over: an empty map is really empty. */
@@ -2262,6 +2404,7 @@ $('inviteClose').onclick = () => {
   far!.sharing!.close(id).then(() => { store.setOpen(id, false); closeInvite(); say(words.linkClosedNow) }, (e: unknown) => { $('inviteText').textContent = e instanceof Error ? e.message : String(e) }).finally(() => { b.disabled = false })
 }
 // its page opens only straight from the tap
+$('inviteDone').onclick = closeInvite
 $('inviteDrive').onclick = () => {
   const { id, name } = inviting!
   closeInvite(); far!.sharing!.invite(id, name).then(({ link }) => say(words.shareFolder, words.copyLink, () => sendLink(name, link), { stay: true }), farFailed)
@@ -2350,6 +2493,17 @@ function findShared(): void {
     .then((coming) => { if (!coming && far!.signedIn() && !store.far?.signedIn()) void connected().catch(farFailed) })
 }
 $('findShared').onclick = findShared
+/** How to begin, on a map with nothing on it. With a storage that was connected here it waits for the first round, as the button above: the spaces may be about to arrive. */
+function offerGuide(): void { $('guideOpen').hidden = !firstRound && (() => { try { return !!localStorage.getItem(FAR) } catch { return false } })() }
+/** How it works: a page of small pictures, read only by who asks for it. Its spaces have the names of the example map and the look everybody starts with. */
+async function openGuide(): Promise<void> {
+  closeMenu(); closeInvite(); press(null); hush()
+  // only the fetching can fail for want of a network: what breaks in the page itself must be seen
+  const got = await Promise.all([import('./ui/guide.ts'), language.example()]).catch(() => null)
+  if (!got) return failed(words.openNeedsNetwork)
+  got[0].guide({ theme: looks.of(usual), example: got[1], demo, looks: themes.list().map((t) => (c: CanvasRenderingContext2D, size: number) => looks.portrait(c, themes.ready(t.id)!, size)), storage: !demo && far?.sharing ? storages.list().find((s) => s.id === far!.id)?.name?.() ?? far.id : null })
+}
+$('guideOpen').onclick = $('guideLink').onclick = () => void openGuide()
 async function startFar(): Promise<void> {
   const hash = new URLSearchParams(location.hash.slice(1)), invite = hash.get('invite') ?? keptInvite(), link = hash.get('look')
   const known = ties(store, (id) => watch.link(id))
@@ -2425,7 +2579,7 @@ function reach(): void {
   if (c.asked || !hands || !far?.pass) return
   c.asked = true
   hands().then((h) => {
-    if (company === c && c.asked && !c.room) c.room = h.join({ pass: () => far.pass!(c.id), me: c.me, onHand(x) { if (company === c) guests.put(x) }, onGone: guests.drop, onNews() { if (company === c) void store.heard(c.id) }, onListeners(some) { if (some ? company === c : store.together === c.id) store.together = some ? c.id : null } })
+    if (company === c && c.asked && !c.room) c.room = h.join({ pass: () => far.pass!(c.id), me: c.me, onHand(x) { if (company === c) guests.put(x) }, onGone: guests.drop, onNews() { if (company === c) void store.heard(c.id) }, onListeners(some) { if (some ? company === c : store.together === c.id) { store.together = some ? c.id : null; if (some) void store.meanwhile(c.id) } } })
   }).catch(() => { /* an extra too */ })
 }
 /** A hand is told against the innermost space it is in, where its things lie: each screen may have it elsewhere. Only what is in the shared space counts, whatever the others say. */
@@ -2454,22 +2608,22 @@ addEventListener('keydown', (e) => {
     if (inviting) return closeInvite()
     if (writing) return inline.blur()
     if (!$('settings').hidden) return closeSettings()
+    if (!$('look').hidden && !strokes) return finishLook()
     if (pressed) return press(null)
     if (dumpOpen) return closeDump()
     if (held) return letGo()
     if (picked) return stopPicking()
     if (playing) return play(null)
     if (strokes) return endDrawing()
-    if (shaping) return stopShaping()
+    if (shaping) return leaveShaping()
     if (!$('menu').hidden) return closeMenu()
-    if (!$('look').hidden) return closeLook()
     if (many) return alone()
     return $('exit').click()
   }
   if (!$('settings').hidden || typing()) return
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undoLast() }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !dumpOpen && !held && !strokes) { e.preventDefault(); const s = current(); return startPicking(...s.things.map((t) => t.o.id), ...s.spaces.map((k) => k.id)) }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (picked) deleteMany([...picked]); else if (pressed) $('around').querySelector<HTMLElement>('.danger')?.click(); return }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (picked) deleteMany([...picked]); else if (pressed) $('around').querySelector<HTMLElement>('[data-by-key]')?.click(); return }
   if (startsWriting(e) && !held && !strokes && !shaping) { if (dumpOpen) return dumpText.focus(); closeMenu(); closeLook(); return write(underMouse()) }
   if (dumpOpen) return
   const m = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key]
@@ -2521,19 +2675,20 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !demo) {
   void navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active?.postMessage('fill'))
 }
 
+offerGuide()
 startFar().catch(farFailed)
 void showAbout(settings)
 
-/** Read only: what a test, or a curious person in the console, can know about the map. */
+/** Read only: what a test, or a curious person in the console, can know about the map. It is still moving as long as buttons and menus have not caught up with it, which they do at the next frame. */
 const state = () => {
   refresh()
   const spaces = [], items = []
   for (const s of all(root)) {
     const path = pathOf(s).map((k) => k.name || words.unnamed).join(' / ')
     if (s.parent) spaces.push({ path, name: s.name || words.unnamed, look: s.wear.id, x: cam.sx(s.X), y: cam.sy(s.Y), r: s.R * cam.k, ...(s.tile && { w: 2 * s.tile.hw * cam.k, h: 2 * s.tile.hh * cam.k, size: s.size }), open: painter.openness(s), shows: painter.seen.get(s.id) ?? [], shut: s.shut, shared: s.people > 1, colAll: s.color, colMine: s.mine, seen: colorOf(s), seed: s.seed })
-    for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
+    for (const t of s.things) if (!inHand(t.o.id)) { const { X, Y, R } = s.table, w = t.w * R * cam.k; items.push({ id: t.o.id, in: path, type: t.o.type, look: t.wear.id, text: painter.contentOf(t.o).describe(t.o), x: cam.sx(X + t.x * R), y: cam.sy(Y + t.y * R), w, h: painter.ratio(t.o) * w, o: t.o }) }
   }
-  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: views.some((v) => !v.cam.still) || painter.moving || goingOn() || performance.now() < still || row.moving || (many && grown !== view && !engaged()), held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
+  return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: here !== current() || views.some((v) => !v.cam.still) || painter.moving || goingOn() || performance.now() < still || row.moving || (many && grown !== view && !engaged()), held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
 declare global { interface Window { spaces: { state: typeof state; at: typeof at; panes: () => object[]; many: () => object; flush: () => Promise<void>; /** Only with `?speed`. */ times: () => object } } }
 /** Which space is touched there. */

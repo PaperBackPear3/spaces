@@ -47,12 +47,14 @@ test.describe(() => {
     await look()
     await hands.hold(await hands.emptySpot()); await look()
     await hands.tap(hands.button('Undo')); await look()
-    await hands.tap(hands.button('Color')); await look(); await hands.tap(hands.button('Color'))
-    await hands.tap(await hands.space('Holiday')); await hands.tap(hands.button('Color')); await look(); await hands.tap(hands.button('Color'))
+    const pencil = async () => { await hands.tap(page.locator('#crayon')); await look(); await hands.tap(hands.button('Done')) }
+    await pencil()
+    await hands.tap(await hands.space('Holiday')); await pencil()
     await hands.tap(hands.button('Add')); await hands.tap(hands.button('Draw')); await look(); await hands.tap(hands.button('Done'))
-    await hands.tap(await hands.thing('the right beach')); await look(); await hands.tap(hands.button('Delete')); await look()
+    await hands.tap(await hands.thing('the right beach')); await look(); await pencil(); await hands.tap(hands.button('Delete')); await look()
     await hands.tap(hands.button('Open the dump')); await hands.tap(page.getByRole('button', { name: /^See all/ })); await look(); await hands.tap(hands.button('Close the dump'))
     await hands.tap(page.getByRole('button', { name: PROFILE })); await look()
+    await hands.tap(hands.button('How it works')); await look()
     // words that Italian cannot do without, and English does not have
     const italian = [...seen].filter((s) => s !== 'Italiano' && /[àèéìòù]|\b(il|lo|la|gli|le|un|una|di|da|del|della|che|non|per|con|sono|questo|questa|tuo|tua|tuoi|tocca|spazio|colore|foto|nota|disegno|calendario|annulla|elimina|chiudi|apri|scrivi)\b/i.test(s))
     expect(italian).toEqual([]); expect(seen.size).toBeGreaterThan(60)
