@@ -384,12 +384,6 @@ test('here: my own way, for me only', async ({ person, drive }) => {
   await bea.tap(bea.button('Solo qui')); expect(await lookOf(bea, 'Orto')).toContain('tiles'); await bea.tap(bea.button('Annulla')); expect(await lookOf(bea, 'Orto')).toContain('tempera')
 })
 
-test('here: it says so to who is alone, to who can only look, and in my own way', async ({ person, drive }) => {
-  const anna = await ownSpace(person), says = (who) => expect(who.page.locator('#look p')); await anna.tap(pen(anna)); await anna.tap(anna.button('Solo qui')); await says(anna).toHaveText("Cambia solo «Orto», con quello che c'è dentro. Se lo condividi, lo vedono così anche gli altri"); await anna.tap(anna.button('Ritagli')); await anna.tap(pen(anna)); await sync(anna)
-  const bea = await person('bea', await openLink(anna)); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); await expect.poll(() => lookOf(bea, 'Orto')).toContain('tempera')
-  await bea.tap(pen(bea)); await says(bea).toHaveText("È come l'ha fatto chi te lo mostra. «A modo mio» lo cambia solo per te"); await bea.tap(bea.button('A modo mio')); await says(bea).toHaveText('Vedi «Orto» come il resto della tua mappa, e quello che scegli vale per tutta. Solo per te')
-})
-
 test('here: taking it', async ({ person, drive }) => {
   const { anna, bea } = await together(person, drive, 'pomodori'); await dress(anna, 'Ritagli'); await sync(anna); await sync(bea); await expect.poll(() => lookOf(bea, 'Orto')).toContain('tempera'); const was = (await bea.state()).look
   await bea.tap(pen(bea)); await bea.tap(bea.button('Prendilo')); await expect(bea.page.locator('#toast')).toContainText('anche tuo'); expect((await bea.state()).look).toBe(await lookOf(anna, 'Orto')); await bea.tap(bea.button('Annulla')); expect((await bea.state()).look).toBe(was)

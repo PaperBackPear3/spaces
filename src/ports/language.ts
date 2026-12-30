@@ -35,13 +35,6 @@ export interface Words {
   readonly myWay: string
   readonly takeIt: string
   readonly takenLook: string
-  /** Under those choices, what the one in use means: which places it is for, and who sees it. `space` is its name between quotes, or `thisSpace`. */
-  readonly thisSpace: string
-  readonly everywhereMeans: string
-  asInMeans(space: string, others: boolean): string
-  onlyHereMeans(space: string, others: boolean): string
-  myWayMeans(space: string): string
-  readonly givenMeans: string
   readonly pin: string
   readonly unpin: string
   readonly pinnedSpaces: string

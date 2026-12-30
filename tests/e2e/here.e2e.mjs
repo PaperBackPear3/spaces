@@ -17,20 +17,6 @@ test('here: a look for one space only', { tag: '@layout' }, async ({ hands, page
   await hands.tap(pen(page)); await out(hands); await hands.enter('Idee di Natale'); await hands.tap(pen(page)); await hands.tap(hands.button('Quaderno')); const then = await looks(hands); expect(then[V], 'it keeps its own').toBe(now[V]); expect(then['Idee di Natale']).not.toBe(was['Idee di Natale']); expect(then.Ricette).toBe(then['Idee di Natale'])
 })
 
-const says = (page) => page.locator('#look p')
-test('here: the choice says what it is for, and who sees it', { tag: '@layout' }, async ({ hands, page }) => {
-  await hands.enter(V); await hands.tap(pen(page)); hands.within(1); await expect(says(page)).toHaveText('Cambia tutta la tua mappa. La vedi così solo tu')
-  await hands.tap(hands.button('Solo qui')); await expect(says(page)).toHaveText("Cambia solo «Vacanza», con quello che c'è dentro. Lo vedono così tutti quelli che ci sono")
-  await hands.tap(hands.button('Ritagli')); await hands.tap(pen(page)); await hands.tap(await hands.space(D)); await hands.tap(pen(page)); await expect(says(page)).toHaveText("Cambia «Vacanza» e tutto quello che c'è dentro, anche qui. Lo vedono così tutti quelli che ci sono")
-  // all of it can be read
-  const p = await says(page).evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight, e.offsetHeight]); expect(p[0]).toBeLessThanOrEqual(0); expect(p[1]).toBeLessThanOrEqual(0)
-})
-
-test('here: the words move nothing, and the map stays in sight', { tag: '@layout' }, async ({ hands, page }) => {
-  await hands.enter(V); await hands.tap(pen(page)); const at = async () => { const [a, b] = [await page.locator('#look').boundingBox(), await hands.button('Ritagli').boundingBox()]; return [a.y, a.height, b.y] }, was = await at(), { height } = page.viewportSize()
-  await hands.tap(hands.button('Solo qui')); expect(await at()).toEqual(was); expect(was[0], 'the map is above it').toBeGreaterThan(height * 0.5)
-})
-
 test('here: the place gives the shape, the space what it is made of', { tag: '@layout' }, async ({ hands, page }) => {
   await page.waitForTimeout(300); const s = await hands.space(V), spots = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * 2 * Math.PI; return [0.8, 0.88, 0.96, 1.04, 1.12].map((d) => [s.x + Math.cos(a) * s.r * d, s.y + Math.sin(a) * s.r * d]) }).flat().filter(([x, y]) => x > 2 && y > 80 && x < page.viewportSize().width - 2 && y < page.viewportSize().height - 160)
   const inside = async () => { const l = []; for (const [x, y] of spots) l.push(await page.evaluate(([x, y]) => window.spaces.at(x, y), [x, y])); return l }
@@ -106,5 +92,5 @@ test('here: on a phone held sideways the looks are in sight at once', async ({ h
   await page.setViewportSize({ width: 844, height: 390 }); await page.waitForFunction(() => { const k = document.getElementById('map'); return innerWidth === 844 && k.width > k.height }); await page.waitForTimeout(300); await hands.settle()
   await hands.enter('Vacanza'); await expect.poll(async () => (await hands.state()).here).toBe('Vacanza'); await hands.tap(hands.button('Colore')); const panel = await page.locator('#look').boundingBox()
   for (const name of ['Ovunque', 'Solo qui', 'Pastello', 'Mattonelle']) { const b = await hands.button(name).boundingBox(); expect(b.y + b.height * 0.8, name).toBeLessThan(panel.y + panel.height) }
-  expect(await page.locator('#look p').innerText()).toMatch(/tutta la tua mappa/); const before = (await hands.state()).look; await hands.tap(hands.button('Mattonelle')); expect((await hands.state()).look).not.toBe(before)
+  const before = (await hands.state()).look; await hands.tap(hands.button('Mattonelle')); expect((await hands.state()).look).not.toBe(before)
 })

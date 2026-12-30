@@ -1824,17 +1824,17 @@ const giver = (s: Space | null): Space | null => { for (let k = s; k?.parent; k 
 const dressed = (): Space | null => { const s = current(); return s.parent && (onlyHere || (s.dress && minded(s))) ? s : giver(s.parent && s) }
 /** Somebody else gave this place its look, and I am looking at it as they made it, or could. */
 const lent = (s: Space): Space | null => { for (let k: Space | null = s; k?.parent; k = k.parent) if (theirs(k)) return k; return null }
-function places(): { label: string; on?: boolean; means?: string; act: () => void }[] {
+function places(): { label: string; on?: boolean; act: () => void }[] {
   const s = current()
   if (!s.parent) return []
-  const sealed = store.sealed(s.doc), from = lent(s), plain = !!from && !minded(from), over = giver(s.parent), has = !!s.dress && minded(s), alone = onlyHere || has || sealed, called = (k: Space): string => (k.name ? words.quote(k.name) : words.thisSpace)
+  const sealed = store.sealed(s.doc), from = lent(s), plain = !!from && !minded(from), over = giver(s.parent), has = !!s.dress && minded(s), alone = onlyHere || has || sealed
   const back = (): void => { if (from && plain) revise(MAP, `mine_${s.doc}`, { type: 'mine', plain: null }) }
   return [
     // what others have chosen is not taken away by saying "everywhere": it is covered, for me only, by "my own way"
-    ...(sealed || (from && !over) ? [] : [{ label: over ? words.asIn(over.name || words.unnamed) : words.everywhere, on: !alone && !plain, means: over ? words.asInMeans(called(over), over.people > 1) : words.everywhereMeans, act: () => asOne(() => { back(); onlyHere = false; if (has) revise(s.doc, s.id, { theme: null }) }) }]),
-    ...(sealed && !from ? [] : [{ label: words.onlyHere, on: alone && !plain, means: sealed ? words.givenMeans : words.onlyHereMeans(called(s), s.people > 1), act: () => { back(); onlyHere = true } }]),
+    ...(sealed || (from && !over) ? [] : [{ label: over ? words.asIn(over.name || words.unnamed) : words.everywhere, on: !alone && !plain, act: () => asOne(() => { back(); onlyHere = false; if (has) revise(s.doc, s.id, { theme: null }) }) }]),
+    ...(sealed && !from ? [] : [{ label: words.onlyHere, on: alone && !plain, act: () => { back(); onlyHere = true } }]),
     ...(from ? [
-      { label: words.myWay, on: plain, means: words.myWayMeans(called(from)), act: () => { onlyHere = false; if (!plain) revise(MAP, `mine_${s.doc}`, { type: 'mine', plain: true }) } },
+      { label: words.myWay, on: plain, act: () => { onlyHere = false; if (!plain) revise(MAP, `mine_${s.doc}`, { type: 'mine', plain: true }) } },
       { label: words.takeIt, act: () => { const { by: _, ...r } = from.dress as Record<string, Json>, theme = looks.read(r) as unknown as Json; revise(MAP, 'me', { theme, ownTheme: theme }); say(words.takenLook) } },
     ] : []),
   ]
