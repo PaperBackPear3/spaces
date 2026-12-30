@@ -1,4 +1,4 @@
-# 033 Una cartella sola su Drive
+# 033 Una cartella sola su Drive, e una cosa sola da scegliere
 
 Da fare dopo la 0.8.0.
 
@@ -6,11 +6,17 @@ Da fare dopo la 0.8.0.
 
 Oggi gli spazi privati sono file sciolti nella pagina principale del Drive, e uno spazio ha una cartella sua solo da quando lo si condivide. Una cartella "spaces" tiene tutto insieme ed è più difficile cancellarne un pezzo per sbaglio.
 
+Chi è invitato deve scegliere due file dai nomi tecnici. Scegliere la cartella sarebbe più naturale, ma con il permesso `drive.file` Google dà all'app la cartella e non quello che c'è dentro. Leggerla da soli vorrebbe un permesso su tutto il Drive: no (deciso il 2026-12-30). Quindi la cosa da scegliere diventa una, con il nome dello spazio.
+
 ## Come
 
 - Una cartella "spaces", e dentro una cartella per ogni spazio della mappa, una accanto all'altra.
 - **La cartella "spaces" non si condivide mai**, e la mappa personale nemmeno. Su Drive chi vede una cartella vede anche quello che c'è dentro: si condivide solo la cartella di uno spazio.
 - Uno spazio dentro un altro non ha una cartella sua: sta nel documento dello spazio che lo contiene, come oggi.
+- **Si sceglie una cosa sola.** Nella cartella dello spazio "Vacanza" c'è il file "Vacanza", con tutto tranne le foto: scelto quello, si è dentro.
+- **Le foto a parte, e solo se ci sono.** Stanno in "Vacanza – foto". Chi non lo ha ancora scelto vede al loro posto un riquadro con il tasto "Mostra foto": un tocco apre la finestra di Google su quel file soltanto, una volta per spazio. Lo stesso tasto compare quando chi è invitato vuole aggiungere una foto.
+- Le foto non vanno nello stesso file delle note: Drive vuole il file intero a ogni modifica, e ogni nota diventerebbe lenta.
+- **L'app non sa niente di tutto questo.** Che per le foto serva un altro permesso è un fatto di Drive: lo dice una parte facoltativa di `src/ports/storage.ts` ("le foto di questo spazio si vedono, o vanno chieste", e "chiedile"). Un archivio che non ce l'ha mostra le foto e basta, e il tasto non esiste. Cartelle, nomi dei file e scelta restano in `src/storage/drive`.
 - La cartella non serve a far comparire gli inviti: il permesso `drive.file` non mostra all'app i file condivisi da altri finché la persona non li sceglie ([032](032-find-an-invite.md)).
 
 ## Criteri
@@ -20,8 +26,16 @@ Oggi gli spazi privati sono file sciolti nella pagina principale del Drive, e un
 - [ ] Condividere uno spazio non mostra all'altra persona né gli altri spazi né la mappa → `folder: sharing one space shows only that one`
 - [ ] Uno spazio già condiviso resta aperto alle stesse persone, con lo stesso invito → `folder: who was in stays in`
 - [ ] Chi sposta o rinomina la cartella su Drive non rompe niente → `folder: moved by hand it is still found`
+- [ ] Chi è invitato sceglie una cosa sola, con il nome dello spazio, ed è dentro → `invite: one thing to choose`
+- [ ] Le foto non ancora scelte hanno il tasto "Mostra foto", che le fa comparire tutte; senza foto non si vede nessun tasto → `invite: photos are asked for once, and only if there are any`
+- [ ] Chi non ha ancora scelto le foto non le cancella e non le rovina scrivendo nello spazio → `invite: without the photos nothing of them is lost`
+- [ ] Chi aveva già scelto i due file non deve scegliere niente di nuovo → `invite: who was in has the photos already`
+- [ ] Con un archivio che non chiede niente per le foto il tasto non compare mai → prova unitaria, con l'archivio finto
+- [ ] Nessun nome di cartella o di file di Drive fuori da `src/storage/drive` → `tests/unit/agnostic.test.ts`
 - [ ] Con un Drive vero la cartella si presenta bene → by hand: drive.google.com, dal computer e dal telefono
 
 ## Fuori
 
-Spostare i file degli spazi degli altri: stanno sul Drive di chi li ha creati.
+Spostare i file degli spazi degli altri: stanno sul Drive di chi li ha creati, e non compaiono nella mia cartella "spaces".
+
+Aprire uno spazio da Drive con "Apri con": Google lo permette alle app che chiedono il permesso `drive.install`. Potrebbe togliere anche l'unica scelta rimasta, ma prima va provato con account veri.
