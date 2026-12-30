@@ -106,8 +106,7 @@ const env: Env = {
   /** The same on all my devices once the map is shared between them. */
   get me() { return String(store.object(MAP, 'me')?.['who'] ?? device) },
   mine(id) { const f = findThing(root, id), p = f && self(f.t.doc); return p && p !== env.me ? [p, env.me] : [env.me] },
-  // a move is over with the tap: nobody goes on writing it, and who waits for it is there
-  change(id, fields) { const f = whole(id); if (!f) return; (choosing ? revise : store.change.bind(store))(f.doc, id, fields); store.hurry(f.doc) },
+  change(id, fields) { const f = whole(id); if (f) (choosing ? revise : store.change.bind(store))(f.doc, id, fields) },
   image(id, ref, w) {
     // what is in the hand does not grow with the map
     if (held && inHand(id)) return images.get(whole(id)?.doc ?? held.doc, ref, w * D)
@@ -249,8 +248,12 @@ const PUSH = 90
 let pushed = -Infinity, quiet = 0
 const inMotion = (): boolean => performance.now() - pushed < PUSH || views.some((v) => v.moving || !v.cam.still)
 /** Only with `?speed` in the address: how fast it goes, and the map drawn without stills, to compare. */
-let gauge: ReturnType<typeof import('./ui/speed.ts')['speed']> | undefined, plain = false
-if (new URLSearchParams(location.search).has('speed')) void import('./ui/speed.ts').then(({ speed }) => { gauge = speed((on) => { plain = on; redraw() }) })
+let gauge: ReturnType<typeof import('./ui/speed.ts')['speed']> | undefined, plain = false, times: () => object = () => ({})
+if (new URLSearchParams(location.search).has('speed')) void import('./ui/speed.ts').then(async ({ speed, trips }) => {
+  const t = trips(); times = t.all; gauge = speed((on) => { plain = on; redraw() }, t.text)
+  store.onStep = (step) => { t.step(step); if (step === 'sent' || step === 'shown') gauge!.show() }
+  if (import.meta.env.DEV) (await import('./ui/trail.ts')).trail(store, device, () => company?.id ?? null)
+})
 const push = (): void => { pushed = performance.now(); redraw() }
 
 /** Something is moving by itself. */
@@ -2377,6 +2380,7 @@ function tellSync(): void {
   if (open) showSync(settings)
   if (!store.syncState.busy) { void showAbout(settings); if (open) void showSizes(settings) }
 }
+store.typing = () => writing !== null
 store.onSync = () => { showFar(); tellSync() }
 store.onSent = (id) => { if (company?.id === id) company.room?.news() }
 for (const kind of ['online', 'offline']) addEventListener(kind, () => { tellSync(); if (navigator.onLine) void store.sync() })
@@ -2531,12 +2535,12 @@ const state = () => {
   }
   return { look: theme.id, here: pathOf(current()).map((k) => k.name || words.unnamed).join(' / '), zoom: cam.k, moving: views.some((v) => !v.cam.still) || painter.moving || goingOn() || performance.now() < still || row.moving || (many && grown !== view && !engaged()), held: held ? held.many ? String(held.many.length) : contentOf(held.o).describe(held.o) : null, picked: [...picked ?? []], opening: opening.on, pins: pinned.map((p) => { const c = row.circle(p.id); return { id: p.id, name: nameOf(p), x: c?.x ?? 0, y: c?.y ?? 0, r: c?.r ?? 0 } }), said: row.names, border: carrying ? borderOf(cam.wx(pointer.x), cam.wy(pointer.y))?.p.name ?? null : null, dump: dumped().length, spaces, items, read: [...store.ids()].filter((id) => store.loaded(id)), pictures: images.size }
 }
-declare global { interface Window { spaces: { state: typeof state; at: typeof at; panes: () => object[]; many: () => object; flush: () => Promise<void> } } }
+declare global { interface Window { spaces: { state: typeof state; at: typeof at; panes: () => object[]; many: () => object; flush: () => Promise<void>; /** Only with `?speed`. */ times: () => object } } }
 /** Which space is touched there. */
 const at = (x: number, y: number): string => { const X = cam.wx(x), Y = cam.wy(y), h = painter.hit(view.base, X, Y); return pathOf(h ? h.s : painter.spaceAt(view.base, X, Y)).map((s) => s.name || words.unnamed).join(' / ') }
 /** The same, for each of the panes. */
 const panes = () => { const used = view; return views.map((v) => within(v, () => ({ ...state(), place: v.place && (findSpace(v.root, v.place)?.name ?? ''), on: v === used, box: v.box, end: v.end, whole: cam.whole && { ...cam.whole } }))) }
-window.spaces = { state, at, panes, many: () => ({ many, all: row.all, titles: views.map((v) => { const b = titles.box(v); return b && { x: b.x, y: b.y, w: b.width, h: b.height } }), place: where0 }), flush: () => store.flush() }
+window.spaces = { state, at, panes, many: () => ({ many, all: row.all, titles: views.map((v) => { const b = titles.box(v); return b && { x: b.x, y: b.y, w: b.width, h: b.height } }), place: where0 }), flush: () => store.flush(), times: () => times() }
 
 // several copies can be open at once: while developing, each says which one it is
 if (import.meta.env.DEV) { const v = document.createElement('div'); v.id = 'copy'; v.textContent = `${__VERSION__} dev`; document.body.append(v) }

@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -42,6 +42,13 @@ const realReport: Plugin = {
       if (q.method !== 'POST' || !/^http:\/\/localhost:\d+$/.test(q.headers.origin ?? '')) { a.statusCode = 403; a.end(); return }
       q.on('data', (d: Buffer) => { body += d; if (body.length > 200_000) q.destroy() })
       q.on('end', () => { mkdirSync('.deliveries', { recursive: true }); writeFileSync('.deliveries/real-drive.json', body); a.end() })
+    })
+    // the times of `src/ui/trail.ts`: every window adds its own to the same file
+    s.middlewares.use('/__trail', (q, a) => {
+      let body = ''
+      if (q.method !== 'POST' || !/^http:\/\/localhost:\d+$/.test(q.headers.origin ?? '')) { a.statusCode = 403; a.end(); return }
+      q.on('data', (d: Buffer) => { body += d; if (body.length > 2_000_000) q.destroy() })
+      q.on('end', () => { mkdirSync('.deliveries', { recursive: true }); appendFileSync('.deliveries/trail.jsonl', `${body}\n`); a.end() })
     })
   },
 }

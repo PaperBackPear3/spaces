@@ -23,7 +23,7 @@ async function invites(anna, drive) {
   await anna.tap(await anna.space('Orto')); await anna.tap(anna.button('Condividi')); await anna.page.locator('#inviteEmail').fill('bea@example.com'); await anna.tap(anna.button('Invita')); await expect(toast(anna)).toContainText('Invito mandato')
   const id = (kind) => [...drive.files.values()].find((f) => f.owner === 'anna' && f.appProperties.doc === ORTO && f.appProperties.kind === kind).id; return `#invite=drive.${id('doc')}.${id('pack')}`
 }
-async function enters(bea, link) { await bea.page.goto('about:blank'); await bea.page.goto(new URL('/' + link, bea.site ?? '').href); await bea.settle(); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here).toBe('Orto'); await rounds(bea) }
+async function enters(bea, link) { await bea.page.goto('about:blank'); await bea.page.goto(new URL('/' + link, bea.site ?? '').href); await bea.settle(); await bea.tap(bea.button('Entra')); await expect.poll(async () => (await bea.state()).here, { timeout: 8000 }).toBe('Orto'); await rounds(bea) }
 const beaComes = async (person, site) => { const bea = Object.assign(await person('bea'), { site }); await connect(bea); await rounds(bea); return bea }
 const out = (who) => who.tap(who.page.getByRole('button', { name: /^Esci da Orto/ }))
 const COPY = 'Orto (la mia copia)'

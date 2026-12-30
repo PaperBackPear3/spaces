@@ -98,6 +98,9 @@ export interface Words {
   readonly speedStills: string
   readonly speedPlain: string
   /** Frames a second the screen can show, how many in a hundred came late, the longest wait, and the milliseconds of each: ours, all of it, and all of it in the worst ones. */
+  /** Something of mine has got to the others: from the first change, and how it was spent. In seconds. */
+  speedSent(first: string, wait: string, ask: string, write: string): string
+  speedShown(seconds: string): string
   speed(pace: number, late: number, longest: number, ours: string, whole: string, worst: string): string
 
   /* spaces */

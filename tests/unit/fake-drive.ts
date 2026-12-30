@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import type { Browser, Picked, PickOptions, Token } from '../../src/storage/drive/browser.ts'
 
@@ -67,7 +68,7 @@ export class FakeDrive {
     const people = new Map([[f.owner, 'owner'], ...f.parents.flatMap((p) => [...this.files.get(p)?.shared ?? []]), ...f.shared])
     return {
       id: f.id, name: f.name, mimeType: f.mimeType, createdTime: f.createdTime, trashed: this.#trashed(f), ownedByMe: f.owner === user, isAppAuthorized: f.granted.has(user), capabilities: { canEdit: this.#role(f, user) !== 'reader' }, owners: [{ permissionId: `p-${f.owner}` }],
-      ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}`, size: String(f.content.length) }),
+      ...(f.mimeType !== FOLDER && { headRevisionId: `r${f.rev}`, sha256Checksum: createHash('sha256').update(f.content).digest('hex'), size: String(f.content.length) }),
       webViewLink: `https://drive.google.com/fake/${f.id}`, ...(f.description && { description: f.description }),
       ...(f.owner === user && { parents: f.parents }),
       ...((!this.hideLabels || f.owner === user) && { appProperties: f.appProperties }),

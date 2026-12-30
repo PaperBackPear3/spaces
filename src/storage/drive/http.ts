@@ -22,6 +22,8 @@ export interface DriveFile {
   readonly createdTime: string
   readonly modifiedTime?: string
   readonly headRevisionId?: string
+  /** Of what is inside. Drive does not promise it. */
+  readonly sha256Checksum?: string
   readonly ownedByMe?: boolean
   readonly owners?: readonly { readonly permissionId?: string }[]
   readonly trashed?: boolean
@@ -31,7 +33,7 @@ export interface DriveFile {
   readonly appProperties?: Readonly<Record<string, string>>
   readonly permissions?: readonly { readonly id: string; readonly displayName?: string; readonly type: string; readonly deleted?: boolean }[]
 }
-const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,ownedByMe,owners(permissionId),trashed,parents,webViewLink,description,appProperties,permissions(id,displayName,type,deleted)'
+const FIELDS = 'id,mimeType,size,createdTime,modifiedTime,headRevisionId,sha256Checksum,ownedByMe,owners(permissionId),trashed,parents,webViewLink,description,appProperties,permissions(id,displayName,type,deleted)'
 
 interface Ask { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: Blob | string; slow?: boolean; /** Half of something is an answer too. */ part?: boolean }
 

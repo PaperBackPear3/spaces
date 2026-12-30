@@ -36,7 +36,7 @@ export interface Pace {
   /** …and anyway after this long, for whoever never stops writing. */
   readonly longest: number
   /** The same two, for the document where somebody else is now and hears of it at once. Without them nothing changes. A storage that is asking to slow down takes them away for a while. */
-  readonly together?: { readonly rest: number; readonly longest: number }
+  readonly together?: { readonly rest: number; readonly longest: number; /** For how long, once it has said that nobody else has written, it is believed without asking again. No longer than an answer takes to come and go. */ readonly fresh?: number }
   /** How often to look for news in the document one is in. */
   readonly look: number
   /** How often to look at all of them. Also the longest wait when it keeps refusing. */

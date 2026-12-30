@@ -48,3 +48,12 @@ test('live: with a server of before everything goes on as before', async ({ pers
   await add(bea); await sync(bea); await sync(anna); await expect.poll(() => game(anna)).toBeDefined()
   expect(await bea.page.evaluate(() => window.__sent.filter((m) => m === '["news"]').length)).toBe(0)
 })
+
+test('live: with ?speed it says how long it took to get there, and never what it was', async ({ person, drive }) => {
+  test.setTimeout(90_000); const { anna, bea } = await together({ person, drive }), times = (w) => w.page.evaluate(() => window.spaces.times())
+  for (const w of [anna, bea]) { await w.page.goto('/?speed'); await w.settle(); if ((await w.state()).here !== 'Vacanza') await w.tap(await w.space('Vacanza')); await expect(w.page.locator('#speed')).toBeVisible() }
+  await sync(anna); await sync(bea)
+  await expect(async () => { await anna.tap(anna.button('Aggiungi')); await anna.tap(anna.button('Tris')); await expect.poll(async () => Math.min((await times(bea)).shown.length, (await times(anna)).sent.length), { timeout: 4_000 }).toBeGreaterThan(0) }).toPass({ timeout: 30_000 })
+  const a = await times(anna), b = await times(bea); expect(Object.keys(a.sent[0])).toEqual(['first', 'wait', 'ask', 'write']); for (const n of [...a.sent.flatMap(Object.values), ...b.shown]) expect(Number.isInteger(n) && n >= 0).toBe(true)
+  await expect(anna.page.locator('#speed')).toContainText('Mandato in'); await expect(bea.page.locator('#speed')).toContainText('Arrivato in')
+})

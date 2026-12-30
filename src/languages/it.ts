@@ -73,6 +73,8 @@ export default {
     speedHow: 'Muovi la mappa per qualche secondo',
     speedStills: 'Più leggera mentre si muove (tocca per cambiare)',
     speedPlain: 'Come prima (tocca per cambiare)',
+    speedSent: (first, wait, ask, write) => `Mandato in ${first} s: attesa ${wait}, domanda ${ask}, scrittura ${write}`,
+    speedShown: (s) => `Arrivato in ${s} s da quando l’altra persona l’ha mandato`,
     speed: (pace, late, longest, ours, whole, worst) => `Schermo: ${pace} al secondo. In ritardo: ${late} su 100, attesa più lunga ${longest} ms\nOgnuna: ${ours} ms nostri, ${whole} in tutto, le peggiori ${worst}`,
 
     unnamed: 'da nominare',

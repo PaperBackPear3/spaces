@@ -12,10 +12,11 @@ import { large } from '../../src/storage/drive/large.ts'
 import { session } from '../../src/storage/drive/session.ts'
 import { sharing } from '../../src/storage/drive/sharing.ts'
 import { memory } from '../../src/storage/memory.ts'
+import { space, times } from './times.ts'
 
 speak(it)
 const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId } = import.meta.env
-const $ = (id: string) => document.getElementById(id)!, one = $('one') as HTMLButtonElement, two = $('two') as HTMLButtonElement, three = $('three') as HTMLButtonElement
+const $ = (id: string) => document.getElementById(id)!, one = $('one') as HTMLButtonElement, two = $('two') as HTMLButtonElement, three = $('three') as HTMLButtonElement, four = $('four') as HTMLButtonElement
 const later = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 /** The order of the keys means nothing, and Google changes it. */
 const flat = (x: unknown) => JSON.stringify(x, (_k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)
@@ -167,9 +168,20 @@ async function openly(): Promise<void> {
   await check('Chiudendo il link non si legge più', async () => { await anna.share.close(id); return until('chiusura', async () => await other.watch(link) === null) })
 }
 
+/* ---------- how long it takes ---------- */
+
+async function timed(): Promise<void> {
+  const id = start(anna), doc = space(id), t = times(anna.h, anna.d, doc)
+  await check('Prepara uno spazio di prova', async () => { await anna.d.write(doc); yes(await anna.d.read(id), 'non si rilegge') })
+  await check('Google manda l\'impronta del contenuto', t.sum)
+  let all: string[] = []
+  await check('Scrive e rilegge nove volte', async () => { all = await t.rounds(8, (i) => { $('now').textContent = `Misuro, giro ${i + 1} di 9…` }) })
+  for (const l of all) await check(l, async () => {})
+}
+
 const run = (b: HTMLButtonElement, who: Someone, checks: () => Promise<void>, people: Someone[]) => async () => {
-  one.disabled = two.disabled = three.disabled = true
-  try { await who.s.signIn() } catch (e) { $('now').textContent = clean((e as Error).message); await report(`sign-in failed: ${clean((e as Error).message)}`); b.disabled = three.disabled = false; return }
+  one.disabled = two.disabled = three.disabled = four.disabled = true
+  try { await who.s.signIn() } catch (e) { $('now').textContent = clean((e as Error).message); await report(`sign-in failed: ${clean((e as Error).message)}`); b.disabled = three.disabled = four.disabled = false; return }
   try { await checks() } finally {
     // only what each one owns: a guest removes nothing of the other person
     await check('Pulizia: i file di prova vanno nel cestino', async () => { for (const p of people) await tidy(p); return until('elenco', async () => (await anna.only.list()).length === 0) })
@@ -177,14 +189,15 @@ const run = (b: HTMLButtonElement, who: Someone, checks: () => Promise<void>, pe
   }
   const bad = lines.filter((l) => !l.ok).length
   $('now').textContent = bad ? `Finito: ${bad} da guardare. I risultati sono già sul computer.` : 'Finito, tutto bene. I risultati sono già sul computer.'
-  two.disabled = three.disabled = false; await report('done')
+  two.disabled = three.disabled = four.disabled = false; await report('done')
 }
 if (!clientId || !apiKey || !appId) { $('now').textContent = 'Mancano i valori di Google in .env.local.'; one.disabled = true } else {
   // the script has to be there before the tap, or the browser blocks the window
   one.disabled = true
-  void Promise.all([anna.s.prepare(), bea.s.prepare()]).then(() => { one.disabled = two.disabled = three.disabled = false; void report('ready') }, (e) => { $('now').textContent = String(e); void report(`not ready: ${e}`) })
+  void Promise.all([anna.s.prepare(), bea.s.prepare()]).then(() => { one.disabled = two.disabled = three.disabled = four.disabled = false; void report('ready') }, (e) => { $('now').textContent = String(e); void report(`not ready: ${e}`) })
   one.onclick = run(one, anna, alone, [anna])
   three.onclick = run(three, anna, openly, [anna])
+  four.onclick = run(four, anna, timed, [anna])
   const pair = run(two, bea, together, [anna])
   // one window for each tap: a browser blocks the second one
   two.onclick = () => anna.s.signedIn() ? void pair() : void anna.s.signIn().then(() => { two.textContent = '2. Adesso scegli il secondo account'; $('now').textContent = 'Primo account collegato. Premi ancora il pulsante 2.' }, (e) => { $('now').textContent = clean((e as Error).message) })

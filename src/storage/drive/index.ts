@@ -21,7 +21,7 @@ export interface DriveProvider extends StorageProvider {
  * Google counts the requests of everybody who uses the app together, per minute: a list costs 100, a version 10, a save 60 or, when somebody else has written, 260.
  * Who else is in the space looks every 15 seconds, so sending more often than that would be for nobody: unless our server tells them at once, and then it leaves almost at once.
  */
-const PACE: Pace = { rest: 5_000, longest: 15_000, together: { rest: 400, longest: 4_000 }, look: 15_000, all: 180_000 }
+const PACE: Pace = { rest: 5_000, longest: 15_000, together: { rest: 250, longest: 2_000, fresh: 1_000 }, look: 15_000, all: 180_000 }
 
 /** The person's own Google Drive: only this page and Google. A server of ours, when there is one, is asked only to stay signed in. */
 /** While Drive asks to slow down: as if nobody else were there. */

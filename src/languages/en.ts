@@ -73,6 +73,8 @@ export default {
     speedHow: 'Move the map for a few seconds',
     speedStills: 'Lighter while moving (tap to change)',
     speedPlain: 'As before (tap to change)',
+    speedSent: (first, wait, ask, write) => `Sent in ${first} s: waiting ${wait}, asking ${ask}, writing ${write}`,
+    speedShown: (s) => `Arrived ${s} s after the other person sent it`,
     speed: (pace, late, longest, ours, whole, worst) => `Screen: ${pace} a second. Late: ${late} in 100, longest ${longest} ms\nEach: ${ours} ms ours, ${whole} in all, worst ${worst}`,
 
     unnamed: 'unnamed',

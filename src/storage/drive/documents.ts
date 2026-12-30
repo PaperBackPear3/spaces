@@ -155,8 +155,9 @@ export function documents(http: Http) {
     return g
   }
 
-  async function content(f: DriveFile): Promise<Doc> {
-    const text = await (await http.download(f.id)).text()
+  const content = async (f: DriveFile): Promise<Doc> => parse(await http.download(f.id))
+  async function parse(b: Blob): Promise<Doc> {
+    const text = await b.text()
     let x: unknown
     try { x = JSON.parse(text) } catch (e) { throw new DriveError(words.spaceFileDamaged, { reason: 'broken', cause: new Error((e as Error).name) }) }
     return validate(x)
@@ -262,11 +263,13 @@ export function documents(http: Http) {
     async version(id: string): Promise<Version | null> { const g = await lookup(id); return g?.doc ? version(g) : null },
 
     async read(id: string): Promise<{ doc: Doc; version: Version; theirs?: boolean; own?: () => Promise<Doc> } | null> {
+      // what is inside is asked for together with which version it is, so that one does not wait for the other: that they are the same is said by the sum
+      const file = current(id)?.doc?.id, inside = file ? http.download(file).catch(() => null) : null
       const g = await lookup(id)
       if (!g?.doc) return null
       // taken before the content: if somebody writes in between, the next look finds a newer version
-      const v = version(g)
-      const doc = await content(g.doc), own = oldest(g.all.filter((f) => f.ownedByMe && g.kinds.get(f.id) === 'doc'))
+      const v = version(g), b = await inside, own = oldest(g.all.filter((f) => f.ownedByMe && g.kinds.get(f.id) === 'doc'))
+      const doc = b && g.doc.id === file && await isIt(b, g.doc.sha256Checksum) ? await parse(b) : await content(g.doc)
       if (doc.id !== id) throw new DriveError(words.wrongSpace)
       return { doc, version: v, ...(!g.doc.ownedByMe && { theirs: true, ...(own && { own: () => content(own) }) }) }
     },
@@ -353,6 +356,12 @@ const rev = (f: DriveFile): string => f.headRevisionId ?? f.modifiedTime ?? ''
 
 /** The pack counts too: when an image is overwritten by somebody else, its author has to notice and send it again. */
 const version = (g: Found): Version => `${g.doc ? rev(g.doc) : ''}/${g.pack ? rev(g.pack) : ''}`
+
+/** These bytes are that version. When it cannot be told they are not. */
+async function isIt(b: Blob, sum: string | undefined): Promise<boolean> {
+  if (!sum || !globalThis.crypto?.subtle) return false
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map((x) => x.toString(16).padStart(2, '0')).join('') === sum.toLowerCase()
+}
 
 async function indexSize(b: Blob): Promise<number> {
   const r = pack.readIndex(new Uint8Array(await b.slice(0, 8).arrayBuffer()))

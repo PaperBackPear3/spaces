@@ -128,7 +128,7 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 
 - ✓ [here: in a shared space it says who else is there, elsewhere nobody]
 
-**Quello che fanno gli altri.** Se siamo nello stesso spazio nello stesso momento, con il [server](server.md), una nota o una mossa dell'altra persona compare da sola in un paio di secondi. Senza il server, o con più riquadri aperti, in una ventina [live: a note, and what is changed in it] [live: with a server of before everything goes on as before].
+**Quello che fanno gli altri.** Se siamo nello stesso spazio nello stesso momento, con il [server](server.md), una nota o una mossa dell'altra persona compare da sola in due o tre secondi, anche mentre la sta ancora scrivendo. Senza il server, o con più riquadri aperti, in una ventina [live: a note, and what is changed in it] [live: with a server of before everything goes on as before].
 
 **Giocare.** Un gioco si prende e si sposta come tutto il resto, senza fare mosse per sbaglio. Con **Gioca** i tocchi diventano mosse, e un bordo lo mostra; finisce toccando altrove, con Esc o uscendo. Appena aggiunto, o dopo Rigioca, si gioca subito [games: a tap picks it up, and only Play makes taps into moves].
 
