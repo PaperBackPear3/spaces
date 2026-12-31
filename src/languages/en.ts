@@ -288,6 +288,8 @@ export default {
     newIn: (version) => `What’s new in version ${version}`,
     sourceCode: 'Code, AGPL 3.0 licence',
     otherLicences: 'Other licences',
+    privacy: 'Privacy',
+    terms: 'Terms',
 
     cannotSave: 'I can’t save here: if you close, you lose what you did',
     deviceUnreadable: 'I can’t read the data on this device: reload the page',

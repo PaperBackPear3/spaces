@@ -4,6 +4,11 @@
 
 [In English](#whats-new) · [apri l'app](https://paperbackpear3.github.io/spaces/)
 
+## 0.10.1 · 2026-12-31
+
+- Un’icona nuova: un giardino di piastrelle
+- In fondo alle impostazioni ci sono la pagina sulla privacy e i termini di servizio
+
 ## 0.10.0 · 2026-12-31
 
 - Claude, ChatGPT e altri agenti possono entrare nei tuoi spazi, se lo vuoi tu: copia l’indirizzo dal profilo, dallo all’agente ed entra con Google
@@ -132,6 +137,11 @@
 ---
 
 # What's new
+
+## 0.10.1 · 2026-12-31
+
+- A new icon: a garden made of tiles
+- At the bottom of the settings there are the privacy page and the terms of service
 
 ## 0.10.0 · 2026-12-31
 

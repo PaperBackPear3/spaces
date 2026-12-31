@@ -366,6 +366,8 @@ export interface Words {
   readonly newIn: (version: string) => string
   readonly sourceCode: string
   readonly otherLicences: string
+  readonly privacy: string
+  readonly terms: string
 
   /* saving and documents */
   readonly cannotSave: string

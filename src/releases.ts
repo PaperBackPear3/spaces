@@ -6,6 +6,13 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.10.1', date: '2026-12-31',
+    notes: {
+      it: ['Un’icona nuova: un giardino di piastrelle', 'In fondo alle impostazioni ci sono la pagina sulla privacy e i termini di servizio'],
+      en: ['A new icon: a garden made of tiles', 'At the bottom of the settings there are the privacy page and the terms of service'],
+    },
+  },
+  {
     version: '0.10.0', date: '2026-12-31',
     notes: {
       it: [

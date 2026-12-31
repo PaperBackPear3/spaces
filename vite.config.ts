@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite'
 /** Tells the offline worker which files the build produced. Not the libraries of the readers: those are saved the first time they are used. */
 const fileList: Plugin = {
   name: 'file-list',
-  generateBundle(_o, bundle) { this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify(['manifest.webmanifest', 'icon.svg', ...Object.keys(bundle).filter((f) => f.startsWith('assets/'))]) }) },
+  generateBundle(_o, bundle) { this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify(['manifest.webmanifest', 'icon.svg', 'icon-small.svg', ...Object.keys(bundle).filter((f) => f.startsWith('assets/'))]) }) },
 }
 /** Scripts, and what they need, taken as they are from a package: only `src/readers/libraries.ts` does it. The fonts of the page are not. */
 const LIBRARY = /node_modules\/.*\.(js|mjs|wasm|pfb)$/

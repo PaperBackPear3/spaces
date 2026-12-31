@@ -88,6 +88,8 @@ export function openSettings(host: SettingsHost): void {
   const link = $<HTMLAnchorElement>('demoLink')
   link.href = host.demo ? './' : '?demo'; link.textContent = host.demo ? words.backToMyMap : words.exampleMap
   $('version').textContent = words.newIn(__VERSION__)
+  // each page has both languages in it
+  for (const id of ['privacy', 'terms']) $<HTMLAnchorElement>(id).href = `${id}.html#${language.id}`
   // read only by who opens this page, so the list of versions can grow without weighing on the map
   void import('../releases.ts').then(({ releases }) => $('news').replaceChildren(...newsIn(releases[0]!, language.id).map((n) => { const li = document.createElement('li'); li.textContent = n; return li })), () => {})
   page.hidden = false

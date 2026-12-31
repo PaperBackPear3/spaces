@@ -288,6 +288,8 @@ export default {
     newIn: (version) => `Novità della versione ${version}`,
     sourceCode: 'Codice, licenza AGPL 3.0',
     otherLicences: 'Altre licenze',
+    privacy: 'Privacy',
+    terms: 'Termini',
 
     cannotSave: 'Qui non posso salvare: se chiudi, perdi quello che hai fatto',
     deviceUnreadable: 'Non riesco a leggere i dati su questo dispositivo: ricarica la pagina',
