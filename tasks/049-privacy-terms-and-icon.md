@@ -9,6 +9,7 @@ Per aprire Google Drive a tutti, Google chiede una pagina sulla privacy e una co
 - [ ] Dalle impostazioni si arriva a privacy e termini, nella lingua scelta, e dicono chi se ne occupa → `about: privacy and terms are one tap from the settings, in the chosen language`
 - [ ] L'icona è una sola in tutte le misure, e quella piccola è più semplice → `about: the icon is there in every size it is asked for`
 - [ ] L'icona si riconosce nella scheda del browser e sulla schermata del telefono → by hand: sul sito, dopo la pubblicazione
+- [ ] Il link mandato in una chat mostra il nome sulle stesse piastrelle → by hand: dopo la pubblicazione, mandandolo a se stessi
 
 ## Fuori
 
