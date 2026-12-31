@@ -3,10 +3,11 @@ import { test as base, expect } from '@playwright/test'
 import { FakeDrive } from '../unit/fake-drive.ts'
 import { Hands } from './hands.mjs'
 
+/* As Google's own, each of the two scripts works whichever comes first. */
 /** The window ticks every file it lists, or those whose name matches `window.__tick`; with `window.__empty` it is closed. `window.__windows` is what each one listed. */
-const SIGN_IN = `google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: async () => o.callback({ ...await __token(), scope: o.scope }) }) } }, picker: null }`
-export const PICKER = `gapi = { load: (n, o) => o.callback() }
-google.picker = { ViewId: {}, DocsViewMode: {}, Feature: {}, Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
+const SIGN_IN = `(globalThis.google ??= {}).accounts = { oauth2: { initTokenClient: (o) => ({ requestAccessToken: async () => o.callback({ ...await __token(), scope: o.scope }) }) } }`
+export const PICKER = `gapi = { load: (n, o) => o.callback() };
+(globalThis.google ??= {}).picker = { ViewId: {}, DocsViewMode: {}, Feature: {}, Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
   DocsView: class { constructor() { this.o = {} } setFileIds(ids) { this.o.ids = ids.split(','); return this } setMode() { return this } setMimeTypes(t) { this.o.types = t.split(','); return this } setOwnedByMe(me) { this.o.mine = me; return this } setIncludeFolders() { return this } setParent(f) { this.o.folder = f; return this } },
   PickerBuilder: class { constructor() { return new Proxy(this, { get: (t, k, me) => k === 'addView' ? (v) => (t.v ??= v, me) : k === 'setCallback' ? (f) => (t.f = f, me) : k === 'build' ? () => ({ setVisible: async () => { const l = await __shown(t.v.o); (window.__windows ??= []).push(l.map((d) => d.name)); const docs = window.__empty ? [] : l.filter((d) => (window.__tick ?? /./).test(d.name)); if (!docs.length) return t.f({ action: 'cancel' }); await __grant(docs.map((d) => d.id)); t.f({ action: 'picked', docs }) } }) : () => me }) } } }`
 

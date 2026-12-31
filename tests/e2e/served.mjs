@@ -7,9 +7,9 @@ import { FakeDrive } from '../unit/fake-drive.ts'
 import { Hands } from './hands.mjs'
 import { PICKER, sync } from './people.mjs'
 
-const SIGN_IN = `google = { accounts: { oauth2: {
+const SIGN_IN = `(globalThis.google ??= {}).accounts = { oauth2: {
   initTokenClient: (o) => ({ requestAccessToken: async (more) => { __window(more?.prompt === 'select_account' ? 'token, which account' : 'token'); o.callback({ ...await __token(), scope: o.scope }) } }),
-  initCodeClient: (o) => ({ requestCode: async () => { __window(o.select_account ? 'code, which account' : 'code'); o.callback({ code: await __code(), scope: o.scope }) } }) } }, picker: null }`
+  initCodeClient: (o) => ({ requestCode: async () => { __window(o.select_account ? 'code, which account' : 'code'); o.callback({ code: await __code(), scope: o.scope }) } }) } }`
 
 export const test = base.extend({
   drive: async ({}, use) => use(new FakeDrive()),
