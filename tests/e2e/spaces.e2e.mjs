@@ -111,7 +111,7 @@ test('no: what lives in a shared space does not leave it, and says why', async (
 
 test('no: what breaks says so', async ({ hands, page }) => {
   await page.evaluate(() => { navigator.clipboard.read = () => Promise.reject(new Error('no')) }); await hands.tap(page.locator('#paste')); await expect(page.locator('#toast.no b')).toHaveText('Non si può')
-  await page.locator('#file').setInputFiles({ name: 'rotta.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') }); await expect(page.locator('#toast.no b')).toHaveText('Non ci sono riuscito')
+  await page.locator('#file').setInputFiles({ name: 'rotta.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') }); await expect(page.locator('#toast.no b')).toHaveText('Non ha funzionato')
   // an ordinary line after it is ordinary again
   await hands.hold(await hands.thing('Ricette') ?? await hands.space('Ricette')); await hands.tap(page.locator('#around').getByRole('button', { name: /mappa/ })); await expect(page.locator('#toast.no')).toHaveCount(0)
 })

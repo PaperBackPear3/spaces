@@ -155,7 +155,7 @@ export interface Words {
   /** Drawn on a card, one line each: at most about 18 letters. */
   readonly needsNewer: readonly string[]
   readonly cannotShow: readonly string[]
-  unknownThing(type: string): string
+  readonly unknownThing: string
   readonly brokenThing: string
 
   /* colours and drawing */

@@ -224,7 +224,7 @@ test('one owner: where two accounts were already mixed nobody is let in without 
   // nothing is lost by who wants it: a copy, and then it can be put back
   const [copy] = await Promise.all([anna.page.waitForEvent('download'), anna.tap(anna.button('Scarica una copia'))]), path = await copy.path()
   await anna.tap(drop(anna)); await anna.page.waitForTimeout(650); await reopens(anna, () => anna.tap(anna.button('Tocca ancora per eliminarle'))); await arrives(anna, 'anna'); await expect(line(anna)).toHaveText(SYNCED)
-  const [chooser] = await Promise.all([anna.page.waitForEvent('filechooser'), anna.tap(anna.button('Riprendi una copia'))]); await chooser.setFiles(path); await expect(toast(anna)).toContainText('Copia ripresa'); await rounds(anna); expect(words(drive, 'anna')).toContain('basilico'); expect(driveOf(drive, 'bea')).toEqual(beas)
+  const [chooser] = await Promise.all([anna.page.waitForEvent('filechooser'), anna.tap(anna.button('Carica una copia'))]); await chooser.setFiles(path); await expect(toast(anna)).toContainText('Copia caricata'); await rounds(anna); expect(words(drive, 'anna')).toContain('basilico'); expect(driveOf(drive, 'bea')).toEqual(beas)
 })
 
 test('one owner: closed halfway, it ends at the next opening', async ({ person, drive, baseURL }) => {

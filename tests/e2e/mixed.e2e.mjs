@@ -32,7 +32,7 @@ test('mixed: the real invite works, and only what is written from then on reache
   test.setTimeout(60_000); const { anna, device } = await mixed(person, drive), bea = await beaComes(person, site); expect(await names(bea.page)).toEqual(['Orto', 'Viaggi'])
   // written when it was only hers
   await bea.tap(await bea.space('Orto')); await writes(bea, 'segreto'); await rounds(bea); await out(bea); expect(words(drive, 'bea')).toContain('segreto')
-  await enters(bea, await invites(anna, drive)); await expect(toast(bea)).toContainText('in una copia tua')
+  await enters(bea, await invites(anna, drive)); await expect(toast(bea)).toContainText('in una copia che vedi solo tu')
   await writes(bea, 'insalata'); await rounds(bea); await rounds(anna); expect(words(drive, 'anna')).toContain('insalata'); expect(words(drive, 'anna')).not.toContain('segreto'); expect(JSON.stringify((await docs(anna.page))[ORTO])).toContain('insalata')
   // nothing is lost: it is in a space only hers, whole
   expect(JSON.stringify((await docs(bea.page))[ORTO])).not.toContain('segreto'); expect(await names(bea.page)).toEqual(['Orto', COPY, 'Viaggi']); const copy = Object.entries(await docs(bea.page)).find(([, d]) => JSON.stringify(d).includes('segreto')); expect(JSON.stringify(copy[1])).toContain('pomodori')

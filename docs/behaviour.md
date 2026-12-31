@@ -26,7 +26,7 @@ Segni: **✓** è così oggi nell'app. **0.5** è deciso o proposto per la 0.5 e
 
 **Il cestino e il rosso** ci sono solo per quello che si elimina davvero. Togliere dalla mia mappa uno spazio condiviso, che agli altri resta, ha un'icona sua [one way: the bin and the red are only for what is deleted].
 
-**Quando non si può.** Una scheda chiara dice "Non si può" e sotto il motivo, con il nome di quello che si stava spostando. Se ci si ferma sopra il posto sbagliato lo dice prima di lasciare. Quello che non può stare lì torna piano dov'era. Se invece qualcosa si è rotto, il titolo è "Non ci sono riuscito" [no: a shared space over another one says why, before and after] [no: what breaks says so].
+**Quando non si può.** Una scheda chiara dice "Non si può" e sotto il motivo, con il nome di quello che si stava spostando. Se ci si ferma sopra il posto sbagliato lo dice prima di lasciare. Quello che non può stare lì torna piano dov'era. Se invece qualcosa si è rotto, il titolo è "Non ha funzionato" [no: a shared space over another one says why, before and after] [no: what breaks says so].
 
 Due conseguenze:
 - Niente si muove da sotto il dito: se qualcosa deve cambiare misura o posto, aspetta la fine del gesto.
@@ -39,8 +39,8 @@ Due conseguenze:
 | **Spazio** | Entra | Entra | Apri · Fissa (se lo è già: Sgancia) · Modifica · Condividi · Elimina (se è condiviso, o solo da guardare: Togli) |
 | **Nota** | Azioni | Scrive | Scrivi · Modifica · Copia · Elimina |
 | **Link** | Azioni | Apre il sito | Apri · Copia · Modifica · Elimina |
-| **Foto** | Azioni. Se è ancora da chiedere, la chiede | Avvicina | Avvicina · Scarica · Modifica · Elimina |
-| **Disegno** | Azioni | Avvicina | Avvicina · Modifica · Elimina |
+| **Foto** | Azioni. Se è ancora da chiedere, la chiede | Zoom | Zoom · Scarica · Modifica · Elimina |
+| **Disegno** | Azioni | Zoom | Zoom · Modifica · Elimina |
 | **File** | Azioni | Lo apre a tutto schermo. Se non si sa leggere, lo scarica | Apri (se si sa leggere) · Scarica · Modifica · Elimina |
 | **File grande**, sopra i 10 MB | Azioni | Apre la pagina di Drive dove sta | Apri · Modifica · Elimina |
 | **Gioco** | Azioni. Dopo **Gioca**, fa la mossa | Gioca | Gioca · Rigioca · Modifica · Elimina |
@@ -81,7 +81,7 @@ La mappa non si avvicina e non si allontana. Si sposta solo se la nota finirebbe
 
 ## Più cose insieme
 
-Da una cosa scelta, **Scegli altre** in basso. Da lì in poi:
+Da una cosa selezionata, **Scegline altre** in basso. Da lì in poi:
 
 | Gesto | Cosa fa |
 |---|---|
@@ -121,7 +121,7 @@ Muovere la mappa ed entrare e uscire dagli spazi non perde la scelta. Un solo An
 | **Titolo** dello spazio in cui sei | Cambia il nome | Una cosa tenuta ferma sopra esce dallo spazio |
 | **Freccia** accanto al titolo | Esce | |
 | **Matita** | Modifica quello che è scelto o, se non è scelto niente, il posto in cui sei: vedi [La matita](#mattonelle-e-aspetti) | |
-| **Condividi** | Un campo per l'email: Invio manda l'invito, per modificare. "Copia il link" lascia solo guardare | "Chiudi il link", se è aperto |
+| **Condividi** | Un campo per l'email: Invio manda l'invito, per modificare. "Copia il link" lascia solo guardare | "Disattiva il link", se è aperto |
 | **Profilo** | Impostazioni | |
 | **Agenda**, sotto il profilo, quando c'è qualcosa | Apre le cose da fare e i giorni di tutti gli spazi. Il numero dice quante aspettano me, in ritardo o per oggi | |
 | **Entra in uno spazio condiviso**, sulla mappa vuota di chi è collegato, e nelle impostazioni | Si scelgono i file dello spazio tra quelli condivisi da altri, e si entra | |
@@ -223,7 +223,7 @@ I passi: creare uno spazio, dargli un nome, uscire e rientrare, una nota con il 
 
 **Impostazioni.** Si scorre, si tocca, il testo si seleziona. Non ci sono gesti nascosti. "I tuoi spazi" è un elenco da leggere: per ogni spazio dice quanto occupa, con chi è condiviso e se è sincronizzato. Il titolo dice quanto occupano tutti insieme.
 
-Da sette spazi in su si vedono la mappa e i primi cinque: quelli non ancora sincronizzati, poi quelli da un link chiuso, poi i più grandi. "Mostra tutti (23)" apre gli altri lì sotto, e lo stesso tasto li richiude. Se uno di quelli nascosti ha un problema lo dice il tasto. L'ordine si decide quando si apre la pagina: mentre si legge non si sposta niente.
+Da sette spazi in su si vedono la mappa e i primi cinque: quelli non ancora sincronizzati, poi quelli con il link disattivato, poi i più grandi. "Mostra tutti (23)" apre gli altri lì sotto, e lo stesso tasto li richiude. Se uno di quelli nascosti ha un problema lo dice il tasto. L'ordine si decide quando si apre la pagina: mentre si legge non si sposta niente.
 
 - ✓ [your spaces: a few stay as they are] [your spaces: many are folded, and one line opens and closes them] [your spaces: first the ones with a problem, then the largest] [your spaces: a problem among the folded ones shows from outside] [your spaces: folded ones with the keyboard and a screen reader]
 
@@ -286,7 +286,7 @@ Un permesso che finisce da solo non toglie niente. Un invito aperto prima si rit
 Da un fissato all'altro lo spazio nuovo si apre da dove lo hai toccato e copre quello di prima, che resta fermo sotto. Dura 0,65 secondi, parte e si ferma piano. Un altro tocco a metà cambia direzione senza aspettare; un tocco sulla mappa fa arrivare subito. Chi ha chiesto al dispositivo meno movimento vede una dissolvenza.
 
 - ✓ Tra i fissati [pins: it opens out of its circle] [pins: another tap on the way changes the destination] [pins: a touch during the jump is already there] [pins: with less movement it only fades]
-- Aprendo e chiudendo Insieme i riquadri scivolano al loro posto, con lo stesso tempo.
+- Aprendo e chiudendo Affianca i riquadri scivolano al loro posto, con lo stesso tempo.
 - Entrando e uscendo dalla mappa ci si avvicina e ci si allontana, come sempre.
 
 ## Fissati
@@ -315,9 +315,9 @@ Un tondo in basso **è lo spazio**, solo più a portata di mano. Quindi risponde
 |---|---|
 | Un tocco | Entra, alla profondità in cui l'avevi lasciato. Se ci sei già, torna alla porta |
 | Due tocchi | Entra |
-| Tieni premuto, o tasto destro | Apri · Insieme · Modifica · **Sgancia** |
+| Tieni premuto, o tasto destro | Apri · Affianca · Modifica · **Sgancia** |
 | Trascina lungo la riga | Cambia l'ordine |
-| Trascina sulla mappa | Si apre accanto a quello che stai guardando: vedi [Insieme](#insieme) |
+| Trascina sulla mappa | Si apre accanto a quello che stai guardando: vedi [Affianca](#affianca) |
 | Lascia una cosa o uno spazio sopra | Ci entra. Fermandosi sopra, si apre |
 | Lascia uno spazio tra due tondi | Lo fissa lì; lo spazio sulla mappa non si sposta |
 | Lascia più cose scelte | Sopra un tondo entrano tutte. Tra due tondi si fissano gli spazi, il resto torna dov'era |
@@ -330,7 +330,7 @@ Da un tondo non si elimina mai lo spazio: si toglie solo il tondo. Lo spazio res
 - ✓ [pins: a tap goes back where I was] [pins: holding shows what can be done] [pins: dragged along the row, the order changes] [pins: dropped on a circle, it goes in] [pins: a space dropped on a circle goes in, unless it cannot] [pins: a space between two circles is pinned there] [pins: thrown away, only the circle goes] [pins: with the keyboard]
 - ✓ Con più cose scelte [pins: several dropped on a circle go in] [pins: several spaces between two circles are pinned] [pins: while choosing, a circle goes there] [pins: a circle is dragged alone] [pins: undone together]
 
-## Insieme
+## Affianca
 
 Più spazi sullo schermo nello stesso momento. Ogni riquadro **è la mappa**, solo più piccola: dentro valgono tutti i gesti di sempre, dal primo tocco.
 
@@ -354,7 +354,7 @@ Aprendoli, e quando cambiano misura, si vede tutto quello che c'è dentro. Mentr
 |---|---|
 | Un tocco | Il riquadro cresce |
 | Due tocchi | Resta solo quello, a tutto schermo |
-| Tieni premuto, o tasto destro | Da solo · Fissa o Sgancia · Chiudi |
+| Tieni premuto, o tasto destro | Solo questo · Fissa o Sgancia · Chiudi |
 | Trascina | Lo scambia di posto con un altro |
 | Lancia | Lo chiude |
 
@@ -385,16 +385,16 @@ Esc, o di nuovo il tasto accanto ai tondi: resta solo il riquadro in cui stavi l
 
 | Nel pannello, dall'alto | Cosa fa |
 |---|---|
-| **Modifica selezionato** | Colore e aspetto di quello che è scelto. Si apre sempre così |
+| **Modifica la selezione** | Colore e aspetto di quello che è scelto. Si apre sempre così |
 | **Modifica tutto** | L'aspetto di tutta la mia mappa. Quello che è scelto lascia il suo, così il cambio si vede. Un solo Annulla |
 | I colori | Di quello che è scelto; sulla mappa, il foglio |
-| **Come intorno** | Toglie l'aspetto: torna a essere come il posto in cui sta, che può averne uno suo |
+| **Come il resto** | Toglie l'aspetto: torna a essere come il posto in cui sta, che può averne uno suo |
 | Gli aspetti | Una scheda cambia da sola, e si vedono solo gli aspetti che su di lei si distinguono. Uno spazio cambia con quello che c'è dentro; quello che dentro ha un aspetto suo lo tiene |
 | **Modifica**, tra gli aspetti | Le parti di un aspetto. Su una scheda solo colori, bordo e lettere |
 | **Per tutti**, **Solo per me** | Solo per uno spazio condiviso, per il colore e per l'aspetto. "Per tutti" toglie anche quello che era solo mio |
 | **Fatto** | Chiude. Anche un tocco sul vuoto, la matita, Esc |
 
-- "Modifica selezionato" e "Modifica tutto" non ci sono sulla mappa senza niente di scelto, e nemmeno dove l'aspetto lo dà uno spazio attorno: lì "tutto" non si vedrebbe. Toccarli non cambia niente.
+- "Modifica la selezione" e "Modifica tutto" non ci sono sulla mappa senza niente di scelto, e nemmeno dove l'aspetto lo dà uno spazio attorno: lì "tutto" non si vedrebbe. Toccarli non cambia niente.
 - "Solo per me" con un aspetto nasconde anche quelli che altri hanno dato alle cose lì dentro.
 - "Modifica tutto" non toglie mai l'aspetto che ha dato un altro: smetto di vederlo solo io.
 - L'aspetto che un altro ha dato a uno spazio si prende per tutta la mappa: è tra quelli di "Modifica tutto", con il nome dello spazio.

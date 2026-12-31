@@ -30,7 +30,7 @@ async function together(d = new FakeDrive()) {
 
 test('an invite to a file that says it is a space of mine is refused, and mine stays mine', async () => {
   const d = new FakeDrive(), anna = await seat(d, 'anna'), id = newId(); await anna.write(say(id, 'vero')); const invite = await twin(d, 'carla', id, 'anna')
-  await assert.rejects(anna.sharing.accept(invite), /altro file/)
+  await assert.rejects(anna.sharing.accept(invite), /apre un’altra copia/)
   // she has chosen the files in Google's window, so from now on the app sees them: at the next visit too
   for (const s of [anna, await seat(d, 'anna')]) { await s.list(); await s.write(say(id, 'segreto')); await s.putFile(id, newId(), new Blob(['foto segreta'])); }
   assert.ok(has(file(d, 'anna'), 'segreto')); for (const f of filesOf(d, 'carla')) assert.ok(!has(f, 'segret'), `${f.appProperties['kind']} of Carla`)
@@ -38,7 +38,7 @@ test('an invite to a file that says it is a space of mine is refused, and mine s
 
 test('nor can a third person take the place of who made a space I am in', async () => {
   const { d, bruno, id } = await together(), invite = await twin(d, 'carla', id, 'bruno'); await bruno.list()
-  await assert.rejects(bruno.sharing.accept(invite), /altro file/); await bruno.list(); await bruno.write(say(id, 'segreto')); await bruno.putFile(id, newId(), new Blob(['foto segreta']))
+  await assert.rejects(bruno.sharing.accept(invite), /apre un’altra copia/); await bruno.list(); await bruno.write(say(id, 'segreto')); await bruno.putFile(id, newId(), new Blob(['foto segreta']))
   assert.ok(has(file(d, 'anna'), 'segreto')); assert.ok(has(file(d, 'anna', 'pack'), 'foto segreta')); for (const f of filesOf(d, 'carla')) assert.ok(!has(f, 'segret'))
 })
 
@@ -61,7 +61,7 @@ const noneOf = (d: FakeDrive, user: string, text: string) => { for (const f of f
 
 for (const hidden of [false, true]) test(`which file it is follows me on another device, ${hidden ? 'also when labels do not reach others' : 'and a refused one stays refused'}`, async () => {
   const d = Object.assign(new FakeDrive(), { hideLabels: hidden }), { bruno, id } = await together(d), one = await device(d, 'bruno', bruno); await one.round()
-  await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /altro file/)
+  await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /apre un’altra copia/)
   const other = await device(d, 'bruno'); await other.round(); assert.equal(textIn(other.s, id), 'vero')
   await other.say(id, 'segreto'); assert.ok(has(file(d, 'anna'), 'segreto')); noneOf(d, 'carla', 'segreto'); assert.deepEqual(other.errors, [])
 })
@@ -69,7 +69,7 @@ for (const hidden of [false, true]) test(`which file it is follows me on another
 test('a refused invite changes nothing, here or there', async () => {
   const d = new FakeDrive(), one = await device(d, 'anna'), id = newId(); await one.say(id, 'vero'); await one.round(); const invite = await twin(d, 'carla', id, 'anna')
   const look = () => JSON.stringify([one.s.doc('map'), one.s.doc(id), filesOf(d, 'anna').map((f) => [f.id, f.rev, f.trashed, f.parents, f.appProperties])]), before = look()
-  await assert.rejects(one.far.sharing.accept(invite), /altro file/); assert.equal(look(), before)
+  await assert.rejects(one.far.sharing.accept(invite), /apre un’altra copia/); assert.equal(look(), before)
   await one.round(); assert.equal(textIn(one.s, id), 'vero'); assert.equal(look(), before)
 })
 
@@ -78,28 +78,28 @@ test('through Google’s page on iPhone it is refused the same way', async () =>
   const phone = Object.assign(new FakeBrowser(d, 'anna'), { apple: true }); void drive(CONFIG, phone).sharing.accept(invite).catch(() => {})
   const q = new URL(phone.left[0]!).searchParams; for (const f of q.get('file_ids')!.split(',')) d.grant(f, 'anna')
   phone.url += `#access_token=${d.token('anna').value}&expires_in=3600&scope=${encodeURIComponent(q.get('scope')!)}&state=${q.get('state')}`
-  const back = drive(CONFIG, phone); await assert.rejects(back.finishRedirect(), /altro file/)
+  const back = drive(CONFIG, phone); await assert.rejects(back.finishRedirect(), /apre un’altra copia/)
   await back.write(say(id, 'segreto')); assert.ok(has(file(d, 'anna'), 'segreto')); noneOf(d, 'carla', 'segreto')
 })
 
 test('nor with the right file and somebody else’s pictures', async () => {
   const { d, anna, bruno, id, invite } = await together(), fake = await twin(d, 'carla', id, 'bruno'), mixed = [...invite.split('.').slice(0, 2), fake.split('.')[2]].join('.')
   d.grant(fake.split('.')[2]!, 'bruno') // chosen in some other way: from now on the app sees it
-  await assert.rejects(bruno.sharing.accept(mixed), /altro file/); await bruno.putFile(id, newId(), new Blob(['foto segreta'])); noneOf(d, 'carla', 'foto segreta'); assert.equal((await anna.listFiles(id)).length, 1)
+  await assert.rejects(bruno.sharing.accept(mixed), /apre un’altra copia/); await bruno.putFile(id, newId(), new Blob(['foto segreta'])); noneOf(d, 'carla', 'foto segreta'); assert.equal((await anna.listFiles(id)).length, 1)
 })
 
 test('the same invite again is always good, and so is a space given back by who made it', async () => {
   const { d, anna, bruno, id, invite } = await together(); assert.deepEqual(await bruno.sharing.accept(invite), { id }); assert.deepEqual(await (await seat(d, 'bruno')).sharing.accept(invite), { id })
   await anna.remove(id); await bruno.list(); await anna.write(say(id, 'di nuovo')); const { link, page } = await anna.sharing.invite(id, 'Diario'); d.share(page.split('/').pop()!, 'bruno')
   // while hers is gone nobody else may give it
-  await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /altro file/)
+  await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /apre un’altra copia/)
   assert.deepEqual(await bruno.sharing.accept(code(link)), { id }); await bruno.write(say(id, 'segreto')); assert.ok(filesOf(d, 'anna').some((f) => !f.trashed && has(f, 'segreto'))); noneOf(d, 'carla', 'segreto')
 })
 
 test('two strangers with the same space, and nothing written down: neither gets anything', async () => {
   const { d, bruno, id } = await together(); await bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')).catch(() => {})
   const s = await seat(d, 'bruno'); assert.ok((await s.list()).find((e) => e.id === id)!.unsure)
-  await assert.rejects(s.write(say(id, 'segreto')), /Due persone/); for (const u of ['anna', 'carla']) noneOf(d, u, 'segreto')
+  await assert.rejects(s.write(say(id, 'segreto')), /due versioni, di due persone/); for (const u of ['anna', 'carla']) noneOf(d, u, 'segreto')
 })
 
 test('my map is never a file somebody else can open, whatever is written on it', async () => {
@@ -116,25 +116,25 @@ test('a copy received from somebody cannot say that their file is a space of min
 })
 
 test('when the space of somebody is gone, what I write in it goes in a file of mine, not in that of a stranger', async () => {
-  const { d, anna, bruno, id } = await together(); await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /altro file/)
+  const { d, anna, bruno, id } = await together(); await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /apre un’altra copia/)
   await anna.remove(id); await bruno.list(); await bruno.write(say(id, 'segreto')); await bruno.putFile(id, newId(), new Blob(['foto segreta'])); noneOf(d, 'carla', 'segret'); assert.ok(has(file(d, 'bruno'), 'segreto'))
 })
 
 test('a second file is refused even from who made the first, as long as the first is there', async () => {
   const { d, bruno, id } = await together(), invite = await twin(d, 'carla', id, 'bruno'), second = filesOf(d, 'carla'); for (const f of second) f.owner = 'anna'
-  await assert.rejects(bruno.sharing.accept(invite), /altro file/); await bruno.write(say(id, 'segreto')); for (const f of second) assert.ok(!has(f, 'segreto'))
+  await assert.rejects(bruno.sharing.accept(invite), /apre un’altra copia/); await bruno.write(say(id, 'segreto')); for (const f of second) assert.ok(!has(f, 'segreto'))
 })
 
 test('a space I only look at can become one I am in, but only the same one', async () => {
   const d = new FakeDrive(), anna = await seat(d, 'anna'), id = newId(); await anna.write(say(id, 'vero')); const { link, page } = await anna.sharing.invite(id, 'Diario'); d.share(page.split('/').pop()!, 'bruno')
   const s = new Store(memory(), new Clock('bruno')), bruno = await seat(d, 'bruno'); await s.open('map'); bruno.ties!.use(ties(s, (x) => (x === id ? code(link) : undefined)))
-  await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /altro file/); assert.deepEqual(await bruno.sharing.accept(code(link)), { id })
+  await assert.rejects(bruno.sharing.accept(await twin(d, 'carla', id, 'bruno')), /apre un’altra copia/); assert.deepEqual(await bruno.sharing.accept(code(link)), { id })
 })
 
 test('the file of a space I am in cannot turn into another space', async () => {
   const { d, bruno, id, invite } = await together(), to = newId()
   for (const f of filesOf(d, 'anna').filter((f) => f.appProperties['doc'] === id)) { f.content = new TextEncoder().encode(Buffer.from(f.content).toString('latin1').replaceAll(id, to)); f.rev += 1000 }
-  await assert.rejects(bruno.sharing.accept(invite), /altro file/); assert.ok(!(await bruno.list()).some((e) => e.id === to))
+  await assert.rejects(bruno.sharing.accept(invite), /apre un’altra copia/); assert.ok(!(await bruno.list()).some((e) => e.id === to))
 })
 
 test('as long as my map cannot be read, a space that is not certain is not touched', async () => {

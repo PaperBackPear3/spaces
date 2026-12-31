@@ -72,7 +72,7 @@ test('glimpse: opening it, each flies to its place', { tag: '@layout' }, async (
 
 test('glimpse: choosing takes the space, not what shows', { tag: '@layout' }, async ({ hands, page }) => {
   await wear(hands, 'Ritagli'); const { width, height } = page.viewportSize(), top = async () => (await hands.state()).spaces.filter((k) => !k.path.includes(' / '))
-  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Scegli altre')); const one = (await hands.state()).picked; expect(one.length).toBe(1)
+  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Scegline altre')); const one = (await hands.state()).picked; expect(one.length).toBe(1)
   await hands.tap((await shows(hands, 'Spazio con Marco'))[0]); const two = (await hands.state()).picked; expect(two.length).toBe(2)
   const things = new Set((await hands.state()).items.map((i) => i.id)); expect(two.some((id) => things.has(id))).toBe(false)
   const from = await hands.emptySpot(); await hands.drag(from, [{ x: width - 8, y: height * 0.7 }]); const all = (await hands.state()).picked, caught = (await top()).filter((k) => k.x > from.x && k.x < width - 8 && k.y > from.y && k.y < height * 0.7)
@@ -85,7 +85,7 @@ test('glimpse: it follows what changes', async ({ hands }) => {
     await hands.enter('Idee di Natale'); await hands.tap(await hands.thing(n.text)); await hands.tap(hands.button('Elimina')); await out(hands); await expect.poll(ids).not.toContain(n.id)
     await hands.tap(hands.button('Annulla')); await expect.poll(ids).toEqual(was)
     // several together, into another space
-    await hands.enter('Idee di Natale'); await hands.hold(await hands.thing(n.text)); await hands.tap(hands.button('Scegli altre')); for (const i of (await hands.state()).items.filter((i) => i.in === 'Idee di Natale' && i.id !== n.id)) await hands.tap(i)
+    await hands.enter('Idee di Natale'); await hands.hold(await hands.thing(n.text)); await hands.tap(hands.button('Scegline altre')); for (const i of (await hands.state()).items.filter((i) => i.in === 'Idee di Natale' && i.id !== n.id)) await hands.tap(i)
     await hands.tap(hands.button('Sposta')); await out(hands); const c = await hands.space('Cozzaglia'); await hands.tap({ x: c.x, y: c.y - (c.h ?? c.r) * 0.1 })
     await expect.poll(ids).toEqual([]); await hands.tap(hands.button('Annulla')); await expect.poll(async () => (await ids()).length).toBe(was.length); await hands.page.keyboard.press('Escape')
     while ((await hands.state()).here) await out(hands)
@@ -103,7 +103,7 @@ test('glimpse: only the name, when asked', { tag: '@layout' }, async ({ fresh, p
   // and the other way round
   await fresh.enter('Regali'); await fresh.tap(crayon); await part(fresh, 'Modifica'); await part(fresh, 'Si vede dentro'); await fresh.tap(crayon); await out(fresh); expect((await shows(fresh, 'Regali')).length).toBe(1)
   // as around it again, it goes with all the others
-  await fresh.enter('Regali'); await wear(fresh, 'Come intorno'); await out(fresh); await wear(fresh, 'Pastello'); expect(await shows(fresh, 'Orto')).toEqual([]); expect(await written(page)).not.toMatch(/bici|pomodori/)
+  await fresh.enter('Regali'); await wear(fresh, 'Come il resto'); await out(fresh); await wear(fresh, 'Pastello'); expect(await shows(fresh, 'Orto')).toEqual([]); expect(await written(page)).not.toMatch(/bici|pomodori/)
 })
 
 test('glimpse: one taken away leaves nothing written', async ({ fresh, page }) => {

@@ -37,8 +37,8 @@ test('failures: a thing that cannot be drawn is still there, and the rest is dra
   // the colour of the note, drawn after the broken thing: near its bottom right corner, where there is no text
   const colour = async () => { const n = await hands.thing('nota Cinque'); return page.evaluate(({ x, y }) => { const c = document.getElementById('map'), k = c.width / innerWidth; return [...c.getContext('2d').getImageData(x * k, y * k, 1, 1).data.slice(0, 3)] }, { x: n.x + n.w * 0.46, y: n.y + n.h * 0.44 }) }
   await expect.poll(colour).toEqual([255, 239, 184])
-  await hands.tap(await hands.thing('contenuto rovinato')); await hands.tap(hands.button('Elimina'))
-  expect(await hands.thing('contenuto rovinato')).toBeUndefined()
+  await hands.tap(await hands.thing('contenuto danneggiato')); await hands.tap(hands.button('Elimina'))
+  expect(await hands.thing('contenuto danneggiato')).toBeUndefined()
 })
 
 test('failures: a note of 40,000 letters without a space opens like any other', async ({ visit, page }) => {

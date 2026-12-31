@@ -426,7 +426,7 @@ test('find: closing the window, or a file that is not ours, brings nothing in', 
   const { d, bruno } = await shared(); bruno.browser.choose = () => null
   assert.equal(await bruno.s.sharing.find!(), null)
   const f = kindOf(d, 'doc')[0]!; d.files.set('recipe-0000001', { ...f, id: 'recipe-0000001', name: 'ricetta.json', owner: 'carla', parents: ['root-carla'], appProperties: {}, content: new TextEncoder().encode('{"torta":1}'), shared: new Map([['bruno', 'writer']]), granted: new Set(['carla']) })
-  bruno.browser.choose = () => ['recipe-0000001']; await assert.rejects(bruno.s.sharing.find!(), /non è di uno spazio/); assert.deepEqual(await bruno.s.list(), [])
+  bruno.browser.choose = () => ['recipe-0000001']; await assert.rejects(bruno.s.sharing.find!(), /non è uno spazio/); assert.deepEqual(await bruno.s.list(), [])
 })
 
 test('find: two files of different spaces lead to one, never to a mix', async () => {

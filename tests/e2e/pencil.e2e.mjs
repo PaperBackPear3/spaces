@@ -54,7 +54,7 @@ test('pencil: its icon and its name say what it will change', L, async ({ hands,
   await says('Modifica la mappa'); seen.push(await icon()); await hands.hold(await hands.space(V)); await says('Modifica «Vacanza»'); const space = await icon(); await page.keyboard.press('Escape'); await says('Modifica la mappa')
   await hands.enter(V); await says('Modifica «Vacanza»'); expect(await icon()).toBe(space); seen.push(space)
   await hands.tap(await hands.thing(NOTE)); await says('Modifica questa scheda'); seen.push(await icon()); await hands.tap(pen(page)); await says('Modifica questa scheda'); await hands.tap(pen(page)); await page.keyboard.press('Escape')
-  await several(hands, () => hands.thing(NOTE), () => thing(hands, LONG)); await says('Modifica le 2 cose scelte'); seen.push(await icon()); expect(new Set(seen).size).toBe(4)
+  await several(hands, () => hands.thing(NOTE), () => thing(hands, LONG)); await says('Modifica le 2 cose selezionate'); seen.push(await icon()); expect(new Set(seen).size).toBe(4)
   await page.keyboard.press('Escape'); await says('Modifica «Vacanza»'); const b = await pen(page).boundingBox(); expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44)
 })
 
@@ -74,7 +74,7 @@ test('pencil: the same panel from both doors, and one word', async ({ hands, pag
 })
 
 test('pencil: what, colours, looks, who, and one way to finish', L, async ({ hands, page }) => {
-  await hands.enter(V); await hands.tap(pen(page)); await expect(what(page)).toHaveText(['Modifica selezionato', 'Modifica tutto']); await expect(page.locator('#options button')).toHaveText(['Per tutti', 'Solo per me', 'Fatto']); await expect(looks(page).first()).toHaveAttribute('aria-label', 'Come intorno')
+  await hands.enter(V); await hands.tap(pen(page)); await expect(what(page)).toHaveText(['Modifica la selezione', 'Modifica tutto']); await expect(page.locator('#options button')).toHaveText(['Per tutti', 'Solo per me', 'Fatto']); await expect(looks(page).first()).toHaveAttribute('aria-label', 'Come il resto')
   const { height } = page.viewportSize(), y = async (k) => (await page.locator(k).first().boundingBox()).y; if (height > 480) { const l = [await y('#what'), await y('#colors'), await y('#looks .look'), await y('#options')]; expect(l).toEqual([...l].sort((a, b) => a - b)) }
   // the way to finish is in sight also with all the parts of a look open
   await choose(hands, 'Modifica'); const p = await panel(page).boundingBox(), f = await hands.button('Fatto').boundingBox(); expect(f.y + f.height).toBeLessThanOrEqual(p.y + p.height); expect(f.x + f.width / 2, 'at the end of its row').toBeGreaterThan(p.x + p.width / 2)
@@ -85,10 +85,10 @@ test('pencil: what, colours, looks, who, and one way to finish', L, async ({ han
 })
 
 saved('pencil: choosing what writes nothing', async ({ visit, page }) => {
-  const hands = await visit(nine()); await hands.enter('Uno'); await hands.tap(await hands.thing('nota Uno')); await hands.tap(pen(page)); await pressed(hands, 'Modifica selezionato'); const was = await all(hands), kept = await written(page)
-  await hands.tap(hands.button('Modifica tutto')); await pressed(hands, 'Modifica tutto'); await expect(page.locator('#colors')).toBeHidden(); await expect(hands.button('Come intorno')).toHaveCount(0); await hands.tap(hands.button('Modifica selezionato')); await hands.tap(hands.button('Modifica tutto'))
+  const hands = await visit(nine()); await hands.enter('Uno'); await hands.tap(await hands.thing('nota Uno')); await hands.tap(pen(page)); await pressed(hands, 'Modifica la selezione'); const was = await all(hands), kept = await written(page)
+  await hands.tap(hands.button('Modifica tutto')); await pressed(hands, 'Modifica tutto'); await expect(page.locator('#colors')).toBeHidden(); await expect(hands.button('Come il resto')).toHaveCount(0); await hands.tap(hands.button('Modifica la selezione')); await hands.tap(hands.button('Modifica tutto'))
   expect(await all(hands)).toEqual(was); expect(await written(page)).toBe(kept); await expect(hands.button('Annulla')).toBeHidden()
-  await hands.tap(hands.button('Fatto')); await hands.tap(pen(page)); await pressed(hands, 'Modifica selezionato')
+  await hands.tap(hands.button('Fatto')); await hands.tap(pen(page)); await pressed(hands, 'Modifica la selezione')
 })
 
 test('pencil: everything, and what is chosen goes along', L, async ({ hands, page }) => {
@@ -101,7 +101,7 @@ test('pencil: no question where there is one answer', async ({ hands, page }) =>
   await hands.tap(pen(page)); await expect(page.locator('#what')).toBeHidden(); await expect(hands.button('Foglio 2')).toBeVisible(); await hands.tap(pen(page))
   await hands.enter(V); await hands.tap(pen(page)); await expect(what(page)).toHaveCount(2); await choose(hands, 'Ritagli'); await expect(what(page), 'its own look goes with everything').toHaveCount(2); await hands.tap(hands.button('Fatto'))
   // what is in there has its look from it: the one of the map would not show
-  await hands.tap(await hands.thing(NOTE)); await hands.tap(pen(page)); await expect(page.locator('#what')).toBeHidden(); await expect(hands.button('Come intorno')).toBeVisible(); await hands.tap(hands.button('Fatto'))
+  await hands.tap(await hands.thing(NOTE)); await hands.tap(pen(page)); await expect(page.locator('#what')).toBeHidden(); await expect(hands.button('Come il resto')).toBeVisible(); await hands.tap(hands.button('Fatto'))
 })
 
 test('pencil: a look only for me', L, async ({ hands, page }) => {
@@ -121,7 +121,7 @@ const mixed = () => [doc('map', { me: { type: 'me', who: 'test' }, Uno: { type: 
 saved('pencil: several offer only what all of them accept', async ({ visit, page }) => {
   const hands = await visit(mixed()), at = (id) => async () => { const i = (await hands.state()).items.find((i) => i.id === id); return { x: i.x, y: i.y } }; await hands.enter('Uno')
   await several(hands, at('a'), at('b')); await hands.tap(pen(page)); await expect(hands.button('Colore 3')).toBeVisible(); await hands.tap(pen(page)); await hands.tap(await at('c')())
-  await hands.tap(pen(page)); await expect(page.locator('#colors')).toBeHidden(); await expect(hands.button('Come intorno')).toBeVisible(); const was = await all(hands); await choose(hands, 'Ritagli'); const now = await all(hands); for (const k of ['a', 'b', 'c']) expect(now[k]).not.toBe(was[k]); expect(now.Uno).toBe(was.Uno)
+  await hands.tap(pen(page)); await expect(page.locator('#colors')).toBeHidden(); await expect(hands.button('Come il resto')).toBeVisible(); const was = await all(hands); await choose(hands, 'Ritagli'); const now = await all(hands); for (const k of ['a', 'b', 'c']) expect(now[k]).not.toBe(was[k]); expect(now.Uno).toBe(was.Uno)
   await choose(hands, 'Modifica'); expect(await page.locator('#look .line').evaluateAll((l) => l.map((d) => d.getAttribute('aria-label')))).toEqual(['Aspetti', 'Colori', 'Carta e bordo', 'Lettere'])
 })
 

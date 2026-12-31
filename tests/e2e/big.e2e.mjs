@@ -17,7 +17,7 @@ const opened = async (who, tap) => { const [tab] = await Promise.all([who.page.c
 test('big files: sent alone', async ({ person, drive }) => {
   const anna = await ownSpace(person); await add(anna, anna.page, 'nota.txt', 'Pane'); await sync(anna)
   const pack = [...drive.files.values()].find((f) => f.appProperties.kind === 'pack' && f.appProperties.doc !== 'map'), file = await video(anna.page), from = drive.log.length
-  await put(anna.page, 'mare.webm', file); await expect(toast(anna)).toContainText('Mando mare.webm'); await expect.poll(async () => (await anna.thing('mare.webm'))?.in, { timeout: 15_000 }).toBe('Orto')
+  await put(anna.page, 'mare.webm', file); await expect(toast(anna)).toContainText('Invio di mare.webm'); await expect.poll(async () => (await anna.thing('mare.webm'))?.in, { timeout: 15_000 }).toBe('Orto')
   await quiet(anna); const [f] = big(drive); expect(Buffer.compare(Buffer.from(f.content), file), 'the same file').toBe(0)
   expect(drive.log.slice(from).filter((l) => l.startsWith('PUT')).length, 'in pieces').toBe(3); const size = pack.content.length
   await sync(anna); expect(pack.content.length - size, 'only the cover').toBeLessThan(200_000)
@@ -61,7 +61,7 @@ test('big files: an interrupted one leaves nothing broken', async ({ person, dri
   // refused halfway
   drive.next(PUT, () => {}); drive.refuse(PUT, 403, 'storageQuotaExceeded'); await put(anna.page, 'mare.webm', file); await expect(toast(anna)).toContainText('Lo spazio su Google Drive è finito', { timeout: 10_000 }); await nothing()
   // the page is closed in the middle
-  drive.next(PUT, () => {}); drive.next(PUT, () => new Promise(() => {})); await put(anna.page, 'mare.webm', file); await expect(toast(anna)).toContainText('Mando mare.webm: 3', { timeout: 10_000 }); await anna.page.reload(); await anna.settle(); await nothing()
+  drive.next(PUT, () => {}); drive.next(PUT, () => new Promise(() => {})); await put(anna.page, 'mare.webm', file); await expect(toast(anna)).toContainText('Invio di mare.webm: 3', { timeout: 10_000 }); await anna.page.reload(); await anna.settle(); await nothing()
 })
 
 test('big files: a refusal is told', async ({ person, drive }) => {
@@ -99,7 +99,7 @@ const out = (who) => who.tap(who.page.getByRole('button', { name: /^Esci da/ }))
 const inside = async (who, name) => { await who.hold(await who.emptySpot({ inside: true })); await who.tap(who.page.getByLabel('Nome dello spazio')); await who.page.keyboard.type(name); await who.page.keyboard.press('Enter') }
 /** Chosen one by one, and put down in that space of the map. */
 async function together(who, to, first, ...others) {
-  await who.hold(await first()); await who.tap(who.button('Scegli altre')); for (const o of others) await who.tap(await o())
+  await who.hold(await first()); await who.tap(who.button('Scegline altre')); for (const o of others) await who.tap(await o())
   expect((await who.state()).picked.length).toBe(1 + others.length); await who.tap(who.button('Sposta')); await out(who); await who.tap(await who.space(to))
 }
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#0080ff"/></svg>'

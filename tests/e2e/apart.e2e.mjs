@@ -18,10 +18,10 @@ const apart = (page, group) => page.evaluate((group) => {
 }, group)
 
 test('apart: one card, in three taps, and nothing else changes', L, async ({ hands, page }) => {
-  await hands.enter(V); const was = await all(hands), n = await hands.thing(NOTE); await hands.tap(n); await hands.tap(hands.button('Modifica')); await chosen(hands, 'Come intorno');
+  await hands.enter(V); const was = await all(hands), n = await hands.thing(NOTE); await hands.tap(n); await hands.tap(hands.button('Modifica')); await chosen(hands, 'Come il resto');
   await hands.tap(hands.button('Ritagli')); hands.within(3); await chosen(hands, 'Ritagli'); let now = await all(hands); expect(now[n.id]).not.toBe(was[n.id]); expect({ ...now, [n.id]: was[n.id] }).toEqual(was)
   await hands.tap(hands.button('Quaderno')); await hands.tap(hands.button('Annulla')); expect((await all(hands))[n.id]).toBe(now[n.id]); await chosen(hands, 'Ritagli')
-  await hands.tap(hands.button('Come intorno')); expect(await all(hands)).toEqual(was); await hands.tap(hands.button('Annulla')); expect(await all(hands)).toEqual(now)
+  await hands.tap(hands.button('Come il resto')); expect(await all(hands)).toEqual(was); await hands.tap(hands.button('Annulla')); expect(await all(hands)).toEqual(now)
   // its colour is another thing, and stays its own
   await hands.tap(hands.button('Colore 6')); now = await hands.thing(NOTE); expect(now.look).not.toBe(was[n.id]); expect(now.o.color).toBe('#b3def5')
 })
@@ -32,7 +32,7 @@ saved('apart: every kind of card', async ({ visit, page }) => {
   saved.setTimeout(60_000) // seven of them
   const hands = await visit(kinds()); await hands.enter('Uno'); const was = await all(hands), item = async (id) => (await hands.state()).items.find((i) => i.id === id)
   for (const id of Object.keys(KINDS)) {
-    const i = await item(id); await open(hands, { x: i.x, y: i.y - i.h * 0.36 }); const l = await names(page); expect(l[0], id).toBe('Come intorno'); expect(l.length, `${id}: something to choose`).toBeGreaterThanOrEqual(4)
+    const i = await item(id); await open(hands, { x: i.x, y: i.y - i.h * 0.36 }); const l = await names(page); expect(l[0], id).toBe('Come il resto'); expect(l.length, `${id}: something to choose`).toBeGreaterThanOrEqual(4)
     const q = await apart(page, '#look .look canvas'); expect(q.least, `${id}: two of them look the same`).toBeGreaterThan(1.5)
     await choose(hands, l[1]); expect((await item(id)).look, id).not.toBe(was[id]); await leave(hands)
   }
@@ -41,7 +41,7 @@ saved('apart: every kind of card', async ({ visit, page }) => {
 test('apart: as around it is what is around it', async ({ hands, page }) => {
   await hands.enter(V); await hands.tap(pen(page)); await hands.tap(hands.button('Quaderno')); await hands.tap(pen(page)); const s = (await hands.space(V)).look, n = await hands.thing(NOTE); expect(n.look).toBe(s)
   await open(hands, n); expect(await names(page), 'what it has already is not there twice').not.toContain('Quaderno'); expect(await names(page)).toContain('Pastello'); await hands.tap(hands.button('Ritagli')); expect((await hands.thing(NOTE)).look).not.toBe(s)
-  await hands.tap(hands.button('Come intorno')); expect((await hands.thing(NOTE)).look).toBe(s); await leave(hands)
+  await hands.tap(hands.button('Come il resto')); expect((await hands.thing(NOTE)).look).toBe(s); await leave(hands)
   // and goes on following it
   await hands.tap(pen(page)); await hands.tap(hands.button('Ritagli')); expect((await hands.thing(NOTE)).look).toBe((await hands.space(V)).look); expect((await hands.thing(NOTE)).look).not.toBe(s)
 })
@@ -65,8 +65,8 @@ test('apart: a space, with what is in it', L, async ({ hands, page }) => {
   await open(hands, await hands.space(V)); await hands.tap(hands.button('Ritagli')); hands.within(3); const now = await all(hands)
   expect(now[V]).not.toBe(was[V]); expect(now[I]).toBe(now[V]); expect(now[D], 'it had its own').toBe(was[D]); expect(now['Idee di Natale']).toBe(was['Idee di Natale']); expect((await hands.state()).look).toBe(was['Idee di Natale'])
   // the same as from inside
-  await leave(hands); await hands.enter(V); await hands.tap(pen(page)); await chosen(hands, 'Modifica selezionato'); await chosen(hands, 'Ritagli'); await hands.tap(pen(page)); await hands.tap(page.locator('#exit'))
-  await open(hands, await hands.space(V)); await hands.tap(hands.button('Come intorno')); expect(await all(hands)).toEqual(was)
+  await leave(hands); await hands.enter(V); await hands.tap(pen(page)); await chosen(hands, 'Modifica la selezione'); await chosen(hands, 'Ritagli'); await hands.tap(pen(page)); await hands.tap(page.locator('#exit'))
+  await open(hands, await hands.space(V)); await hands.tap(hands.button('Come il resto')); expect(await all(hands)).toEqual(was)
 })
 
 test('apart: it stays in sight over the menu', L, async ({ hands, page }) => {

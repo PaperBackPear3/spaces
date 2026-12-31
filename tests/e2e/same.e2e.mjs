@@ -36,7 +36,7 @@ test('same: two taps are two also when the page is late', async ({ hands, page }
 })
 
 test('same: everything can be made bigger, only pictures turn', async ({ hands, page }) => {
-  const s = await hands.space('Idee di Natale'); await hands.hold(s); await expect(page.locator('#shape')).toHaveAttribute('aria-label', 'Ingrandisci')
+  const s = await hands.space('Idee di Natale'); await hands.hold(s); await expect(page.locator('#shape')).toHaveAttribute('aria-label', 'Ridimensiona')
   await pull(hands, page, s, 0.7); hands.within(2); expect((await hands.space('Idee di Natale')).r / s.r).toBeCloseTo(0.7, 1)
   await hands.tap(hands.button('Annulla')); expect((await hands.space('Idee di Natale')).r).toBeCloseTo(s.r, 1)
   await hands.enter('Vacanza'); const n = await hands.thing(NOTE); await hands.tap(n); await pull(hands, page, n, 1.4)
@@ -103,9 +103,9 @@ const choose = async (hands, page, gesture, name) => { await hands.tap(hands.but
 const chosen = (page, gesture) => page.locator(`#${gesture} button[aria-pressed=true]`)
 
 test('twice: the settings say what it does', async ({ hands, page }) => {
-  await hands.tap(hands.button('Profilo e impostazioni')); await expect(chosen(page, 'twice')).toHaveText('Fammi scegliere'); await expect(chosen(page, 'longPress')).toHaveText('Nuovo spazio')
+  await hands.tap(hands.button('Profilo e impostazioni')); await expect(chosen(page, 'twice')).toHaveText('Scegli ogni volta'); await expect(chosen(page, 'longPress')).toHaveText('Nuovo spazio')
   await pickFor(hands, page, 'twice', 'Nuovo spazio'); hands.within(2)
-  await expect(chosen(page, 'longPress'), 'the other one takes what this one no longer does').toHaveText('Fammi scegliere')
+  await expect(chosen(page, 'longPress'), 'the other one takes what this one no longer does').toHaveText('Scegli ogni volta')
   await hands.tap(hands.button('Chiudi le impostazioni')); await hands.hold(await hands.emptySpot()); await expect(page.locator('#menu > *')).toHaveCount(10)
   await page.keyboard.press('Escape'); await twice(hands, await hands.emptySpot()); expect((await hands.state()).here).toBe('da nominare'); await hands.keyboardNeverOpened()
 })
@@ -116,7 +116,7 @@ test('hold: the same as two taps, when chosen on purpose', async ({ hands, page 
 })
 
 test('hold: with the menu, one gesture is enough', async ({ hands, page }) => {
-  await choose(hands, page, 'longPress', 'Fammi scegliere'); await expect(chosen(page, 'twice')).toHaveText('Nuovo spazio'); await hands.tap(hands.button('Chiudi le impostazioni'))
+  await choose(hands, page, 'longPress', 'Scegli ogni volta'); await expect(chosen(page, 'twice')).toHaveText('Nuovo spazio'); await hands.tap(hands.button('Chiudi le impostazioni'))
   await hands.enter('Vacanza'); await hands.drag(await hands.emptySpot({ inside: true }), [hands.button('Calendario')]); hands.within(1)
   expect((await hands.state()).items.filter((i) => i.type === 'calendar' && i.in === 'Vacanza').length).toBe(2)
 })

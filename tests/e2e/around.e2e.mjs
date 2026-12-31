@@ -60,8 +60,8 @@ test('around: every kind of thing has its own', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await page.evaluate(() => { Math.random = () => 0.5 }) // not tilted
   await page.locator('#file').setInputFiles([{ name: 'mare.png', mimeType: 'image/png', buffer: await page.screenshot() }])
   await expect.poll(async () => (await hands.thing('mare.png'))?.in).toBe('Vacanza')
-  await hands.tap(await hands.thing('mare.png')); await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Elimina'])
-  const w = (await hands.thing('mare.png')).w; await hands.tap(hands.button('Avvicina')); expect((await hands.thing('mare.png')).w).toBeGreaterThan(w * 1.3)
+  await hands.tap(await hands.thing('mare.png')); await expect(choices(page)).toHaveText(['Zoom', 'Scarica', 'Modifica', 'Elimina'])
+  const w = (await hands.thing('mare.png')).w; await hands.tap(hands.button('Zoom')); expect((await hands.thing('mare.png')).w).toBeGreaterThan(w * 1.3)
   await hands.tap(await hands.thing('mare.png')); await hands.tap(hands.button('Elimina'))
   await hands.tap(hands.button('Esci da Vacanza')); await hands.enter('Vacanza')
   await page.locator('#file').setInputFiles([{ name: 'conti.txt', mimeType: 'text/plain', buffer: Buffer.from('1+1') }])
@@ -118,9 +118,9 @@ async function pull(hands, page, p, scale, angle) {
 test('shape: straighten shows only on what is tilted', async ({ hands, page }) => {
   await hands.enter('Vacanza'); await page.evaluate(() => { Math.random = () => 0.9 })
   const p = await picture(hands, page); expect(p.o.rot).not.toBe(0)
-  await hands.tap(p); await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Allinea', 'Elimina'])
+  await hands.tap(p); await expect(choices(page)).toHaveText(['Zoom', 'Scarica', 'Modifica', 'Allinea', 'Elimina'])
   await hands.tap(hands.button('Allinea')); hands.within(2); expect((await hands.thing('mare.png')).o.rot).toBe(0)
-  await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Elimina'])
+  await expect(choices(page)).toHaveText(['Zoom', 'Scarica', 'Modifica', 'Elimina'])
 })
 
 test('shape: one gesture on the handle makes it bigger and turns it', async ({ hands, page }) => {
@@ -128,7 +128,7 @@ test('shape: one gesture on the handle makes it bigger and turns it', async ({ h
   const p = await picture(hands, page); await hands.tap(p); await expect(handle(page)).toBeVisible()
   const q = await pull(hands, page, p, 1.4, 0.5); hands.within(2)
   expect(q.w / p.w).toBeCloseTo(1.4, 1); expect(q.o.rot).toBeCloseTo(0.5, 1); expect(Math.hypot(q.x - p.x, q.y - p.y), 'it stays in its place').toBeLessThan(1)
-  await expect(choices(page)).toHaveText(['Avvicina', 'Scarica', 'Modifica', 'Allinea', 'Elimina'])
+  await expect(choices(page)).toHaveText(['Zoom', 'Scarica', 'Modifica', 'Allinea', 'Elimina'])
   expect((await pull(hands, page, p, 0.8, -0.47)).o.rot, 'nearly straight becomes straight').toBe(0)
   await hands.tap(await hands.emptySpot()); await expect(handle(page)).toBeHidden()
 })

@@ -93,7 +93,7 @@ Solo quando la prova è andata bene.
 
 ## 5. "Publish app"
 
-Finché il progetto Google è in **Testing**, ogni permesso finisce dopo 7 giorni, anche con il server. L'app allora dice che Google ha chiuso il collegamento, e basta un tocco.
+Finché il progetto Google è in **Testing**, ogni permesso finisce dopo 7 giorni, anche con il server. L'app allora dice che il collegamento è scaduto, e basta un tocco.
 
 1. Apri **Google Auth Platform** > **Audience**.
 2. Premi **Publish app**.

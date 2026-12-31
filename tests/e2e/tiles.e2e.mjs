@@ -123,8 +123,8 @@ test('tiles: they glide to their place', { tag: '@layout' }, async ({ hands, pag
   for (const n of who) { const path = seen.map((f) => f.find((k) => k[0] === n)), half = path.filter((k) => Math.hypot(k[1] - was[n][0], k[2] - was[n][1]) > 4 && Math.hypot(k[1] - now[n][0], k[2] - now[n][1]) > 4); expect(half.length, `${n} is seen on its way`).toBeGreaterThan(2) }
 })
 
-/** Two spaces chosen: the first held, then "Scegli altre", then the other. */
-async function two(hands, a, b) { await hands.hold(high(await hands.space(a))); await hands.tap(hands.button('Scegli altre')); await hands.tap(high(await hands.space(b))); expect((await hands.state()).picked.length).toBe(2); hands.count = 0 }
+/** Two spaces chosen: the first held, then "Scegline altre", then the other. */
+async function two(hands, a, b) { await hands.hold(high(await hands.space(a))); await hands.tap(hands.button('Scegline altre')); await hands.tap(high(await hands.space(b))); expect((await hands.state()).picked.length).toBe(2); hands.count = 0 }
 test('tiles: several on the middle go in', { tag: '@layout' }, async ({ hands }) => {
   await wear(hands, 'Mattonelle'); await plus(hands, 'Nuovo spazio'); await hands.tap(hands.page.locator('#exit'))
   const was = await map(hands); await two(hands, MINE, 'da nominare'); await hands.drag(await hands.space(MINE), [() => hands.space(OTHER)]); hands.within(1)
@@ -141,7 +141,7 @@ test('tiles: several on the edge stay together', { tag: '@layout' }, async ({ ha
 
 test('tiles: several with a note, on an edge: the note goes into what holds that edge', async ({ hands, page }) => {
   await wear(hands, 'Mattonelle'); await hands.enter(MINE); await plus(hands, 'Nuovo spazio'); await hands.tap(page.locator('#exit')); const inner = `${MINE} / da nominare`, n = (await hands.state()).items.find((i) => i.in === MINE && i.type === 'note')
-  await hands.hold(n); await hands.tap(hands.button('Scegli altre')); await hands.tap(await hands.space(inner)); expect((await hands.state()).picked.length).toBe(2); hands.count = 0
+  await hands.hold(n); await hands.tap(hands.button('Scegline altre')); await hands.tap(await hands.space(inner)); expect((await hands.state()).picked.length).toBe(2); hands.count = 0
   const k = await hands.space(inner)
   await hands.drag((await hands.state()).items.find((i) => i.id === n.id), [{ x: 80, y: 38, wait: 1500 }, async () => edge(await hands.space(OTHER), 'left')]); hands.within(1); expect(k).toBeDefined()
   await expect.poll(async () => top(await hands.state()).map((k) => k.name)).toContain('da nominare'); expect((await hands.state()).items.find((i) => i.text === n.text).in).toBe('')
@@ -163,7 +163,7 @@ test('tiles: a full map can still be added to', { tag: '@layout' }, async ({ han
   await wear(hands, 'Mattonelle'); const before = await names(hands)
   await plus(hands, 'Nuovo spazio'); hands.within(2); expect((await hands.state()).here).toBe('da nominare'); const s = await hands.space('da nominare'), { width, height } = page.viewportSize(); expect(s.x).toBeCloseTo(width / 2, 0); expect(Math.min(s.w / width, s.h / height)).toBeCloseTo(1, 1)
   await hands.tap(page.locator('#exit')); expect((await names(hands)).sort()).toEqual([...before, 'da nominare'].sort()); fits(top(await hands.state()), width, height)
-  await hands.hold(await hands.space(MINE)); await hands.tap(hands.button('Scegli altre')); expect((await hands.state()).picked.length).toBe(1)
+  await hands.hold(await hands.space(MINE)); await hands.tap(hands.button('Scegline altre')); expect((await hands.state()).picked.length).toBe(1)
 })
 
 test('tiles: the gap counts as empty', { tag: '@layout' }, async ({ hands, page }) => {

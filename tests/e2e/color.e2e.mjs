@@ -28,7 +28,7 @@ test('color: a space of my own does not ask for whom', async ({ hands }) => {
 
 test('color: with the looks, and nothing else to choose', async ({ hands, page }) => {
   const names = async () => (await page.locator('#look button').evaluateAll((b) => b.filter((k) => k.checkVisibility()).map((k) => k.getAttribute('aria-label') ?? k.textContent))).filter((n) => !/^Colore \d+$/.test(n))
-  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Modifica')); await expect(hands.button('Colore 1')).toBeVisible(); const all = ['Modifica selezionato', 'Modifica tutto', 'Come intorno', 'Mattonelle', 'Ritagli', 'Quaderno', 'Modifica', 'A caso', 'Per tutti', 'Solo per me', 'Fatto']; expect(await names()).toEqual(all)
+  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Modifica')); await expect(hands.button('Colore 1')).toBeVisible(); const all = ['Modifica la selezione', 'Modifica tutto', 'Come il resto', 'Mattonelle', 'Ritagli', 'Quaderno', 'Modifica', 'A caso', 'Per tutti', 'Solo per me', 'Fatto']; expect(await names()).toEqual(all)
   // from inside it is the same
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await hands.settle(); await hands.enter('Vacanza'); await hands.tap(hands.page.locator('#crayon')); expect(await names()).toEqual(all)
 })

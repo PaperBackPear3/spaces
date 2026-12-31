@@ -35,7 +35,7 @@ test('pins: three ways to pin', { tag: '@layout' }, async ({ hands, page }) => {
 })
 
 test('pins: the first time it says where it went', async ({ hands, page }) => {
-  const said = page.locator('#toast'); await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Fissa')); await expect(said).toContainText('nei tondi in basso'); await expect(said).toContainText('Sgancia')
+  const said = page.locator('#toast'); await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Fissa')); await expect(said).toContainText('fissato in basso'); await expect(said).toContainText('Sgancia')
   // what it says is not in the way, and goes away when it is not true any more
   const b = await said.boundingBox(); expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [b.x + b.width / 2, b.y + b.height / 2])).toBe('map'); await hands.tap(hands.button('Annulla')); await expect(said).not.toHaveClass(/on/); await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Fissa'))
   await hands.hold(await hands.space('Idee di Natale')); await hands.tap(hands.button('Fissa')); await expect(said).toHaveText('Fissato')
@@ -91,7 +91,7 @@ test('pins: a tap goes back where I was', { tag: '@layout' }, async ({ hands, pa
 })
 
 test('pins: holding shows what can be done', { tag: '@layout' }, async ({ hands, page }) => {
-  await pinned(hands, 'Vacanza', 'Idee di Natale'); await hands.hold(await pin(hands, 'Vacanza')); await expect(page.locator('#around > *')).toHaveText(['Apri', 'Insieme', 'Modifica', 'Sgancia']); expect((await hands.state()).said).toBe((await pin(hands, 'Vacanza')).id)
+  await pinned(hands, 'Vacanza', 'Idee di Natale'); await hands.hold(await pin(hands, 'Vacanza')); await expect(page.locator('#around > *')).toHaveText(['Apri', 'Affianca', 'Modifica', 'Sgancia']); expect((await hands.state()).said).toBe((await pin(hands, 'Vacanza')).id)
   const name = await page.locator('.pin.said span').boundingBox(); for (const b of await page.locator('#around > *').all()) { const q = await b.boundingBox(); expect(q.y + q.height <= name.y + 1 || q.x >= name.x + name.width - 1 || q.x + q.width <= name.x + 1, 'the name can be read').toBe(true) }
   await hands.tap(hands.button('Sgancia')); hands.within(2); expect(await names(hands)).toEqual(['Idee di Natale']); await expect(page.locator('#toast')).toContainText("Lo spazio resta dov'è"); expect(await hands.space('Vacanza')).toBeDefined()
   await hands.tap(hands.button('Annulla')); expect(await names(hands)).toEqual(['Vacanza', 'Idee di Natale'])
@@ -133,7 +133,7 @@ test('pins: a space between two circles is pinned there', { tag: '@layout' }, as
 })
 
 /** Those spaces and things of the map, chosen. */
-async function choose(hands, first, ...rest) { await hands.hold(first); await hands.tap(hands.button('Scegli altre')); for (const r of rest) await hands.tap(r) }
+async function choose(hands, first, ...rest) { await hands.hold(first); await hands.tap(hands.button('Scegline altre')); for (const r of rest) await hands.tap(r) }
 
 test('pins: several dropped on a circle go in', async ({ hands, page }) => {
   await pinned(hands, 'Idee di Natale', 'Cozzaglia'); await hands.enter('Cozzaglia'); const mine = (await hands.state()).items.filter((i) => i.in === 'Cozzaglia').slice(0, 2); expect(mine.length).toBe(2)
@@ -150,7 +150,7 @@ test('pins: several spaces between two circles are pinned', { tag: '@layout' }, 
   await pinned(hands, 'Vacanza', 'Idee di Natale'); await hands.enter('Vacanza'); const all = (await hands.state()), k = all.spaces.filter((s) => s.path.startsWith('Vacanza / ') && s.x > 30 && s.x < page.viewportSize().width - 30), n = all.items.find((i) => i.in === 'Vacanza' && i.type !== 'calendar' && i.x > 20 && i.x < page.viewportSize().width - 20 && i.y > 100 && i.y < page.viewportSize().height - 240)
   expect(k.length).toBeGreaterThan(0); expect(n).toBeTruthy(); await choose(hands, k[0], ...k.slice(1), n); const picked = (await hands.state()).picked.length
   await carry(hands, await hands.space(k[0].path), place(hands, 'Vacanza'), place(hands, 'Vacanza', 29)); await up(hands); await hands.settle()
-  expect(await names(hands)).toEqual(['Vacanza', ...k.map((s) => s.name), 'Idee di Natale']); expect(picked).toBe(k.length + 1); await expect(page.locator('#toast')).toContainText("è tornato dov'era"); expect((await hands.state()).items.find((i) => i.id === n.id).in).toBe('Vacanza')
+  expect(await names(hands)).toEqual(['Vacanza', ...k.map((s) => s.name), 'Idee di Natale']); expect(picked).toBe(k.length + 1); await expect(page.locator('#toast')).toContainText('Puoi fissare solo gli spazi'); expect((await hands.state()).items.find((i) => i.id === n.id).in).toBe('Vacanza')
   await hands.tap(hands.button('Annulla')); expect(await names(hands)).toEqual(['Vacanza', 'Idee di Natale'])
 })
 
@@ -223,7 +223,7 @@ test('pins: nothing ends up under the row', { tag: '@layout' }, async ({ hands, 
   await hands.tap(hands.button('Aggiungi')); await clear('#menu > *'); await page.keyboard.press('Escape')
   // the lowest space there is
   const { width, height } = page.viewportSize(), s = (await hands.state()).spaces.filter((k) => !k.path.includes(' / ') && k.x > 20 && k.x < width - 20 && k.y < height - 170).sort((a, b) => b.y - a.y)[0]
-  await hands.hold(s); await clear('#around > *, #shape, #pickMore'); await hands.tap(hands.button('Scegli altre')); await still(hands); const now = await page.locator('#pinPad').boundingBox(); for (const b of await page.locator('#many button').all()) { const q = await b.boundingBox(); expect(q.y + q.height <= now.y + 1 || q.y >= now.y + now.height - 1).toBe(true) }
+  await hands.hold(s); await clear('#around > *, #shape, #pickMore'); await hands.tap(hands.button('Scegline altre')); await still(hands); const now = await page.locator('#pinPad').boundingBox(); for (const b of await page.locator('#many button').all()) { const q = await b.boundingBox(); expect(q.y + q.height <= now.y + 1 || q.y >= now.y + now.height - 1).toBe(true) }
 })
 
 test('pins: it opens out of its circle', async ({ hands, page }) => {

@@ -103,7 +103,7 @@ test('kept: when it is over it says so once, forgets, and one tap is enough', as
   const d = new Device(), s = d.open(); await s.signIn(); d.next.push([401, { error: 'ended' }])
   await d.pass(51 * 60_000) // nobody was asking: it is said to the first who does
   assert.equal(s.signedIn(), false); assert.equal(d.box, null); assert.equal(d.m.size, 0)
-  await assert.rejects(s.resume(), /Google ha chiuso il collegamento/); assert.equal(await s.resume(), false)
+  await assert.rejects(s.resume(), /collegamento a Google Drive è scaduto/); assert.equal(await s.resume(), false)
   await s.signIn(); assert.equal(s.signedIn(), true); assert.equal(d.windows.length, 2)
 })
 
@@ -127,7 +127,7 @@ test('kept: with the server away or switched off, the window is the one of befor
 
 test('kept: the server breaks right after the yes: it says so, and the next tap does without it', async () => {
   const d = new Device(), s = d.open(); await s.prepare(); d.next.push([503, { error: 'busy' }])
-  await assert.rejects(s.signIn(), /non è andato in porto/); await settle()
+  await assert.rejects(s.signIn(), /non è finito/); await settle()
   await s.signIn(); assert.deepEqual(d.windows, ['code', 'token']); assert.equal(s.signedIn(), true)
 })
 

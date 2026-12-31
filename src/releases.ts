@@ -6,6 +6,13 @@ export interface Release { readonly version: string; readonly date: string; read
 
 export const releases: readonly Release[] = [
   {
+    version: '0.9.2', date: '2026-12-31',
+    notes: {
+      it: ['Frasi più chiare in tutta l’app, con una parola sola per ogni cosa', 'L’email d’invito ora dice giusto: si sceglie un file solo, quello con il nome dello spazio'],
+      en: ['Clearer words all over the app, and one word only for each thing', 'The invite email now says it right: you choose one file only, the one with the name of the space'],
+    },
+  },
+  {
     version: '0.9.1', date: '2026-12-30',
     notes: {
       it: ['Un link può portare una nota o un elenco: vai nello spazio che vuoi e tocca «Metti qui». Li scrive anche Claude, con un piccolo programma che non legge niente'],
@@ -17,25 +24,25 @@ export const releases: readonly Release[] = [
     notes: {
       it: [
         'Sul calendario ora si scrive: tocca un giorno e aggiungi una nota o una cosa da fare',
-        'Nuova scheda Da fare: un elenco da spuntare, con un giorno e chi lo fa. Quello che ha un giorno è anche sul calendario',
-        'Negli spazi condivisi, un tocco sul tuo cerchio e ci sei anche tu',
-        'Agenda: le cose da fare e i giorni di tutti i tuoi spazi, in un tocco. È sotto il profilo, e da lì si va dritti alla scheda',
-        '«Come funziona» ora si fa: una mappa per provare, un passo alla volta, con un dito che mostra dove toccare',
-        'Negli spazi condivisi quello che fanno gli altri si vede quasi subito',
-        'Su Drive i tuoi spazi stanno in una cartella sola, «spaces», ognuno nella sua. Quelli già condivisi restano dove sono',
-        'Chi è invitato sceglie una cosa sola, con il nome dello spazio',
-        'Negli spazi degli altri le foto si chiedono una volta: tocca «Mostra foto»',
+        'Nuova scheda «Da fare»: una lista da spuntare, con un giorno e chi lo fa. Se c’è il giorno, compare anche sul calendario',
+        'Negli spazi condivisi tocca il tuo cerchio per aggiungerti a un giorno o a una cosa da fare',
+        'Agenda: i giorni e le cose da fare di tutti i tuoi spazi. È sotto il profilo: tocca una riga e vai alla scheda',
+        '«Come funziona» ora è un tutorial: provi ogni gesto su una mappa di prova, con un dito che mostra dove toccare',
+        'Negli spazi condivisi le modifiche degli altri si vedono quasi subito',
+        'Su Drive i tuoi spazi sono in una cartella sola, «spaces», con dentro una cartella per ogni spazio. Quelli già condivisi restano dove sono',
+        'Chi inviti sceglie un file solo, quello con il nome dello spazio',
+        'Negli spazi degli altri, per vedere le foto tocca «Mostra foto»: basta una volta per spazio',
       ],
       en: [
         'You can write on the calendar: tap a day and add a note or something to do',
         'A new To do card: a list to tick, with a day and who does it. What has a day is on the calendar too',
-        'In shared spaces, one tap on your circle and you are in as well',
+        'In shared spaces, tap your circle to add yourself to a day or to something to do',
         'Agenda: what to do and what is coming, from all your spaces, in one tap. It is under your profile, and takes you straight to the card',
         '“How it works” is now something you do: a map to practise on, one step at a time, with a finger that shows where to tap',
         'In shared spaces, what the others do shows almost at once',
         'On Drive your spaces are in one folder, “spaces”, each in its own. Those already shared stay where they are',
-        'Whoever is invited chooses one thing only, with the name of the space',
-        'In other people’s spaces photos are asked for once: tap “Show photos”',
+        'Whoever you invite chooses one file only, the one with the name of the space',
+        'In other people’s spaces, tap “Show photos” to see the photos: once for each space is enough',
       ],
     },
   },

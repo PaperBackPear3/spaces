@@ -61,7 +61,7 @@ test('names: in the dump, on a circle, on a pane and with several things too', (
   const first = /list\.unshift\(\{ label: (.+?), icon/.exec(body('thingActions'))
   assert.ok(first && row(section('Le pagine'), 'Un tocco su una cosa').includes(`: ${names(first[1]!)[0]}, poi le sue`), 'the dump')
   assert.deepEqual(sorted(written(row(section('Fissati'), 'Tieni premuto'))), sorted(offered('circleActions').map((p) => p.slice(0, 1))), 'a circle, which is always pinned: of two names, the first')
-  assert.deepEqual(sorted(written(row(section('Insieme'), 'Tieni premuto'))), sorted(offered('paneActions')), 'a pane')
+  assert.deepEqual(sorted(written(row(section('Affianca'), 'Tieni premuto'))), sorted(offered('paneActions')), 'a pane')
   const many = /id="manyActions">(.+?)<\/div>/.exec(page)![1]!, bar = [...many.matchAll(/data-text="(\w+)"/g)].map((m) => word(m[1]!))
   const said = rows(section('Più cose insieme')).map((r) => /^\*\*(.+?)\*\*/.exec(r[0]!)?.[1]).filter((n) => n && n !== word('done'))
   assert.ok(bar.length > 2); assert.deepEqual(said, bar, 'several things')

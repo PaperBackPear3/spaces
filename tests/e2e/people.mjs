@@ -48,7 +48,7 @@ export const named = async (who, name) => { await who.hold(await who.emptySpot()
 export const ownSpace = async (person) => { const anna = await person('anna'); await named(anna, 'Orto'); await connect(anna); await sync(anna); await anna.tap(anna.button('Chiudi le impostazioni')); await anna.tap(await anna.space('Orto')); return anna }
 export async function openLink(anna) {
   await anna.page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await anna.tap(anna.button('Condividi')); await anna.tap(anna.button('Copia il link')); await expect(anna.page.locator('#toast')).toContainText('Chi lo apre può guardare')
+  await anna.tap(anna.button('Condividi')); await anna.tap(anna.button('Copia il link')); await expect(anna.page.locator('#toast')).toContainText('chi lo apre può solo guardare')
   return new URL(await anna.page.evaluate(() => navigator.clipboard.readText())).hash
 }
 export { expect }

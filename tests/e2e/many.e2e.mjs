@@ -11,7 +11,7 @@ async function two(hands) {
   if (up) { const p = await hands.emptySpot({ inside: true }); await hands.pan(p, { x: p.x, y: p.y - up }) }
   hands.count = 0; const [a, b] = first.map((i) => i.id)
   const at = async (id) => (await hands.state()).items.find((i) => i.id === id)
-  await hands.hold(await at(a)); await hands.tap(hands.button('Scegli altre')); await hands.tap(await at(b))
+  await hands.hold(await at(a)); await hands.tap(hands.button('Scegline altre')); await hands.tap(await at(b))
   expect((await hands.state()).picked).toEqual([a, b])
   return { a, b, at }
 }
@@ -44,7 +44,7 @@ test.describe('drag out', () => {
 
 test('many: chosen one by one, with a finger too', async ({ hands, page }) => {
   const { a, b, at } = await two(hands); hands.within(3)
-  await expect(page.locator('#manyCount')).toHaveText('2 scelte'); await expect(page.locator('#around button:visible')).toHaveCount(0)
+  await expect(page.locator('#manyCount')).toHaveText('2 selezionate'); await expect(page.locator('#around button:visible')).toHaveCount(0)
   await hands.tap(await at(b)); expect((await hands.state()).picked).toEqual([a])
 })
 
@@ -102,7 +102,7 @@ test('many: deleted together, and undone together', async ({ hands }) => {
   await hands.tap(hands.button('Elimina')); expect((await hands.state()).items.length).toBe(n - 2); await expect(hands.page.locator('#toast')).toContainText('2 cose eliminate')
   await hands.tap(hands.button('Annulla')); expect((await at(a)).in).toBe('Vacanza'); expect((await at(b)).in).toBe('Vacanza')
   // thrown away, the same
-  await hands.hold(await at(a)); await hands.tap(hands.button('Scegli altre')); await hands.tap(await at(b)); await hands.fling(await at(a), { x: -1, y: 0 }); expect((await hands.state()).items.length).toBe(n - 2)
+  await hands.hold(await at(a)); await hands.tap(hands.button('Scegline altre')); await hands.tap(await at(b)); await hands.fling(await at(a), { x: -1, y: 0 }); expect((await hands.state()).items.length).toBe(n - 2)
   await hands.tap(hands.button('Annulla')); expect((await hands.state()).items.length).toBe(n)
 })
 
@@ -123,13 +123,13 @@ test('many: going back from inside the new space leads out of it', async ({ hand
 test('many: let go of the choice', async ({ hands, page }) => {
   const { a } = await two(hands)
   await hands.tap(await hands.emptySpot({ inside: true })); expect((await hands.state()).picked).toEqual([]); await expect(page.locator('#many')).toBeHidden()
-  await hands.hold((await hands.state()).items.find((i) => i.id === a)); await hands.tap(hands.button('Scegli altre')); await hands.tap(hands.button('Fatto')); expect((await hands.state()).picked).toEqual([])
-  await hands.hold((await hands.state()).items.find((i) => i.id === a)); await hands.tap(hands.button('Scegli altre')); await page.keyboard.press('Escape'); expect((await hands.state()).picked).toEqual([]); expect((await hands.state()).here).toBe('Vacanza')
+  await hands.hold((await hands.state()).items.find((i) => i.id === a)); await hands.tap(hands.button('Scegline altre')); await hands.tap(hands.button('Fatto')); expect((await hands.state()).picked).toEqual([])
+  await hands.hold((await hands.state()).items.find((i) => i.id === a)); await hands.tap(hands.button('Scegline altre')); await page.keyboard.press('Escape'); expect((await hands.state()).picked).toEqual([]); expect((await hands.state()).here).toBe('Vacanza')
 })
 
 test('many: a shared space stays, the rest goes', async ({ hands, page }) => {
   const shared = (await hands.state()).spaces.find((s) => s.shared && !s.path.includes(' / ')), own = (await hands.state()).spaces.find((s) => !s.shared && !s.path.includes(' / '))
-  await hands.hold(shared); await hands.tap(hands.button('Scegli altre')); await hands.tap(own); await hands.tap(hands.button('Nuovo spazio'))
+  await hands.hold(shared); await hands.tap(hands.button('Scegline altre')); await hands.tap(own); await hands.tap(hands.button('Nuovo spazio'))
   await expect.poll(async () => !!(await hands.space(`da nominare / ${own.name}`))).toBe(true); expect(await hands.space(shared.path)).toBeDefined(); await expect(page.locator('#toast')).toContainText(/condivis/i)
 })
 
@@ -138,5 +138,5 @@ test('many: the buttons fit', { tag: '@layout' }, async ({ hands, page }) => {
   const s = await hands.space('Ricette'); await hands.hold(s); await expect(page.locator('#undo')).toBeVisible()
   const boxes = async (q) => page.locator(q).evaluateAll((l) => l.filter((e) => getComputedStyle(e).visibility !== 'hidden' && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return { n: e.id || e.textContent, x: r.x, y: r.y, r: r.right, b: r.bottom } }))
   const apart = (l) => { const { width, height } = page.viewportSize(); for (const [i, a] of l.entries()) { expect(a.x >= 0 && a.y >= 0 && a.r <= width && a.b <= height, `${a.n} is on the screen`).toBe(true); expect(Math.min(a.r - a.x, a.b - a.y), `${a.n} can be touched`).toBeGreaterThanOrEqual(44); for (const c of l.slice(i + 1)) expect(a.x < c.r && c.x < a.r && a.y < c.b && c.y < a.b, `${a.n} over ${c.n}`).toBe(false) } }
-  await page.waitForTimeout(300); apart(await boxes('#pickMore, #undo, #dock button, #around button')); await hands.tap(hands.button('Scegli altre')); apart(await boxes('#many button, #undo, #dock button'))
+  await page.waitForTimeout(300); apart(await boxes('#pickMore, #undo, #dock button, #around button')); await hands.tap(hands.button('Scegline altre')); apart(await boxes('#many button, #undo, #dock button'))
 })

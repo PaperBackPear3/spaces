@@ -113,7 +113,7 @@ test('leaving: the last copy of a space whose link is closed is said', async ({ 
   const anna = await alone(person, baseURL); await put(anna, lived()); await connect(anna); await anna.tap(await anna.space('Orto')); const hash = await openLink(anna); await sync(anna)
   const bea = await alone(person, baseURL, 'bea', hash); await expect.poll(async () => (await bea.state()).here).toBe('Orto'); await connect(bea)
   for (const f of drive.files.values()) f.shared.delete('anyone')
-  await openSettings(bea); await bea.tap(out(bea)); await expect(said(bea)).toContainText('Orto: il link è stato chiuso, e questa è l’ultima copia'); expect((await kept(bea.page)).docs).toEqual([ORTO, 'map'])
+  await openSettings(bea); await bea.tap(out(bea)); await expect(said(bea)).toContainText('Orto: il link è stato disattivato, e questa è l’ultima copia'); expect((await kept(bea.page)).docs).toEqual([ORTO, 'map'])
   // while it is open, it comes back with the map
   for (const f of drive.files.values()) if (f.appProperties.kind === 'folder') drive.share(f.id, 'anyone', 'reader')
   await bea.tap(bea.button('Chiudi le impostazioni')); await openSettings(bea); await leave(bea); await connect(bea); await expect.poll(async () => (await bea.space('Orto'))?.path, { timeout: 20_000 }).toBe('Orto')
@@ -123,10 +123,10 @@ test('leaving: the last copy of a space whose link is closed is said', async ({ 
 test('leaving: a big file on its way stops it', async ({ person, drive, baseURL }) => {
   const anna = await alone(person, baseURL); await put(anna, lived()); await connect(anna); await anna.tap(await anna.space('Orto'))
   let go; drive.next(/^PUT/, () => new Promise((ok) => { go = ok })); await file(anna, 'film.zip', Buffer.alloc(11 * 1024 * 1024)); await expect.poll(() => !!go).toBe(true)
-  await openSettings(anna); await anna.tap(out(anna)); await expect(said(anna)).toContainText('film.zip: sta ancora partendo'); await expect(lose(anna)).toBeVisible(); expect((await kept(anna.page)).docs.length).toBe(3)
+  await openSettings(anna); await anna.tap(out(anna)); await expect(said(anna)).toContainText('film.zip: invio ancora in corso'); await expect(lose(anna)).toBeVisible(); expect((await kept(anna.page)).docs.length).toBe(3)
   go(); await anna.tap(anna.button('Chiudi le impostazioni')); await expect.poll(async () => (await anna.thing('film.zip'))?.in, { timeout: 15_000 }).toBe('Orto')
   // one that is left halfway is not a file over there, and nothing of it is here
-  drive.next(/^PUT/, () => new Promise((ok) => { go = ok })); await file(anna, 'altro.zip', Buffer.alloc(11 * 1024 * 1024)); await sync(anna); await openSettings(anna); await anna.tap(out(anna)); await expect(said(anna)).toContainText('altro.zip: sta ancora partendo'); await anna.page.waitForTimeout(650)
+  drive.next(/^PUT/, () => new Promise((ok) => { go = ok })); await file(anna, 'altro.zip', Buffer.alloc(11 * 1024 * 1024)); await sync(anna); await openSettings(anna); await anna.tap(out(anna)); await expect(said(anna)).toContainText('altro.zip: invio ancora in corso'); await anna.page.waitForTimeout(650)
   await reopens(anna, () => anna.tap(lose(anna))); go(); expect(await everything(anna.page)).not.toMatch(ANNAS); expect([...drive.files.values()].filter((f) => f.name === 'altro.zip')).toEqual([])
 })
 

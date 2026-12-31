@@ -161,7 +161,7 @@ export const unknown: Content = {
     card(c, env, w, w * 0.5)
     lines(c, env, words.needsNewer, w, 0.09, 0.22, 0.085, 0.13, env.theme.palette.muted)
   },
-  describe: (o: Obj) => words.unknownThing(o.type),
+  describe: () => words.unknownThing,
 }
 
 /** Something went wrong while drawing it: the rest of the map goes on, and this can still be moved or deleted. */

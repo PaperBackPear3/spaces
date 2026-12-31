@@ -235,7 +235,7 @@ test('files: moved together, each keeps its cover', async ({ hands, page }) => {
   }
   const all = async () => { const l = []; for (const n of names) l.push(await hands.thing(n)); return l }, was = await all()
   const where = (path) => expect.poll(async () => (await all()).map((t) => t?.in)).toEqual([path, path])
-  const choose = async () => { await hands.hold(await hands.thing(names[0])); await hands.tap(hands.button('Scegli altre')); await hands.tap(await hands.thing(names[1])); expect((await hands.state()).picked).toEqual(was.map((t) => t.id)) }
+  const choose = async () => { await hands.hold(await hands.thing(names[0])); await hands.tap(hands.button('Scegline altre')); await hands.tap(await hands.thing(names[1])); expect((await hands.state()).picked).toEqual(was.map((t) => t.id)) }
   const out = () => hands.tap(page.getByRole('button', { name: /^Esci da/ }))
   /** Copies, in another document, and each with its own picture on it. */
   const dressed = async (path) => {

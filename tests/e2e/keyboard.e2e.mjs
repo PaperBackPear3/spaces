@@ -36,5 +36,5 @@ test('keyboard: on the dump it writes there, in the settings nothing happens', a
 test('keyboard: delete takes away what is chosen', async ({ hands, page }) => {
   await hands.enter('Vacanza'); const t = await hands.thing('la spiaggia giusta')
   await hands.hold(t); await page.keyboard.press('Delete'); expect(await hands.thing('la spiaggia giusta')).toBeUndefined()
-  await hands.tap(hands.button('Annulla')); await hands.hold(await hands.thing('la spiaggia giusta')); await hands.tap(hands.button('Scegli altre')); await page.keyboard.press('Delete'); expect(await hands.thing('la spiaggia giusta')).toBeUndefined()
+  await hands.tap(hands.button('Annulla')); await hands.hold(await hands.thing('la spiaggia giusta')); await hands.tap(hands.button('Scegline altre')); await page.keyboard.press('Delete'); expect(await hands.thing('la spiaggia giusta')).toBeUndefined()
 })

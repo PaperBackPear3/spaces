@@ -17,7 +17,7 @@ test('one way: the bin and the red are only for what is deleted', async ({ hands
   await hands.tap(await hands.emptySpot()); await hands.hold(await hands.space('Ricette')); await expect(last(page)).toHaveText('Togli'); await expect(last(page)).toHaveAccessibleName('Togli dalla mia mappa')
   expect(await red(last(page))).toBe(false); const off = await drawing(last(page)); expect(off).not.toBe(bin); expect(off).not.toBe(await drawing(around(page).first())); await picture(page, info, 'off')
   // several: with the shared ones alone they only go off the map
-  const many = page.locator('#manyDelete'); await hands.tap(hands.button('Scegli altre')); await expect(many).toHaveText('Togli'); await expect(many).toHaveAccessibleName('Togli dalla mia mappa'); expect(await red(many)).toBe(false); expect(await drawing(many)).toBe(off)
+  const many = page.locator('#manyDelete'); await hands.tap(hands.button('Scegline altre')); await expect(many).toHaveText('Togli'); await expect(many).toHaveAccessibleName('Togli dalla mia mappa'); expect(await red(many)).toBe(false); expect(await drawing(many)).toBe(off)
   await hands.tap(await hands.space('Idee di Natale')); await expect(many).toHaveText('Elimina'); await expect(many).toHaveAccessibleName('Elimina'); expect(await red(many)).toBe(true); expect(await drawing(many)).toBe(bin)
   await hands.tap(await hands.space('Idee di Natale')); await hands.tap(many); await expect(toast(page)).toContainText('Tolto dalla tua mappa'); expect(await hands.space('Ricette')).toBeUndefined()
   await hands.tap(hands.button('Annulla')); expect(await hands.space('Ricette')).toBeDefined()
@@ -38,7 +38,7 @@ test('one way: a tool has its Done', { tag: '@layout' }, async ({ hands, page },
   const done = page.getByRole('button', { name: 'Fatto', exact: true })
   const closes = async (what, name) => { await expect(done).toHaveCount(1); await canBeTouched(page, done); await picture(page, info, name); hands.count = 0; await hands.tap(done); hands.within(1); await expect(what).toBeHidden(); await expect(done).toHaveCount(0) }
   // several things
-  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Scegli altre')); await expect(page.locator('#manyCount')).toHaveText('1 scelta'); await closes(page.locator('#many'), 'many'); expect((await hands.state()).picked).toEqual([])
+  await hands.hold(await hands.space('Vacanza')); await hands.tap(hands.button('Scegline altre')); await expect(page.locator('#manyCount')).toHaveText('1 selezionata'); await closes(page.locator('#many'), 'many'); expect((await hands.state()).picked).toEqual([])
   // drawing
   await hands.enter('Vacanza'); await hands.tap(hands.button('Aggiungi')); await hands.tap(hands.button('Disegna')); await closes(page.locator('#look'), 'drawing')
   await hands.tap(hands.button('Esci da Vacanza'))

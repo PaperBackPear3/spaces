@@ -197,14 +197,14 @@ test('learn: adding a note', async ({ learner, page }) => {
 })
 
 test('learn: moving it', async ({ learner, page }) => {
-  await at(learner, 4); await expect(line(page)).toHaveText('Tienila premuta e trascinala')
+  await at(learner, 4); await expect(line(page)).toHaveText('Tieni la nota e trascinala')
   const f = await shown(learner), [n] = (await learner.state()).items; expect(f.how).toBe('drag'); expect(Math.hypot(f.x - n.x, f.y - n.y)).toBeLessThan(3); expect(Math.hypot(f.to.x - f.x, f.to.y - f.y)).toBeGreaterThan(80)
   learner.count = 0; await learner.drag(f, [f.to]); learner.within(1)
   const [m] = (await learner.state()).items; expect(Math.hypot(m.x - f.to.x, m.y - f.to.y), 'where it was put').toBeLessThan(30); await done(page, 4)
 })
 
 test('learn: throwing it away, and undo', async ({ learner, page }) => {
-  await at(learner, 5); await expect(line(page)).toHaveText('Lanciala via, poi tocca Annulla'); const was = await notes(learner); expect(was.length).toBe(1)
+  await at(learner, 5); await expect(line(page)).toHaveText('Lancia via la nota, poi Annulla'); const was = await notes(learner); expect(was.length).toBe(1)
   const f = await shown(learner); expect(f.how).toBe('throw'); const v = page.viewportSize(); expect(Math.min(f.to.x, v.width - f.to.x), 'towards an edge').toBeLessThan(40)
   learner.count = 0; await learner.fling(f, { x: Math.sign(f.to.x - f.x), y: 0 }); expect(await notes(learner)).toEqual([]); expect((await dots(page))[5], 'only half of it').toBe('now')
   const undo = await shown(learner); expect(undo.how).toBe('tap'); await inside(page, undo, '#undo')
@@ -222,7 +222,7 @@ test('learn: colouring with the pencil', async ({ learner, page }) => {
 })
 
 test('learn: keeping and sharing are shown only where a storage can be connected', async ({ learner, page }) => {
-  await at(learner, 7); await expect(line(page)).toHaveText('Dal profilo, con Google Drive, la ritrovi ovunque e la condividi')
+  await at(learner, 7); await expect(line(page)).toHaveText('Con Google Drive ritrovi i tuoi spazi ovunque e li condividi')
   const f = await shown(learner); expect(f.how).toBe('here'); await inside(page, f, '#me')
   // nothing to do there: it is the end, and Done leaves
   await expect(learner.button('Avanti')).toHaveCount(0); await expect(page.locator('#learn .hot')).toHaveText('Fatto'); expect((await dots(page)).at(-1)).toBe('now')
@@ -233,7 +233,7 @@ test('learn: following the finger goes all the way', async ({ learner, page }) =
   test.setTimeout(60_000)
   // whatever it shows is done, and nothing else: twelve things, and one is at the end
   for (let i = 0; i < 12; i++) { await follow(learner); await learner.settle() }
-  await expect(line(page)).toHaveText('Dal profilo, con Google Drive, la ritrovi ovunque e la condividi', { timeout: 6000 }); expect((await dots(page)).slice(0, 7).every((d) => d.startsWith('on'))).toBe(true)
+  await expect(line(page)).toHaveText('Con Google Drive ritrovi i tuoi spazi ovunque e li condividi', { timeout: 6000 }); expect((await dots(page)).slice(0, 7).every((d) => d.startsWith('on'))).toBe(true)
   const s = await learner.state(); expect(s.spaces.map((k) => k.name)).toEqual(['Orto']); expect(s.items.map((i) => i.text)).toEqual(['Orto']); expect(s.here).toBe('Orto'); await expect(page.locator('#toast')).toBeHidden()
 })
 

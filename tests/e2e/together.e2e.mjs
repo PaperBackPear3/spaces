@@ -4,7 +4,7 @@ import { doc, nine, test as saved } from './saved.mjs'
 // several spaces on the screen at the same time: each pane is the map, only smaller, and does not leave its space
 const V = 'Vacanza', N = 'Idee di Natale', R = 'Ricette', MAP = null, L = { tag: '@layout' }
 const panes = (hands) => hands.page.evaluate(() => window.spaces.panes()), pane = async (hands, place) => (await panes(hands)).find((p) => p.place === place), order = async (hands) => (await panes(hands)).map((p) => p.place), many = (hands) => hands.page.evaluate(() => window.spaces.many())
-const title = (page, name) => page.locator('.pane > div').filter({ has: page.locator('b', { hasText: new RegExp(`^${name}$`) }) }), all = (hands) => hands.button('Insieme'), how = (hands) => hands.page.locator('#toast')
+const title = (page, name) => page.locator('.pane > div').filter({ has: page.locator('b', { hasText: new RegExp(`^${name}$`) }) }), all = (hands) => hands.button('Affianca'), how = (hands) => hands.page.locator('#toast')
 async function pin(hands, ...list) { for (const n of list) { await hands.hold(await hands.space(n)); await hands.tap(hands.page.locator('#around').getByRole('button', { name: 'Fissa' })) } await hands.page.waitForTimeout(700); await hands.settle() }
 /** The last button of the row: the pad is over it. */
 const last = async (hands) => hands.tap((await many(hands)).all)
@@ -18,7 +18,7 @@ const inside = (b, r, d = 1.5) => b.x > r.x - d && b.y > r.y - d && b.x + (b.w ?
 const box = async (l) => { const b = await l.boundingBox(); return b && { x: b.x, y: b.y, w: b.width, h: b.height } }
 
 test('together: the last button opens them all, and closes them', L, async ({ hands, page }) => {
-  const was = (await hands.space(V)).r; await pin(hands, V, N); hands.count = 0; await last(hands); hands.within(1); expect(await order(hands)).toEqual([MAP, V, N]); await expect(how(hands)).toContainText('Ogni riquadro resta nel suo spazio')
+  const was = (await hands.space(V)).r; await pin(hands, V, N); hands.count = 0; await last(hands); hands.within(1); expect(await order(hands)).toEqual([MAP, V, N]); await expect(how(hands)).toContainText('Trascina le cose da un riquadro all’altro')
   await last(hands); expect((await many(hands)).many).toBe(false); let l = await panes(hands); expect(l.length).toBe(1); expect(l[0].box).toEqual({ x: 0, y: 0, w: page.viewportSize().width, h: page.viewportSize().height }); expect(Math.abs((await hands.space(V)).r - was)).toBeLessThan(1)
   // from inside one of them, the map is not there: that place is one of the panes already
   await hands.enter(V); await last(hands); expect(await order(hands)).toEqual([V, N]); expect((await pane(hands, V)).on).toBe(true); await page.keyboard.press('Escape'); await hands.settle(); expect((await many(hands)).many).toBe(false); expect((await hands.state()).here).toBe(V)
@@ -42,13 +42,13 @@ test('together: never the same place twice', async ({ hands, page }) => {
   // from the map too
   await hands.tap(await at(hands, MAP, N)); expect(await order(hands)).toEqual([MAP, V, N]); expect((await pane(hands, N)).on).toBe(true); expect((await pane(hands, MAP)).here).toBe(''); await expect(how(hands)).toContainText('È già aperto'); await page.keyboard.press('Escape'); await hands.settle()
   // one that is not there opens next to the others
-  await hands.enter(N); await pin2(hands, V); expect((await hands.state()).here).toBe(V); await hands.hold(await circle(hands, N)); await hands.tap(page.locator('#around').getByRole('button', { name: 'Insieme' })); expect(await order(hands)).toEqual([V, N])
+  await hands.enter(N); await pin2(hands, V); expect((await hands.state()).here).toBe(V); await hands.hold(await circle(hands, N)); await hands.tap(page.locator('#around').getByRole('button', { name: 'Affianca' })); expect(await order(hands)).toEqual([V, N])
 })
 
 test('together: everything has its place', L, async ({ hands, page }) => {
   const { width: W, height: H } = page.viewportSize(); await pin(hands, V, N, R)
   for (const n of [2, 3, 4]) {
-    if (n === 2) { await hands.hold(await circle(hands, V)); await hands.tap(page.locator('#around').getByRole('button', { name: 'Insieme' })) } else await pin2(hands, n === 3 ? N : R)
+    if (n === 2) { await hands.hold(await circle(hands, V)); await hands.tap(page.locator('#around').getByRole('button', { name: 'Affianca' })) } else await pin2(hands, n === 3 ? N : R)
     const l = await panes(hands), full = l.map((p) => ({ x: p.box.x - 4, y: p.box.y - 50, w: p.box.w + 8, h: p.box.h + 54 })); expect(l).toHaveLength(n)
     full.forEach((a, i) => { expect(inside(a, { x: 0, y: 0, w: W, h: H }), `${n}: on the screen`).toBe(true); expect(Math.min(l[i].box.w, l[i].box.h), `${n}: big enough`).toBeGreaterThan(110); full.slice(i + 1).forEach((b) => expect(apart(a, b), `${n}: none over another`).toBe(true)) })
     const buttons = await Promise.all(['#crayon', '#me', '#plus', '#paste', '#toDump'].map((id) => box(page.locator(id)))), titles = await Promise.all((await page.locator('.pane > div').all()).map(box)); expect(titles).toHaveLength(n)
@@ -142,7 +142,7 @@ test('together: the title says where I am', L, async ({ hands, page }) => {
 })
 
 test('together: the title is held, dragged and thrown', L, async ({ hands, page }) => {
-  await open(hands, V, N, R); await hands.hold(title(page, V)); await expect(page.locator('#around > *')).toHaveText(['Da solo', 'Sgancia', 'Chiudi']); for (const b of await page.locator('#around > *').all()) expect(inside(await box(b), { x: 0, y: 0, w: page.viewportSize().width, h: page.viewportSize().height })).toBe(true)
+  await open(hands, V, N, R); await hands.hold(title(page, V)); await expect(page.locator('#around > *')).toHaveText(['Solo questo', 'Sgancia', 'Chiudi']); for (const b of await page.locator('#around > *').all()) expect(inside(await box(b), { x: 0, y: 0, w: page.viewportSize().width, h: page.viewportSize().height })).toBe(true)
   await hands.tap(hands.button('Sgancia')); expect((await hands.state()).pins.map((p) => p.name)).toEqual([N, R]); expect(await order(hands), 'it stays open').toEqual([MAP, V, N, R]); await hands.tap(hands.button('Annulla'))
   // onto another: they change places. Thrown: it closes
   const a = await pane(hands, V), b = await pane(hands, N); await hands.drag(title(page, V), [{ x: b.box.x + b.box.w / 2, y: b.box.y + b.box.h / 2 }]); expect(await order(hands)).toEqual([MAP, N, V, R]); expect(a.box.x).toBeLessThan(page.viewportSize().width)

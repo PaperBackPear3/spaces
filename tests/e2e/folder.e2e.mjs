@@ -112,7 +112,7 @@ test('invite: without the photos nothing of them is lost', async ({ person, driv
   const bea = await person('bea', link(drive)); await bea.tap(bea.button('Entra')); await inside(bea, 'Orto'); await expect.poll(async () => (await bea.thing('mare.png'))?.in).toBe('Orto'); const [was] = refs(), toast = bea.page.locator('#toast')
   await wrote(bea, 'da bea'); expect(refs()).toEqual([was]); expect(pack.rev).toBe(rev)
   // adding one: it is asked for first, then it is there for both
-  await bea.page.locator('#file').setInputFiles({ name: 'monte.png', mimeType: 'image/png', buffer: ICON }); await expect(toast).toContainText('Non vedo le foto di questo spazio'); expect(await bea.thing('monte.png')).toBeFalsy(); await shot(bea, 'asked', info)
+  await bea.page.locator('#file').setInputFiles({ name: 'monte.png', mimeType: 'image/png', buffer: ICON }); await expect(toast).toContainText('Le foto di questo spazio non si vedono ancora'); expect(await bea.thing('monte.png')).toBeFalsy(); await shot(bea, 'asked', info)
   // taking it elsewhere without having seen it would lose it
   await sync(bea); expect(refs()).toEqual([was]); await bea.tap(toast.getByRole('button', { name: 'Mostra foto' })); await expect.poll(async () => (await bea.thing('monte.png'))?.in).toBe('Orto'); await sync(bea); await expect.poll(() => refs().length).toBe(2); expect(refs()).toContain(was)
   for (const r of refs()) expect(text(pack), 'both are in the file').toContain(r)

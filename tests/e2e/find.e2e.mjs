@@ -44,7 +44,7 @@ test('invite: a file that is not of a space is refused', async ({ person, drive 
   await invited(person, drive); const f = [...drive.files.values()].find((x) => x.name === 'Orto' && x.appProperties.kind === 'doc')
   drive.files.set('recipe-0000001', { ...f, id: 'recipe-0000001', name: 'ricetta.json', owner: 'carla', parents: ['root-carla'], appProperties: {}, content: new TextEncoder().encode('{"torta":1}'), shared: new Map([['bea', 'reader']]), granted: new Set(['carla']) })
   const bea = await person('bea'); await connected(bea); await bea.page.evaluate(() => { window.__tick = /ricetta/ })
-  await bea.tap(onMap(bea)); await expect(bea.page.locator('#toast')).toContainText('Questo file non è di uno spazio'); expect((await bea.state()).spaces).toEqual([]); await expect(onMap(bea)).toBeVisible()
+  await bea.tap(onMap(bea)); await expect(bea.page.locator('#toast')).toContainText('Questo file non è uno spazio'); expect((await bea.state()).spaces).toEqual([]); await expect(onMap(bea)).toBeVisible()
 })
 
 test('invite: no button where it cannot be done', async ({ page }) => {

@@ -43,7 +43,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, locale: 'it-IT' }), page = await context.newPage()
     await page.addInitScript(() => { const raf = requestAnimationFrame.bind(window); window.__f = []; let last = 0; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.__f.push([performance.now() - a, t - last]); last = t }) })
     await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.spaces); await page.click('#me')
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Riprendi una copia' }).click()])
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Carica una copia', exact: true }).click()])
     await chooser.setFiles({ name: 'big.json', mimeType: 'application/json', buffer: Buffer.from(big(spaces, things)) }); await page.waitForTimeout(1500)
     const cdp = await context.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow }); await page.evaluate(() => { window.__f = [] })
     await browser.startTracing(page, { path: trace, categories: ['cc', 'toplevel', 'devtools.timeline'] })

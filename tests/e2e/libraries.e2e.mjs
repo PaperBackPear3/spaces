@@ -40,7 +40,7 @@ test('files: an iphone photo becomes a photo', async ({ hands, page }) => {
     const t = await hands.thing(name); expect(t.o.aspect).toBeCloseTo(64 / 96, 2); expect(t.o.cover).toBeUndefined()
     await expect.poll(async () => near(await colorAt(page, t.x, t.y), [0, 128, 255])).toBe(true); expect(near(await colorAt(page, t.x - t.w * 0.38, t.y), [255, 128, 0])).toBe(true)
     await expect(page.locator('#toast')).not.toHaveClass(/on/)
-    await hands.tap(t); await expect(page.locator('#around button').first()).toHaveText('Avvicina'); await hands.tap(hands.button('Elimina'))
+    await hands.tap(t); await expect(page.locator('#around button').first()).toHaveText('Zoom'); await hands.tap(hands.button('Elimina'))
   }
   await put(page, 'finta.heic', 'not a photo'); await expect(page.locator('#toast')).toContainText('Non riesco ad aprire questo file'); expect(await hands.thing('finta.heic')).toBeUndefined()
 })
@@ -78,8 +78,8 @@ test('files: a library that cannot arrive says so', async ({ hands, page }) => {
   // as when there is no network, but without the browser complaining about it
   await page.evaluate(() => { const real = window.fetch; window.online = false; window.fetch = (u, o) => (!window.online && String(u).includes('/libraries/') ? Promise.reject(new TypeError('offline')) : real(u, o)) })
   await hands.enter('Vacanza'); await add(hands, page, 'libro.pdf', pdf(1)); await open(hands, page, 'libro.pdf')
-  await expect(sorry(page)).toContainText('Per aprirlo la prima volta serve la rete'); await expect(sorry(page).getByRole('button', { name: 'Scarica' })).toBeVisible(); await hands.tap(close(page))
-  await put(page, 'mare.heic', HEIC); await expect(page.locator('#toast')).toContainText('Serve la rete')
+  await expect(sorry(page)).toContainText('Per aprirlo la prima volta serve internet'); await expect(sorry(page).getByRole('button', { name: 'Scarica' })).toBeVisible(); await hands.tap(close(page))
+  await put(page, 'mare.heic', HEIC); await expect(page.locator('#toast')).toContainText('la prima volta serve internet')
   // the network is back: nothing has to be reloaded, and the cover comes too
   await page.evaluate(() => { window.online = true }); await open(hands, page, 'libro.pdf'); await expect(room(page).locator('canvas')).toBeVisible(); await covered(hands, 'libro.pdf')
 })

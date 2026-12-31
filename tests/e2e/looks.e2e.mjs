@@ -73,9 +73,9 @@ test('looks: an older map opens as it was', async ({ fresh, page }) => {
   const docs = [{ format: 1, id: 'map', objects: { me: o({ type: 'me', who: 'old', name: 'Ada' }), sheet: o({ type: 'sheet', color: '#eefaf2' }), [a]: o({ type: 'place', x: -150, y: 0, r: 120 }), [b]: o({ type: 'place', x: 150, y: 0, r: 120 }), [`mine_${b}`]: o({ type: 'mine', color: '#bccbf7' }) } },
     { format: 1, id: a, objects: { [a]: o({ type: 'space', name: 'Orto', color: '#d3e8ae' }) } }, { format: 1, id: b, objects: { [b]: o({ type: 'space', name: 'Cantina', color: '#123456' }) } }]
   await fresh.tap(fresh.button('Profilo e impostazioni'))
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), fresh.tap(fresh.button('Riprendi una copia'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), fresh.tap(fresh.button('Carica una copia'))])
   await chooser.setFiles({ name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'spaces', format: 1, docs, files: [] })) })
-  await expect.poll(async () => (await fresh.state()).spaces.length).toBe(2); await expect(page.getByText('Copia ripresa')).toBeVisible(); await fresh.settle() // it is all there when the app says so
+  await expect.poll(async () => (await fresh.state()).spaces.length).toBe(2); await expect(page.getByText('Copia caricata')).toBeVisible(); await fresh.settle() // it is all there when the app says so
   const colors = async () => (await top(fresh)).map((s) => [s.path, s.colAll, s.colMine]).sort(), before = await colors(), sheet = () => page.evaluate(() => [...document.getElementById('map').getContext('2d').getImageData(8, 200, 1, 1).data].slice(0, 3))
   expect((await fresh.state()).look).toBe(LOOKS.Pastello.id); expect(before).toEqual([['Cantina', '#123456', '#bccbf7'], ['Orto', '#d3e8ae', null]]); await expect.poll(sheet).toEqual([0xee, 0xfa, 0xf2])
   // another look and back: what is written stays what it was
@@ -158,7 +158,7 @@ for (const [name, look] of Object.entries(LOOKS)) test.describe(name, () => {
     }, { s, edges: Array.from({ length: 48 }, (_, i) => look.edge(s.seed, (i / 48) * Math.PI * 2)) })
     const s = (await inTheMiddle(hands))[0]; await hands.hold(s); await page.waitForTimeout(100)
     const one = await around(s); expect(one.seen).toBeGreaterThan(5); expect(one.right, JSON.stringify(one)).toBe(one.seen)
-    await hands.tap(hands.button('Scegli altre')); await page.waitForTimeout(100); const many = await around(s); expect(many.seen).toBeGreaterThan(5); expect(many.right, JSON.stringify(many)).toBe(many.seen)
+    await hands.tap(hands.button('Scegline altre')); await page.waitForTimeout(100); const many = await around(s); expect(many.seen).toBeGreaterThan(5); expect(many.right, JSON.stringify(many)).toBe(many.seen)
   })
 
   test('looks: what is touched is what is seen', async ({ hands, page }) => {
@@ -178,7 +178,7 @@ for (const [name, look] of Object.entries(LOOKS)) test.describe(name, () => {
 
   test('looks: several things, in every look', async ({ hands, page }) => {
     await wear(hands, name); const [a, b] = (await inTheMiddle(hands)).concat(await top(hands)).filter((s, i, l) => !s.shared && l.findIndex((k) => k.path === s.path) === i), paths = async () => (await top(hands)).map((s) => s.path).sort(), before = await paths()
-    const pick = async () => { await hands.hold(await hands.space(a.path)); await hands.tap(hands.button('Scegli altre')); const k = await hands.space(b.path), { width } = page.viewportSize(); await hands.tap({ x: Math.min(width - 30, Math.max(30, k.x)), y: k.y }); expect((await hands.state()).picked.length).toBe(2) }
+    const pick = async () => { await hands.hold(await hands.space(a.path)); await hands.tap(hands.button('Scegline altre')); const k = await hands.space(b.path), { width } = page.viewportSize(); await hands.tap({ x: Math.min(width - 30, Math.max(30, k.x)), y: k.y }); expect((await hands.state()).picked.length).toBe(2) }
     await pick(); await hands.tap(hands.button('Nuovo spazio')); await expect.poll(async () => (await paths()).length).toBe(before.length - 1); await hands.settle()
     await hands.tap(hands.button('Annulla')); await expect.poll(paths).toEqual(before); await hands.settle()
     await pick(); await hands.tap(hands.button('Elimina')); await expect.poll(async () => (await paths()).length).toBe(before.length - 2); await hands.tap(hands.button('Annulla')); await expect.poll(paths).toEqual(before)

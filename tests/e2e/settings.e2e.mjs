@@ -21,7 +21,7 @@ test('backup: a copy brings everything back on another device', async ({ fresh, 
 
   const other = await (await browser.newContext()).newPage()
   await other.goto(baseURL + '/'); await other.waitForFunction(() => window.spaces); await other.click('#me')
-  const [chooser] = await Promise.all([other.waitForEvent('filechooser'), other.getByRole('button', { name: 'Riprendi una copia' }).click()])
+  const [chooser] = await Promise.all([other.waitForEvent('filechooser'), other.getByRole('button', { name: 'Carica una copia', exact: true }).click()])
   await chooser.setFiles({ name: 'copy.json', mimeType: 'application/json', buffer })
   await expect.poll(() => other.evaluate(() => window.spaces.state().items.map((i) => `${i.in}/${i.text}`))).toEqual(['Orto/semi.png'])
   await other.context().close()

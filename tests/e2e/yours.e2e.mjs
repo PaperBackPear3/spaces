@@ -27,7 +27,7 @@ test('your spaces: many are folded, and one line opens and closes them', { tag: 
   const hands = await person('anna'), { page } = hands; await put(hands, many()); await open(hands); await expect(all(page)).toHaveText('Mostra tutti (9)'); await expect.poll(() => lines(page)).toEqual(LARGEST)
   await show(all(page)); const before = await all(page).boundingBox(), y = await top(page), width = page.viewportSize().width; expect(before.height).toBeGreaterThanOrEqual(44); expect(before.x + before.width).toBeLessThanOrEqual(width)
   await mkdir(info.outputDir, { recursive: true }); await page.screenshot({ path: info.outputPath('folded.png') })
-  hands.count = 0; await hands.tap(all(page)); hands.within(1); expect(await lines(page)).toEqual([...LARGEST, 'Quattro', 'Tre', 'Due', 'Uno']); await expect(all(page)).toHaveText('Mostra solo i primi')
+  hands.count = 0; await hands.tap(all(page)); hands.within(1); expect(await lines(page)).toEqual([...LARGEST, 'Quattro', 'Tre', 'Due', 'Uno']); await expect(all(page)).toHaveText('Mostra meno')
   expect(await top(page), 'it stays under the finger').toBe(y); await page.screenshot({ path: info.outputPath('open.png') })
   await hands.tap(all(page)); expect(await lines(page)).toEqual(LARGEST); expect(await top(page)).toBe(y)
   // who comes back finds the page short again
@@ -63,7 +63,7 @@ test('your spaces: a problem among the folded ones shows from outside', async ({
   await other.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open('spaces'); r.onsuccess = () => ok(r.result) }), t = db.transaction('docs', 'readwrite'), s = t.objectStore('docs'); for (const id of ['Uno', 'Tre']) { const q = s.get(id); q.onsuccess = () => { const v = q.result; v.doc.objects.n.text = ['cambiato', `${Date.now().toString(36).padStart(9, '0')}-0001-altro`]; s.put(v, id) } } await new Promise((ok) => { t.oncomplete = ok }); db.close(); const c = new BroadcastChannel('spaces'); for (const id of ['Uno', 'Tre']) c.postMessage(id) }); await other.close(); await sync(anna) // what the clock does
   await expect(all(anna.page)).toHaveText('Mostra tutti (9)2 da sincronizzare'); await expect(all(anna.page).locator('small')).toHaveAttribute('data-state', 'waiting'); expect(await lines(anna.page), 'nothing moves').toEqual(LARGEST); expect(Math.abs(await top(anna.page) - y), 'the line above got longer, and the browser makes up for it by whole pixels').toBeLessThanOrEqual(1); expect((await all(anna.page).boundingBox()).height, 'on one line').toBeLessThan(50)
   await mkdir(info.outputDir, { recursive: true }); await anna.page.screenshot({ path: info.outputPath('problem.png') })
-  await anna.tap(all(anna.page)); await expect(all(anna.page)).toHaveText('Mostra solo i primi'); await expect(anna.page.locator('#yourSpaces li').filter({ hasText: 'Uno' })).toContainText('Da sincronizzare'); await anna.tap(all(anna.page))
+  await anna.tap(all(anna.page)); await expect(all(anna.page)).toHaveText('Mostra meno'); await expect(anna.page.locator('#yourSpaces li').filter({ hasText: 'Uno' })).toContainText('Da sincronizzare'); await anna.tap(all(anna.page))
   on.now = false; await sync(anna); await expect(all(anna.page)).toHaveText('Mostra tutti (9)')
 })
 

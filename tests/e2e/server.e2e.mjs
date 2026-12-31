@@ -36,7 +36,7 @@ test('server: the permission is renewed by itself while the app is open', async 
 test('server: when the storage ends it, it says why and one tap is enough', async ({ person, google }) => {
   const anna = await person('anna'); await connect(anna)
   google.finish('anna'); await hourLater(anna); await anna.page.reload(); await anna.settle(); anna.count = 0
-  await expect(anna.page.getByText('Google ha chiuso il collegamento a Drive')).toBeVisible()
+  await expect(anna.page.getByText('Il collegamento a Google Drive è scaduto')).toBeVisible()
   await expect(cloud(anna)).toBeVisible(); await anna.tap(cloud(anna)); anna.within(1)
   await expect(anna.page.getByText('Collegato', { exact: true })).toBeVisible(); await expect(cloud(anna)).toBeHidden()
   expect(google.live('anna')).toBe(1)
