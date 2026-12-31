@@ -1,8 +1,7 @@
 import { words } from '../../core/words.ts'
 import type { Door } from '../../ports/storage.ts'
-import type { Browser } from './browser.ts'
 import { DriveError, fromResponse, isBusy, offline } from './errors.ts'
-import type { Session } from './session.ts'
+import type { Net, Permit } from './net.ts'
 
 const HOST = 'https://www.googleapis.com'
 /** Above this size Drive only takes resumable uploads. */
@@ -43,7 +42,7 @@ interface Me { readonly permissionId: string; readonly displayName?: string; rea
 
 /** The few Drive calls this provider needs. Every refusal comes out as a `DriveError`. */
 /** With a key instead of a session it can only read what is open to everybody. */
-export function http(browser: Browser, session: Session | { readonly key: string }) {
+export function http(browser: Net, session: Permit | { readonly key: string }) {
   const key = 'key' in session ? session.key : undefined
   let check: (account: string) => Promise<void> = async () => {}
   let inside: { readonly token: string; readonly me: Promise<Me> } | undefined
@@ -52,7 +51,7 @@ export function http(browser: Browser, session: Session | { readonly key: string
    * It is here because everything goes by here: whoever adds a call, or another way to get a token, has nothing to remember.
    */
   async function enter(): Promise<{ readonly token: string; readonly me: Me }> {
-    const s = session as Session
+    const s = session as Permit
     for (;;) {
       const token = s.token()
       if (inside?.token !== token) {

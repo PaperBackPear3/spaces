@@ -1,12 +1,13 @@
 import type { Palette } from '../ports/theme.ts'
 import { contrast, deepen, lighten, mix } from './color.ts'
+import { CRAYONS } from './crayons.ts'
 import type { Weave } from './grain.ts'
 
 /**
  * Colours are saved as they are in pastel, whatever the look: the ten crayons and the sheets are like numbers.
  * Each look has its own version of each, in the same order.
  */
-export const CRAYONS = ['#ffb9b0', '#ffcfae', '#ffe59a', '#d3e8ae', '#b4e6d0', '#b3def5', '#bccbf7', '#d6c6f6', '#fbc2dc', '#eddcc6']
+export { CRAYONS }
 export const SHEETS = ['#fffefc', '#fff3f1', '#fff8e0', '#eefaf2', '#eff7fe', '#f6f1fe']
 
 export type Inks = Omit<Palette, 'crayons' | 'sheets'> & { readonly crayons: readonly string[]; readonly sheets: readonly string[]; /** Of the cards. */ readonly shadow: string }

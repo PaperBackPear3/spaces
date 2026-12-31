@@ -421,7 +421,7 @@ const version = (g: Found): Version => [`${g.doc ? rev(g.doc) : ''}/${g.pack ? r
 
 /** These bytes are that version. When it cannot be told they are not. */
 async function isIt(b: Blob, sum: string | undefined): Promise<boolean> {
-  if (!sum || !globalThis.crypto?.subtle) return false
+  if (!sum || !(crypto as Crypto | undefined)?.subtle) return false
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map((x) => x.toString(16).padStart(2, '0')).join('') === sum.toLowerCase()
 }
 

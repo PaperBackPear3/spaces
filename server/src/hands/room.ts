@@ -28,6 +28,9 @@ export class Room extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: theirs, headers: { 'Sec-WebSocket-Protocol': PROTOCOL } })
   }
 
+  /** Called by the server, never from outside. */
+  news(): void { this.#table.news(now()) }
+
   override webSocketMessage(w: WebSocket, said: string | ArrayBuffer): Promise<void> { return this.#table.hear(line(w), said, now()) }
   override webSocketClose(w: WebSocket): void { this.#table.leave(line(w), 1000, now()) }
   override webSocketError(w: WebSocket): void { this.#table.leave(line(w), NONSENSE, now()) }

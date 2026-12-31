@@ -16,6 +16,7 @@ The infinite map.
 - `outline.ts`: the shape of a space, in one place: what is drawn around it, what is touched and what it hides start from the same edge, which the theme gives.
 - `arrange.ts`: where several things go when they arrive together: as they were to each other when they come from one place, in rows otherwise.
 - `big.ts`: which document each of my big files is with, written on my map, where nobody else writes. A card may come from anybody, so by itself it moves nothing of mine.
+- `room.ts`: the nearest place with nothing under it, for a new card or a new space. Only numbers, because our server uses it too, where there is no screen.
 - `ties.ts`: which far file is which space, written on my map for the same reason. It goes with me on every device; a restored copy does not bring it, because it may come from somebody else.
 - `transplant.ts`: copies a space with everything inside to another document, when it is dragged in or out of another one, or when mine has to be told apart from that of somebody else. It refuses when the pictures of either side have not been asked for yet: they would be lost on the way.
 - `stills.ts`: pictures of names, cards and crayon, shown in their place only while the view moves, within a memory budget.

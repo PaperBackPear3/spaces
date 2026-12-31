@@ -3,7 +3,7 @@ import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-600.css'
 import './ui/style.css'
 import type { Passing } from './core/passing.ts'
-import { contents, cover, games, hands, languages, live, looks, photo, practice, preview, show, storages, themes, using } from './composition.ts'
+import { agentAddress, contents, cover, games, hands, languages, live, looks, photo, practice, preview, show, storages, themes, using } from './composition.ts'
 import { NOTE, noteColor, unknown, waiting, type Stroke } from './content/basic.ts'
 import { gameCard } from './content/game-card.ts'
 import { forgetWraps } from './content/paper.ts'
@@ -31,6 +31,7 @@ import { dayOfDate } from './content/lines.ts'
 import { between, keyOf, MOST, pinsOf, readPoses, type Pin } from './map/pins.ts'
 import { DUMP, MAP, all, aside, build, colorOf, findBrief, findSpace, findThing, pathOf, place, put, unit, wear, type Dressed, type Frame, type Head, type Space, type Thing } from './map/scene.ts'
 import { NotMine, belongs, canTake, keepWith } from './map/big.ts'
+import { room as freeRoom, spot as freeSpace } from './map/room.ts'
 import { ties } from './map/ties.ts'
 import { NotShown, transplant, type Place } from './map/transplant.ts'
 import type { Choice, Content, Env, Face } from './ports/content.ts'
@@ -486,16 +487,18 @@ function beside(s: Space, w: number): Spot {
  * When nothing is free in sight, the nearest there is, and the map goes there. When it is all taken, the middle.
  */
 function roomFor(s: Space, at: Record<string, Json>, o: Obj): Record<string, Json> {
-  const { X, Y, R } = s.table, k = R * cam.k, x0 = Number(at['x']), y0 = Number(at['y']), r = painter.ratio(o), grows = !!contents.ready(o.type)?.written, air = 12 / k, top = bars.top + 6, low = cam.T + cam.H - bars.bottom - 6
-  const things = s.things.map((t) => ({ x: t.x, y: t.y, w: t.w / 2 + air, h: (t.w * painter.ratio(t.o, t.wear)) / 2 + air }))
-  for (const seen of [true, false]) for (const [size, tall] of [...(grows ? [[1, 1.2]] : []), [1, grows ? 0.8 : r], [0.8, grows ? 0.8 : r], [0.65, grows ? 0.8 : r]] as [number, number][]) {
-    const w = Number(at['w']) * size, a = w / 2, b = (w * tall) / 2
-    for (let i = 0; i < 1200; i++) {
-      const g = i * 0.6, d = (10 * Math.sqrt(i)) / k, x = x0 + Math.cos(g) * d, y = y0 + Math.sin(g) * d, sx = cam.sx(X + x * R), sy = cam.sy(Y + y * R)
-      if (s.parent && Math.hypot(Math.abs(x) + a, Math.abs(y) + b) > 1) continue
-      if (seen && (sx - a * k < cam.L + 8 || sx + a * k > cam.L + cam.W - 8 || sy - b * k < top || sy + b * k > low)) continue
-      if (things.every((t) => Math.abs(t.x - x) >= t.w + a || Math.abs(t.y - y) >= t.h + b) && s.spaces.every((c) => Math.hypot(Math.max(0, Math.abs(c.x - x) - a), Math.max(0, Math.abs(c.y - y) - b)) >= c.r + air)) return { ...at, x, y, w }
-    }
+  const { X, Y, R } = s.table, k = R * cam.k, r = painter.ratio(o), grows = !!contents.ready(o.type)?.written, top = bars.top + 6, low = cam.T + cam.H - bars.bottom - 6, tall = grows ? 0.8 : r
+  const things = s.things.map((t) => ({ x: t.x, y: t.y, w: t.w / 2, h: (t.w * painter.ratio(t.o, t.wear)) / 2 })), shapes = [...(grows ? [[1, 1.2] as const] : []), [1, tall], [0.8, tall], [0.65, tall]] as const
+  for (const seen of [true, false]) {
+    const free = freeRoom({
+      x: Number(at['x']), y: Number(at['y']), w: Number(at['w']), shapes, things, spaces: s.spaces, air: 12 / k, step: 10 / k,
+      fits(x, y, a, b) {
+        if (s.parent && Math.hypot(Math.abs(x) + a, Math.abs(y) + b) > 1) return false
+        const sx = cam.sx(X + x * R), sy = cam.sy(Y + y * R)
+        return !seen || (sx - a * k >= cam.L + 8 && sx + a * k <= cam.L + cam.W - 8 && sy - b * k >= top && sy + b * k <= low)
+      },
+    })
+    if (free) return { ...at, ...free }
   }
   return at
 }
@@ -975,10 +978,7 @@ function deleteSpace(s: Space): void {
 
 /** The free spot nearest to a point, all in the coordinates of `p`. What is about to leave does not count. As tiles too, so that in another look nothing is over anything else. */
 function freeSpot(p: Space, x: number, y: number, r: number, leaving: ReadonlySet<string> = new Set()): { x: number; y: number; r: number } {
-  const x0 = x, y0 = y
-  const busy = () => p.spaces.some((k) => !leaving.has(k.id) && Math.hypot(k.x - x, k.y - y) < (k.r + r) * 1.06) || p.things.some((t) => !leaving.has(t.o.id) && Math.hypot(t.x - x, t.y - y) < r + t.w * 0.6)
-  for (let i = 1; i < 1500 && busy(); i++) { const a = i * 0.6, q = r * 0.19 * Math.sqrt(i); x = x0 + Math.cos(a) * q; y = y0 + Math.sin(a) * q }
-  return { x, y, r }
+  return freeSpace(x, y, r, p.spaces.filter((k) => !leaving.has(k.id)), p.things.filter((t) => !leaving.has(t.o.id)))
 }
 
 /** How big a new one is in `p`. */
@@ -2412,6 +2412,7 @@ const settings: SettingsHost = {
     return [{ id: MAP, name: words.yourMap, color: settings.profile().color, ...state(MAP), map: true }, ...root.spaces.map((s) => ({ id: s.id, name: s.name || words.unnamed, color: theme.tint(colorOf(s)), ...(watch.link(s.id) ? { about: watch.closed.has(s.id) ? words.lookedClosed : words.lookedAt, closed: watch.closed.has(s.id) } : { ...others(s), ...state(s.id), open: store.isOpen(s.id) }) }))]
   },
   get find() { return far?.sharing?.find && findShared },
+  get agents() { return agentAddress && !demo && store.far?.signedIn() ? () => env.copy(agentAddress!) : undefined },
   async sizes() { return await (store.far?.signedIn() ? store.far : store.near).sizes?.() ?? new Map() },
   languages: languages.list().map((l) => ({ id: l.id, name: l.name?.() ?? l.id })),
   gesture(g) { const on = gestureOf(g); return [{ id: 'ask', name: words.askMe }, ...entries().map((e) => ({ id: e.id, name: e.full ?? e.label }))].map((c) => ({ ...c, on: c.id === on })) },

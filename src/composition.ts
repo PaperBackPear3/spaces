@@ -49,7 +49,7 @@ export const storages = new Registry<StorageProvider>('storages').add(
 export const practice = async (step: number): Promise<StorageProvider> => (await import('./storage/practice.ts')).practice(await language.example(), step)
 
 // public by design: Google ties them to the address of the site. Without them the app works, only on the device
-const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId, VITE_SIGN_IN_SERVER: server, VITE_HANDS_SERVER: handsServer } = import.meta.env
+const { VITE_GOOGLE_CLIENT_ID: clientId, VITE_GOOGLE_API_KEY: apiKey, VITE_GOOGLE_APP_ID: appId, VITE_SIGN_IN_SERVER: server, VITE_HANDS_SERVER: handsServer, VITE_AGENTS_SERVER: agentsServer } = import.meta.env
 if (clientId && apiKey && appId) storages.add({ id: 'drive', name: () => 'Google Drive', load: async () => (await import('./storage/drive/index.ts')).drive({ clientId, apiKey, appId, server }) })
 
 /** The looks one can choose, built in: they are a few words each. The one who draws them all is `looks`. */
@@ -96,6 +96,8 @@ export const show = async (into: HTMLElement, file: Blob, name: string, onEscape
 /** Who else is in the space. In the example map, `guest` is somebody who only pretends to be there. */
 export const live = async (guest?: string): Promise<Live> => (guest ? (await import('./live/demo.ts')).pretend(guest) : (await import('./live/index.ts')).signs())
 
+/** What a person gives to Claude, or to another agent, to let it in their spaces: they sign in there, and nothing of it passes here. Only with a storage that our server can reach. */
+export const agentAddress = agentsServer ? `${agentsServer.replace(/\/+$/, '')}/mcp` : null
 /** The others' hands, through our server: without one there are none. */
 export const hands = handsServer ? async (): Promise<Hands> => (await import('./hands/index.ts')).throughServer(handsServer) : null
 

@@ -1,6 +1,7 @@
 import { language, words } from '../../core/words.ts'
 import { DriveError, offline } from './errors.ts'
 import type { Kept } from './keeper.ts'
+import type { Net } from './net.ts'
 
 export interface Token { readonly value: string; readonly seconds: number }
 export interface Tab { go(url: string): void; close(): void }
@@ -10,11 +11,7 @@ export interface PickOptions { readonly ids?: readonly string[]; readonly types?
 export interface Picked { readonly id: string; readonly folder?: string }
 
 /** Everything that is not Drive's REST API, in one place so that tests can replace it. */
-export interface Browser {
-  fetch(url: string, init: RequestInit): Promise<Response>
-  now(): number
-  wait(ms: number): Promise<void>
-  random(): number
+export interface Browser extends Net {
   /** Resolves with a function that opens Google's window: it has to run inside a tap. */
   /** `choose` asks which account, also when there is only one. */
   tokenClient(clientId: string, scope: string, choose: () => boolean): Promise<() => Promise<Token>>

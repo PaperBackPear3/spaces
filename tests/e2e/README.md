@@ -5,6 +5,7 @@ Playwright on Chromium. Every test runs on phone (touch) and computer (mouse). T
 - `hands.mjs`: the hands. Real touches, pinch included, and it **counts them**: `hands.within(2)` fails if an action starts to cost one tap more. It also fails on any error, browser dialog or request to other sites.
 - `first-open`, `map`, `spaces`, `things`, `around`, `same`, `color`, `games`, `days`, `settings`, `language`: what a person can do.
 - `learn`: how it works, by doing: the map to practise on, every thing to do done with real gestures where the finger shows it, the little joy when it is done, and the ways out.
+- `agents`: Claude, or another agent, in one's spaces through our server: the address, the page where one says yes, and what it adds that appears by itself.
 - `arriving`: something a link brings: it waits, one tap puts it there, and whoever wrote the link can do nothing else.
 - `agenda`: what to do from every space, and the way to each thing.
 - `files`: covers, files on the whole screen, and what a hostile reader tries to do in its room. `listener.mjs` is the site it tries to reach, `samples.mjs` makes the files.

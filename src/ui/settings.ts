@@ -38,6 +38,8 @@ export interface SettingsHost {
   /** What a gesture on an empty spot can do, and which one it does. */
   gesture(g: Gesture): { readonly id: string; readonly name: string; readonly on: boolean }[]
   setGesture(g: Gesture, id: string): void
+  /** Copies the address with which an agent comes in. Only when there is one, and there is something over there for it to see. */
+  readonly agents?: (() => void) | undefined
   exportAll(): void
   importAll(f: File): void
 }
@@ -71,6 +73,7 @@ export function openSettings(host: SettingsHost): void {
   $('dataButtons').replaceChildren(
     ...(far && !far.connected && !far.stranger?.back ? [button(words.connectTo(far.name), () => far.connect(), 'hot')] : []),
     button(words.downloadCopy, () => host.exportAll()), button(words.restoreCopy, () => pick.click()),
+    ...(host.agents ? [button(words.agentAddress, host.agents)] : []),
   )
 
   $('spacesButtons').replaceChildren(...(host.find ? [button(words.findShared, host.find)] : []))

@@ -2,7 +2,7 @@
 
 Google Drive as a shared storage. Files go only between the page and Google. If there is a server of ours, for this folder it keeps the sign-in alive and nothing else: what it passes between people is in [src/hands](../../hands/README.md). Setup is in [docs/google-drive.md](../../../docs/google-drive.md).
 
-- `index.ts` entry · `session.ts` sign-in, token kept on the device for the hour it lives, and renewed when there is a server · `keeper.ts` the key of this device and the closed box, through [our server](../../../server/README.md) · `http.ts` requests and retries · `documents.ts` which file is which document · `places.ts` where files are: the folder of everything, and moving in what was made before it · `pack.ts` many pictures in one file · `large.ts` big files, each by itself · `sharing.ts` invites · `browser.ts` everything that touches the browser or Google's scripts, replaceable in tests · `errors.ts` errors in words.
+- `index.ts` entry · `session.ts` sign-in, token kept on the device for the hour it lives, and renewed when there is a server · `keeper.ts` the key of this device and the closed box, through [our server](../../../server/README.md) · `http.ts` requests and retries · `net.ts` what they need of where they run, a page or our server · `documents.ts` which file is which document · `places.ts` where files are: the folder of everything, and moving in what was made before it · `pack.ts` many pictures in one file · `large.ts` big files, each by itself · `sharing.ts` invites · `browser.ts` everything that touches the browser or Google's scripts, replaceable in tests · `errors.ts` errors in words.
 
 **Why this way.**
 

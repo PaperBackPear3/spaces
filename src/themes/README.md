@@ -5,6 +5,7 @@ What the map looks like. A look is a **recipe**: a few words, each the name of a
 - `pastel.ts`, `mosaic.ts`, `cutouts.ts`, `notebook.ts`: the recipes one can choose.
 - `ingredients.ts`: palettes, letters, ways of filling and of ending a space.
 - `shapes.ts`: the shape of a space, from its seed. `hand.ts`: a shape drawn with a finger.
+- `crayons.ts`: the ten colours as they are saved, without anything that draws: our server reads them too.
 - `photo.ts`: ten crayons out of a picture.
 - `color.ts`: lighter, heavier, and whether words can be read on it.
 - `grain.ts`: how crayon, tempera and the other papers cover a space.

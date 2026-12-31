@@ -1,9 +1,7 @@
-import { LOCK, validate, type Doc } from './document.ts'
+import { LOCK, TIE, validate, type Doc } from './document.ts'
 import type { Store } from './store.ts'
 import { words } from './words.ts'
 
-/** How the notes of `src/map/ties.ts` begin. */
-export const TIE = 'at_'
 
 interface Backup { app: 'spaces'; format: 1; docs: Doc[]; files: { doc: string; ref: string; type: string; data: string }[] }
 

@@ -30,7 +30,7 @@ npm run dev          # http://localhost:5173, vuota la prima volta
 | Calendario: si scrive sui giorni, e ognuno segna i suoi              | Orari, promemoria, cose che si ripetono              |
 | Cose da fare, con un giorno e chi le fa: sono anche sul calendario   |                                                      |
 | Profilo, copia di sicurezza, uso senza rete                          | Notifiche                                            |
-| Note ed elenchi proposti da Claude, con [un piccolo programma](mcp/README.md) | Leggere gli spazi da Claude                  |
+| Claude o un altro agente nei propri spazi, con [il server](server/README.md): legge anche foto e file, crea, aggiunge, spunta. Provato con Claude Code | Da un agente: eliminare, aggiungere foto e file |
 | Italiano e inglese, si cambia dal profilo                            | Altre lingue                                         |
 | "Come funziona": una mappa per provare, un passo alla volta, con un dito che mostra dove toccare |                             |
 | PDF, Word, Excel, foto dell'iPhone, zip, audio e video si aprono senza uscire | PowerPoint                                 |

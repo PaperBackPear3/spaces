@@ -1,6 +1,7 @@
 // People in their own browsers, on the same fake Drive, with our real server on Cloudflare's runtime. Google is not there: it is played by server/tests/google.ts.
 import { test as base, expect } from '@playwright/test'
 import { FakeGoogle } from '../../server/tests/google.ts'
+import { CLAUDE, card } from '../../server/tests/agent.ts'
 import { local } from '../../server/tests/local.ts'
 import { FakeDrive } from '../unit/fake-drive.ts'
 import { Hands } from './hands.mjs'
@@ -16,7 +17,7 @@ export const test = base.extend({
   /** The page that was built with a server. */
   site: async ({ baseURL }, use) => { const u = new URL(baseURL); u.port = String(Number(u.port) + 1); await use(u.origin) },
   server: async ({ drive, google, site }, use) => {
-    const s = await local({ google, vars: { PAGES: `${site}/` }, drive: async (q) => drive.fetch(q.url, { method: q.method, headers: Object.fromEntries(q.headers) }) })
+    const s = await local({ google, vars: { PAGES: `${site}/` }, drive: async (q) => drive.fetch(q.url, { method: q.method, headers: Object.fromEntries(q.headers), ...(q.method !== 'GET' && { body: await q.arrayBuffer() }) }), site: (q) => (q.url === CLAUDE ? Response.json(card()) : null) })
     await use(s); await s.stop()
   },
   person: async ({ browser, drive, google, site, server, hasTouch, viewport }, use) => {

@@ -23,6 +23,8 @@ export type Obj = { readonly id: string; readonly type: string } & { readonly [f
 export const DELETED = '_deleted'
 /** The object of a shared space with the key of what is told to the others (`passing.ts`). It is not drawn, not copied and not in a backup. */
 export const LOCK = 'lock'
+/** How the notes of `src/map/ties.ts` begin. */
+export const TIE = 'at_'
 export const isId = (id: string): boolean => /^[0-9a-f]{20}$/.test(id)
 export const newId = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 20)
 export const newDoc = (id: string): Doc => ({ format: 1, id, objects: {} })
@@ -48,11 +50,14 @@ export class Clock {
   }
 }
 
+/** The fields of a thing, made if it is not there. The name comes from a file that others write: one that every JavaScript object has already, as `constructor`, is not there. */
+const fieldsOf = (d: Doc, id: string): Record<string, Field> => (Object.hasOwn(d.objects, id) ? d.objects[id]! : (d.objects[id] = {}))
+
 /** Brings into `a` everything that is newer in `b`. Tells whether anything changed. */
 export function merge(a: Doc, b: Doc): boolean {
   let changed = false
   for (const [id, fields] of Object.entries(b.objects)) {
-    const mine = (a.objects[id] ??= {})
+    const mine = fieldsOf(a, id)
     for (const [k, f] of Object.entries(fields)) {
       const m = mine[k]
       if (!m || f[1] > m[1]) { mine[k] = f; changed = true }
@@ -82,7 +87,7 @@ export function compact(d: Doc, now: number): void {
 }
 
 export function write(d: Doc, clock: Clock, id: string, values: Record<string, Json>): void {
-  const fields = (d.objects[id] ??= {})
+  const fields = fieldsOf(d, id)
   for (const [k, v] of Object.entries(values)) fields[k] = [v, clock.tick()]
 }
 

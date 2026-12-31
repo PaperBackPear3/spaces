@@ -1,4 +1,4 @@
-import { TIE as NOTE } from '../core/backup.ts'
+import { TIE as NOTE } from '../core/document.ts'
 import type { Store } from '../core/store.ts'
 import type { Tie, Ties } from '../ports/storage.ts'
 import { MAP } from './scene.ts'

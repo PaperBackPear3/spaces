@@ -442,11 +442,23 @@ Una riga con un giorno è una sola, scritta sulla sua scheda: si vede su tutti i
 
 ## Qualcosa che arriva con un link
 
-Un link può portare una nota o un elenco di cose da fare, scritto da Claude (`mcp/`) o da chiunque. L'app si apre con una barra in basso: il titolo, la X e "Metti qui".
+Un link può portare una nota o un elenco di cose da fare, scritto da chiunque. L'app si apre con una barra in basso: il titolo, la X e "Metti qui".
 
 - La barra resta mentre si va nello spazio giusto: "Metti qui" mette la scheda dove si è, nel primo posto libero. Annulla la toglie.
 - Prima del tocco non è scritto niente. La X la lascia andare, e ricaricando la pagina non torna.
 - In uno spazio che si guarda soltanto dice che lì non si può, e la barra resta.
+
+## Un agente nei propri spazi
+
+Chi ha collegato Google Drive trova nel profilo "Copia l'indirizzo per Claude e altri agenti". L'indirizzo si dà all'agente, che apre la nostra pagina: chi chiede, che cosa potrà fare, e tre tasti: "Sì, entra con Google", "Solo leggere", "No".
+
+- L'agente legge tutto quello che c'è negli spazi: note, link, liste, giorni, foto e file. Audio, video, archivi e file oltre 4 MB no: ne sa solo il nome. Dei giochi sa solo che ci sono.
+- Crea note, liste, calendari e spazi. In liste e calendari aggiunge righe, le cambia, le sposta di giorno, mette o toglie le spunte, e segna che la persona c'è. Non elimina, non invita, non aggiunge foto o file.
+- Uno spazio creato sulla prima pagina è solo della persona, come quando lo crea dall'app.
+- Quello che aggiunge compare da solo a chi ha lo spazio aperto, nel primo posto libero. Una spunta è della persona che ha fatto entrare l'agente.
+- In uno spazio che si guarda soltanto non scrive.
+- Senza Drive collegato il tasto non c'è: gli spazi sono solo sul dispositivo, e l'agente non li vedrebbe.
+- ✓ [agents: the address is one tap away, only for who has connected a storage] [agents: what an agent adds appears by itself to who has the space open, and what they add stays] [agents: the page where one says yes fits the screen, and only what one taps happens @layout]
 
 ## Eccezioni, con il motivo
 

@@ -146,10 +146,10 @@ test('changing the key: what was sealed before still opens and is sealed again, 
 
 test('switched off: it says so, and nothing else answers', async () => {
   const state = async () => (await fetch(place.url)).json(), { kept } = (await enter()).body
-  assert.deepEqual(await state(), { signIn: true, hands: true })
-  for (const v of [{ SIGN_IN: 'off' }, { GOOGLE_CLIENT_SECRET: '' }, { GOOGLE_CLIENT_ID: '' }] as Record<string, string>[]) { await place.change(v); assert.deepEqual(await state(), { signIn: false, hands: true }); assert.equal((await renew(kept)).body['error'], 'off') }
-  for (const v of [{ SEAL_KEY_A: '' }, { SEAL_KEY_A: 'short' }, { SEAL_KEY_A: '%%%' }, { SEAL_WITH: 'C' }] as Record<string, string>[]) { await place.change(v); assert.deepEqual(await state(), { signIn: false, hands: false }) }
-  await place.change({ HANDS: 'off' }); assert.deepEqual(await state(), { signIn: true, hands: false })
+  assert.deepEqual(await state(), { signIn: true, hands: true, agents: true })
+  for (const v of [{ SIGN_IN: 'off' }, { GOOGLE_CLIENT_SECRET: '' }, { GOOGLE_CLIENT_ID: '' }] as Record<string, string>[]) { await place.change(v); assert.deepEqual(await state(), { signIn: false, hands: true, agents: 'SIGN_IN' in v }, 'the agents need Google too, and not the way of the app'); assert.equal((await renew(kept)).body['error'], 'off') }
+  for (const v of [{ SEAL_KEY_A: '' }, { SEAL_KEY_A: 'short' }, { SEAL_KEY_A: '%%%' }, { SEAL_WITH: 'C' }] as Record<string, string>[]) { await place.change(v); assert.deepEqual(await state(), { signIn: false, hands: false, agents: false }) }
+  await place.change({ HANDS: 'off' }); assert.deepEqual(await state(), { signIn: true, hands: false, agents: true })
   await place.change({}); assert.equal((await renew(kept)).status, 200)
 })
 

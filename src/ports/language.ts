@@ -429,6 +429,10 @@ export interface Words {
   readonly mapFile: string
   spaceFile(space: string): string
   mapPictures(name: string): string
+  /** The page of our server where an agent (Claude, or another) asks to come in, and the button that copies its address. */
+  agentAsks(name: string): string; readonly agentReads: string; readonly agentWrites: string; agentSees(name: string): string; agentGoes(site: string): string; agentGoesHere(site: string): string
+  readonly agentYes: string; readonly agentOnlyRead: string; readonly agentNo: string
+  readonly agentLate: string; readonly agentUnknown: string; readonly agentFailed: string; readonly agentAddress: string
 }
 
 /** What is written in the example map. */

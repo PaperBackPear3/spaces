@@ -1,6 +1,6 @@
 # Il server
 
-Serve a due cose: restare collegati a Google Drive per molto tempo, e vedere le mani degli altri. Con le mani passa anche quello che si è appena cambiato, chiuso con una chiave che il server non ha, così gli altri lo vedono quasi subito. Non conserva niente: tutto si salva come sempre su Drive. È facoltativo: senza, l'app funziona come prima. Com'è fatto è scritto in [server/README.md](../server/README.md).
+Serve a tre cose: restare collegati a Google Drive per molto tempo, vedere le mani degli altri, e far entrare Claude o un altro agente nei propri spazi, per chi lo vuole. Con le mani passa anche quello che si è appena cambiato, chiuso con una chiave che il server non ha, così gli altri lo vedono quasi subito. Non conserva niente di quello che si scrive: tutto si salva come sempre su Drive. È facoltativo: senza, l'app funziona come prima. Com'è fatto è scritto in [server/README.md](../server/README.md).
 
 > Passi e nomi dei tasti presi dalla documentazione di Cloudflare, Google e GitHub il 29 dicembre 2026. Tutto è stato provato solo in locale, con un Google inventato: la prima prova vera è la sezione [Controllare](#controllare).
 
@@ -35,7 +35,7 @@ Usa un progetto Google di prova, separato da quello vero, preparato come in [goo
 1. Apri **Google Auth Platform** > **Clients**.
 2. Apri il client "Web application".
 3. In **Authorized JavaScript origins** deve esserci `http://localhost:5173`.
-4. In **Authorized redirect URIs** deve esserci `http://localhost:5173/`, con la barra finale.
+4. In **Authorized redirect URIs** deve esserci `http://localhost:5173/`, con la barra finale. Per gli agenti aggiungi anche `https://spaces-test.NOME.workers.dev/agents/back`.
 5. Premi **Add Secret**.
 6. Lascia aperta la pagina: il segreto si vede solo adesso. Se lo perdi ne crei un altro (massimo due insieme).
 
@@ -57,13 +57,14 @@ Nel terminale, dentro `server`:
    node -e "process.stdout.write(crypto.getRandomValues(Buffer.alloc(32)).toString('base64'))" | npx wrangler secret put SEAL_KEY_A --env test
    ```
 
-10. Apri l'indirizzo del punto 4 nel browser. Deve rispondere `{"signIn":true,"hands":true}`.
+10. Apri l'indirizzo del punto 4 nel browser. Deve rispondere `{"signIn":true,"hands":true,"agents":true}`.
 
 Poi, nel file `.env.local` nella cartella del progetto (sono indirizzi, non segreti):
 
 ```
 VITE_SIGN_IN_SERVER=https://spaces-test.NOME.workers.dev
 VITE_HANDS_SERVER=https://spaces-test.NOME.workers.dev
+VITE_AGENTS_SERVER=https://spaces-test.NOME.workers.dev
 ```
 
 Avvia l'app con `npm run dev` e passa a [Controllare](#controllare).
@@ -84,12 +85,20 @@ Solo quando la prova è andata bene.
    node -e "process.stdout.write(crypto.getRandomValues(Buffer.alloc(32)).toString('base64'))" | npx wrangler secret put SEAL_KEY_A --env=""
    ```
 
-8. Apri `https://spaces.NOME.workers.dev`. Deve rispondere `{"signIn":true,"hands":true}`.
+8. Apri `https://spaces.NOME.workers.dev`. Deve rispondere `{"signIn":true,"hands":true,"agents":true}`.
 9. Su GitHub, nel repository: **Settings** > **Secrets and variables** > **Actions** > scheda **Variables**.
 10. Premi **New repository variable** e aggiungi `VITE_SIGN_IN_SERVER` con l'indirizzo del punto 8.
 11. Fai lo stesso con `VITE_HANDS_SERVER`.
 12. Fai un rilascio dell'app: le variabili entrano nella pagina quando viene costruita.
 13. Quando hai finito: `npx wrangler logout`
+
+### Accendere gli agenti
+
+Google tiene al massimo 100 permessi lunghi per ogni persona e per ogni progetto; oltre, il più vecchio cade senza avviso. Ogni agente collegato, e ogni dispositivo, ne usa uno. Chi collega e scollega un agente decine di volte può quindi dover rientrare nell'app.
+
+1. Su Google, nel progetto vero, aggiungi agli **Authorized redirect URIs** `https://spaces.NOME.workers.dev/agents/back`.
+2. In `server/wrangler.jsonc`, nella parte del server vero, `AGENTS` deve essere `on`; poi `npm run deploy`.
+3. Su GitHub aggiungi la variabile `VITE_AGENTS_SERVER`, con lo stesso indirizzo delle altre due, e fai un rilascio: compare il tasto nel profilo.
 
 ## 5. "Publish app"
 
@@ -121,6 +130,13 @@ Le mani, con due account su due reti diverse (per esempio Wi-Fi e telefono):
 - [ ] Nello stesso spazio condiviso ognuno vede la mano dell'altro, con il nome.
 - [ ] Togli all'altra persona l'accesso alla cartella su Drive: entro cinque minuti la sua mano sparisce.
 
+Gli agenti:
+
+- [ ] Nel profilo premi **Copia l'indirizzo per Claude e altri agenti**, e aggiungilo a Claude tra i connettori. In Claude Code: `claude mcp add --transport http spaces INDIRIZZO`, poi `/mcp`.
+- [ ] Si apre la nostra pagina con il nome dell'agente, poi Google. Alla fine l'agente dice che è collegato.
+- [ ] Chiedi "aggiungi il latte alla lista della spesa", con lo spazio aperto nell'app: la riga compare da sola.
+- [ ] Il giorno dopo funziona senza rientrare.
+
 Il server:
 
 - [ ] `npx wrangler tail --env=""` mentre usi l'app: arrivano le richieste, e nessuna riga contiene un permesso di Google. Chiudi con Ctrl+C. Da qui si possono vedere anche gli indirizzi internet delle persone: aprilo solo per capire un problema, e non salvarlo né condividerlo.
@@ -131,6 +147,8 @@ Se qualcosa non va:
 | --- | --- |
 | `"signIn":false` | Manca un segreto, o `SIGN_IN` non è `on` |
 | `"hands":false` | Manca `SEAL_KEY_A`, o `HANDS` non è `on` |
+| `"agents":false` | Manca un segreto, o `AGENTS` non è `on` |
+| Entrando da un agente Google dice `redirect_uri_mismatch` | Manca `/agents/back` tra gli indirizzi del client Google |
 | Google dice `origin_mismatch` o `redirect_uri_mismatch` | L'indirizzo nel client Google non è identico a quello della pagina |
 | Ci si collega, ma dura un'ora | L'app non trova il server: controlla le due variabili e rifai il rilascio |
 | L'indirizzo del server risponde "Error 1027" | È finita la parte gratuita di oggi. Riparte a mezzanotte UTC |
@@ -140,7 +158,7 @@ Se qualcosa non va:
 Dal modo più rapido al più pulito. In tutti l'app continua a funzionare.
 
 - **Tutto, subito.** Su Cloudflare: **Workers & Pages** > `spaces` > **Settings** > **Domains & Routes**, e su `workers.dev` premi **Disable**. Attenzione: la prossima pubblicazione lo riaccende.
-- **Una parte sola.** In `server/wrangler.jsonc` metti `"SIGN_IN": "off"` oppure `"HANDS": "off"`, poi `npm run deploy`. Senza `HANDS` si fermano sia le mani sia quello che passa subito agli altri: torna ad arrivare da Drive.
+- **Una parte sola.** In `server/wrangler.jsonc` metti `"SIGN_IN": "off"`, `"HANDS": "off"` oppure `"AGENTS": "off"`, poi `npm run deploy`. Senza `HANDS` si fermano sia le mani sia quello che passa subito agli altri: torna ad arrivare da Drive.
 - **Per sempre.** Togli le due variabili da GitHub e fai un rilascio. Poi elimina il server da Cloudflare.
 
 Spegnere non toglie i permessi già dati a Google, e nemmeno **Esci dall'account**, che vale per un dispositivo solo: ognuno può farlo da <https://myaccount.google.com/connections>.

@@ -4,6 +4,13 @@
 
 [In English](#whats-new) · [apri l'app](https://paperbackpear3.github.io/spaces/)
 
+## 0.10.0 · 2026-12-31
+
+- Claude, ChatGPT e altri agenti possono entrare nei tuoi spazi, se lo vuoi tu: copia l’indirizzo dal profilo, dallo all’agente ed entra con Google
+- Leggono note, liste, giorni, foto e file. Creano note, liste, calendari e spazi, e aggiungono, spostano o spuntano quello che c’è nelle liste e nei giorni
+- Puoi farli solo leggere. Non eliminano e non invitano nessuno
+- Quello che aggiungono compare da solo a chi ha lo spazio aperto
+
 ## 0.9.2 · 2026-12-31
 
 - Frasi più chiare in tutta l’app, con una parola sola per ogni cosa
@@ -125,6 +132,13 @@
 ---
 
 # What's new
+
+## 0.10.0 · 2026-12-31
+
+- Claude, ChatGPT and other agents can come into your spaces, if you want: copy the address from the profile, give it to the agent and sign in with Google
+- They read notes, lists, days, photos and files. They make notes, lists, calendars and spaces, and add, move or tick what is in lists and on days
+- You can let them only read. They delete nothing and invite nobody
+- What they add appears by itself to who has the space open
 
 ## 0.9.2 · 2026-12-31
 

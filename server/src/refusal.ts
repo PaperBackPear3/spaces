@@ -21,10 +21,12 @@ export type Why =
   | 'scope'
   /** No access to that space. */
   | 'no'
+  /** More than can be read here in one go. */
+  | 'big'
   /** The storage does not answer: try again later. */
   | 'busy'
 
-const STATUS: Record<Why, number> = { off: 503, page: 403, bad: 400, slow: 429, clock: 400, nonce: 409, ended: 401, scope: 403, no: 403, busy: 503 }
+const STATUS: Record<Why, number> = { off: 503, page: 403, bad: 400, slow: 429, clock: 400, nonce: 409, ended: 401, scope: 403, no: 403, big: 413, busy: 503 }
 
 export class Refusal extends Error {
   readonly why: Why

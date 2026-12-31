@@ -1,4 +1,4 @@
-// Something a link brings: from Claude through `mcp/`, or from anybody.
+// Something a link brings, from anybody.
 import { test, expect } from './hands.mjs'
 
 const bar = (page) => page.locator('#arriving'), LINK = '#add=Prove+0.9.1&line=Aprire+l%27agenda&line=Scrivere+sul+calendario'

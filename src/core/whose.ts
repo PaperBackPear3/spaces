@@ -1,4 +1,4 @@
-import { TIE } from './backup.ts'
+import { TIE } from './document.ts'
 import type { Store } from './store.ts'
 
 /** Never connected: they will be of the first account that comes in. */

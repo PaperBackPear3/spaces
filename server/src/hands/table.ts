@@ -89,6 +89,9 @@ export class Table {
     for (const o of this.#others(line.seat.id, now)) o.send(change)
   }
 
+  /** Said by the server itself: an agent has written something in the space. Whoever is here looks at the storage, as with the news of a person. */
+  news(now: number): void { for (const o of this.#others('', now)) o.send('["news","server"]') }
+
   leave(line: Line, code: number, now: number): void {
     this.#said.delete(line.seat.id); line.close(code)
     for (const o of this.#others(line.seat.id, now)) o.send(JSON.stringify(['out', line.seat.id]))

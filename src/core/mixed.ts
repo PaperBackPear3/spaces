@@ -1,5 +1,4 @@
-import { TIE } from './backup.ts'
-import { DELETED, LOCK, type Doc, type Json, type Stamp } from './document.ts'
+import { DELETED, LOCK, TIE, type Doc, type Json, type Stamp } from './document.ts'
 
 /**
  * Two accounts that were mixed on one device, before it was written whose things are (`whose.ts`). The map of one went into the other's, with who they were:

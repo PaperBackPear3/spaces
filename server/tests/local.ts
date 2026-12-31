@@ -11,6 +11,8 @@ export interface Place {
   readonly google: FakeGoogle
   /** Whatever is asked to the storage. */
   readonly drive?: (q: Request) => Promise<Response>
+  /** The page with which an agent presents itself. `null`: there is no such site. */
+  readonly site?: (q: Request) => Response | null
   readonly port?: number
   readonly vars?: Readonly<Record<string, string>>
   /** Code to put before the server's own: to see that what it writes would be heard. */
@@ -21,7 +23,7 @@ export interface Place {
  * The server on this computer: Cloudflare's own runtime and the settings of `wrangler.jsonc`, with a Google that is not there.
  * Whatever the server asks to somebody else than Google makes the test fail.
  */
-export async function local({ google, drive, port = 0, vars = {}, before = '' }: Place): Promise<{ url: string; asked: string[]; out(): string; change(vars: Readonly<Record<string, string>>): Promise<void>; stop(): Promise<void> }> {
+export async function local({ google, drive, site, port = 0, vars = {}, before = '' }: Place): Promise<{ url: string; asked: string[]; out(): string; change(vars: Readonly<Record<string, string>>): Promise<void>; stop(): Promise<void> }> {
   const { outputFiles } = await build({ entryPoints: [here('src/index.ts')], bundle: true, write: false, format: 'esm', target: 'es2024', external: ['cloudflare:workers'] })
   const { workerOptions } = options(here('wrangler.jsonc'), 'test')
   const asked: string[] = []
@@ -34,7 +36,7 @@ export async function local({ google, drive, port = 0, vars = {}, before = '' }:
       const u = new URL(q.url); asked.push(`${q.method} ${u.href}`)
       if (u.origin === 'https://oauth2.googleapis.com') return google.fetch(q)
       if (u.origin === 'https://www.googleapis.com' && drive) return drive(q)
-      return new Response('nobody', { status: 599 })
+      return site?.(q) ?? new Response('nobody', { status: 599 })
     },
   } as unknown as V4MiniflareOptions), telemetry: { enabled: false } })
   const m = new Miniflare(make({}))

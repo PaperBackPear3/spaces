@@ -8,7 +8,7 @@ Chi lavora con Claude vuole che note di versione e cose da fare arrivino in un s
 
 **Un link che porta le cose con sé.** Dopo il `#` dell'indirizzo c'è quello che si vuole aggiungere: un titolo e delle righe. Quello che sta dopo il `#` il browser non lo manda a nessun sito. L'app si apre, mostra la scheda pronta, e un tocco la mette nello spazio scelto. Scrive l'app, con l'accesso che la persona ha già: va bene con qualunque archivio.
 
-**Un piccolo MCP** (`mcp/`, a parte come `server/`), sul computer di chi lo usa, con un solo strumento: `add`. Prepara il link e lo apre nel browser. Non si collega a Google, non ha un accesso suo, non legge niente.
+**Un piccolo MCP** (tolto con la 0.10: al suo posto c'è [048](048-agents.md)) (`mcp/`, a parte come `server/`), sul computer di chi lo usa, con un solo strumento: `add`. Prepara il link e lo apre nel browser. Non si collega a Google, non ha un accesso suo, non legge niente.
 
 ## Le altre strade, e perché no
 
@@ -23,7 +23,6 @@ Chi lavora con Claude vuole che note di versione e cose da fare arrivino in un s
 - [ ] Lasciata stare non resta, e ricaricando la pagina non torna → `arriving: left alone it is gone, and it does not come back with the page`
 - [ ] Un link ostile non esegue niente, non diventa un altro tipo di cosa e non fa partire richieste: è testo → `arriving: whoever writes the link cannot do anything else`
 - [ ] Titolo, righe e numero di righe hanno un limite → by hand: `npm test`, "arriving"
-- [ ] L'MCP ha un solo strumento, che propone. Non legge, non accede, non salva niente, e quello che c'è nel link non è mai un comando → by hand: `npm test`, "mcp"
 - [ ] Da Claude alla lista nel proprio spazio, su un computer vero → by hand: chiedere a Claude di aggiungere una lista, poi "Metti qui"
 
 ## Fuori

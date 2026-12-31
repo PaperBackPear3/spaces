@@ -4,7 +4,7 @@ import { old, open, seal } from '../seal.ts'
 import { holder } from './proof.ts'
 
 export const TOKEN = 'https://oauth2.googleapis.com/token', REVOKE = 'https://oauth2.googleapis.com/revoke'
-const SCOPE = 'https://www.googleapis.com/auth/drive.file'
+export const SCOPE = 'https://www.googleapis.com/auth/drive.file'
 
 /** What the page gets: the short permission it already had, and a sealed box that only this server opens and only that device can use. */
 export interface Granted { readonly token: string; readonly seconds: number; readonly kept?: string; readonly nonce?: string }
@@ -27,7 +27,7 @@ async function ask(url: string, body: Record<string, string>, proof?: string): P
 }
 
 /** Google's answer about a permission, or why there is none. Its own words stay here. */
-async function grant(env: Env, proof: string, more: Record<string, string>): Promise<{ given: Granted; refresh?: string }> {
+async function grant(env: Env, proof: string | undefined, more: Record<string, string>): Promise<{ given: Granted; refresh?: string }> {
   const { r, a } = await ask(TOKEN, { client_id: env.GOOGLE_CLIENT_ID!, client_secret: env.GOOGLE_CLIENT_SECRET!, ...more }, proof)
   const nonce = r.headers.get('DPoP-Nonce') ?? undefined
   if (!r.ok) {
@@ -77,3 +77,14 @@ async function unseal(env: Env, kept: unknown, proof: unknown, url: string): Pro
   if (refresh === null) throw new Refusal('ended')
   return { refresh, device }
 }
+
+/**
+ * The same two exchanges for who has no device to sign with: an agent (`src/agents`). Google's words stay here for them too.
+ * The long permission is not tied to anything of ours, so whoever holds it has to be somebody we can put out: see `agents/grant.ts`.
+ */
+export async function startPlain(env: Env, code: string, back: string): Promise<{ given: Granted; refresh: string }> {
+  const { given, refresh } = await grant(env, undefined, { grant_type: 'authorization_code', code, redirect_uri: back })
+  if (!refresh) throw new Refusal('ended')
+  return { given, refresh }
+}
+export const renewPlain = async (env: Env, refresh: string): Promise<Granted> => (await grant(env, undefined, { grant_type: 'refresh_token', refresh_token: refresh })).given

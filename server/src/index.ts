@@ -1,3 +1,4 @@
+import { agents, agentsReady } from './agents/index.ts'
 import type { Env } from './env.ts'
 import { PROTOCOL } from './hands/room.ts'
 import { admit, read } from './hands/ticket.ts'
@@ -5,13 +6,14 @@ import { Refusal } from './refusal.ts'
 import { canSeal } from './seal.ts'
 import { configured, end, renew, start } from './signin/google.ts'
 
+export { Grant } from './agents/grant.ts'
 export { Room } from './hands/room.ts'
 
 /** Enough for a code, a box and a signature. */
 const BIGGEST = 8192
 
 /**
- * Two parts that do not know each other: staying signed in, and the hands. Nothing is kept and nothing is written in a log.
+ * Three parts that do not know each other: staying signed in, the hands, and the agents. Nothing of a person is kept and nothing is written in a log.
  * Whatever goes wrong comes out as one of the words in `refusal.ts`.
  */
 export default {
@@ -35,12 +37,16 @@ const pages = (env: Env): URL[] => env.PAGES.split(',').flatMap((p) => URL.parse
 
 async function route(q: Request, env: Env, page: URL | undefined): Promise<Response> {
   const { pathname } = new URL(q.url), sealed = await canSeal(env)
-  const signIn = env.SIGN_IN === 'on' && sealed && configured(env), hands = env.HANDS === 'on' && sealed
+  const signIn = env.SIGN_IN === 'on' && sealed && configured(env), hands = env.HANDS === 'on' && sealed, on = agentsReady(env) && sealed
   // the only thing anybody can ask: which parts are on. The owner looks at it, and the app before it chooses which window to open
-  if (pathname === '/' && q.method === 'GET') return Response.json({ signIn, hands })
+  if (pathname === '/' && q.method === 'GET') return Response.json({ signIn, hands, agents: on })
+  const address = () => allow(env.PER_ADDRESS, network(q.headers.get('CF-Connecting-IP') ?? ''))
+  // an agent is not one of our pages: that part says by itself who may ask
+  const agent = await agents(q, env, { on, pages: pages(env).map((p) => p.origin), address, agent: (g) => allow(env.PER_AGENT, g) })
+  if (agent) return agent
   if (!page) throw new Refusal('page')
   if (q.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type, X-Requested-With', 'Access-Control-Max-Age': '86400' } })
-  await allow(env.PER_ADDRESS, network(q.headers.get('CF-Connecting-IP') ?? ''))
+  await address()
 
   if (pathname === '/hands/room') {
     if (!hands) throw new Refusal('off')
